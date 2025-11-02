@@ -1,0 +1,1 @@
+This folder contains the core services that are built from the providers to deliver a service such as document preprocessing, video generation, etc. These will then be used by the core of the application.
