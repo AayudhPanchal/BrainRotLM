@@ -1,0 +1,1 @@
+This folder contains the files responsible for ENV validation and checking.

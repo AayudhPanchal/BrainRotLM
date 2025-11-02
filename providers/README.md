@@ -1,0 +1,1 @@
+This folder contains the concrete implementations for the LEGO bricks used in the application.

@@ -1,0 +1,43 @@
+from typing import Literal, Optional
+from pydantic import model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+class SettingValidator(BaseSettings):
+    '''
+    This class is responsible for loading the .env file variables, performing type checking and validation on API keys and more for early failure checking
+    '''
+    
+    model_config = SettingsConfigDict(env_file='.env', env_file_encoding='utf-8', extra='ignore')
+    
+    # --- GENERAL ---
+    ENV: Literal["CLOUD", "LOCAL"]
+    
+    # --- CLOUD PROVIDER ---
+    PINECONE_API_KEY: Optional[str] = None
+    PINECONE_INDEX_NAME: Optional[str] = None
+    GROQ_API_KEY: Optional[str] = None
+    GEMINI_API_KEY: Optional[str] = None
+    
+    # --- LOCAL PROVIDER ---
+    CHROMA_PERSIST_DIR: str = "persistent/chromadb"
+    OLLAMA_BASE_URL: str = "http://localhost:11434"
+    EMBEDDING_MODEL: str = "BAAI/bge-base-en-v1.5"
+    GEMINI_EMBEDDING_MODEL: str = ''
+    # -----------------------------------------------------------------------------
+    #                   >>>>>>>>> ESSENTIAL VALIDATION <<<<<<<<<
+    # -----------------------------------------------------------------------------
+    @model_validator(mode='after')
+    def check_cloud_dependencies(self):
+        if self.ENV == 'CLOUD':
+            if not self.PINECONE_API_KEY or not self.PINECONE_INDEX_NAME:
+                    raise ValueError("ENV is in CLOUD but no PINECONE_INDEX_NAME or PINECONE_API_KEY is specified.")
+            
+            if not self.GROQ_API_KEY:
+                raise ValueError(
+                    "ENVIRONMENT is 'cloud', but GROQ_API_KEY is missing "
+                    "from your .env file."
+                )
+            
+        return self
+    
+settings = SettingValidator()
