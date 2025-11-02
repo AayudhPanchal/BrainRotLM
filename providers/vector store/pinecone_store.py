@@ -35,6 +35,7 @@ class PineconeProvider(VectorStore):
             index_name=self.idx_name,
             embedding=self.embedding_object
         )
+        print("Initialised Pinecone vector store...")
         
     def add_documents(self, documents: List[Document]):
         

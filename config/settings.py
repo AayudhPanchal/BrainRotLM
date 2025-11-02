@@ -16,11 +16,13 @@ class SettingValidator(BaseSettings):
     PINECONE_API_KEY: Optional[str] = None
     PINECONE_INDEX_NAME: Optional[str] = None
     GROQ_API_KEY: Optional[str] = None
+    GROQ_MODEL_NAME: str = "llama3-8b-8192"
     GEMINI_API_KEY: Optional[str] = None
     
     # --- LOCAL PROVIDER ---
     CHROMA_PERSIST_DIR: str = "persistent/chromadb"
     OLLAMA_BASE_URL: str = "http://localhost:11434"
+    OLLAMA_MODEL_NAME: str = "llama3.2:latest"
     EMBEDDING_MODEL: str = "BAAI/bge-base-en-v1.5"
     GEMINI_EMBEDDING_MODEL: str = ''
     # -----------------------------------------------------------------------------
