@@ -25,6 +25,14 @@ class SettingValidator(BaseSettings):
     OLLAMA_MODEL_NAME: str = "llama3.2:latest"
     EMBEDDING_MODEL: str = "BAAI/bge-base-en-v1.5"
     GEMINI_EMBEDDING_MODEL: str = ''
+    
+    # --- SERVICES ---
+    VIDEO_DIRECTORY: str = "public/media/videos"
+    DEFAULT_VIDEO_THEME: str = "minecraft"
+    VOICE_SAMPLES_DIRECTORY: str = "public/media/voices"
+    VOICE_ORIGINALS_DIRECTORY: str = "public/media/voices/originals"
+    DEFAULT_VOICE: Optional[str] = None  # Options: "michael", "jim", "dwight", "pam", "creed"
+    
     # -----------------------------------------------------------------------------
     #                   >>>>>>>>> ESSENTIAL VALIDATION <<<<<<<<<
     # -----------------------------------------------------------------------------
