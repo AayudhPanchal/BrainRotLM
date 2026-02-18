@@ -1,289 +1,299 @@
 import os
-import uuid
+import wave
+from moviepy.video.io.VideoFileClip import VideoFileClip
+from moviepy.video.compositing.CompositeVideoClip import CompositeVideoClip
+from moviepy.video.VideoClip import TextClip
+from moviepy.video.tools.subtitles import SubtitlesClip
+from moviepy.audio.io.AudioFileClip import AudioFileClip
+import random
+import math
 import subprocess
-import torch
-from typing import List, Dict, Any, Optional
-
-from TTS.api import TTS
-
-from config.settings import settings
 
 class VideoGenerator():
-    """
-    The "BrainRot Specialist" service.
     
-    This class is responsible for the complex task of turning a text string
-    into a final MP4 video with AI voiceover and karaoke-style subtitles.
-    """
-    
-    def __init__(self):
-        """
-        Initializes the VideoGenerator.
-        
-        This loads the heavy TTS model into memory once, so it's ready
-        to process requests quickly.
-        """
-        self.temp_dir = "temp_files"
-        os.makedirs(self.temp_dir, exist_ok=True)
+    def __init__(self, video_type, audio_path, subtitle_text):
 
-        self.video_dir = settings.VIDEO_DIRECTORY
-        self.voice_samples_dir = settings.VOICE_SAMPLES_DIRECTORY
-        self.voice_originals_dir = settings.VOICE_ORIGINALS_DIRECTORY
+        if video_type not in ['subway_surfers', 'minecraft']:
+            raise ValueError("The video type is not supported.")
+        self.audio_path = audio_path
+        # duration in seconds (float)
+        self.audio_duration = self._get_audio_length(audio_path)
+        # integer clip length (seconds) used for cutting video
+        self.video_length = int(math.ceil(self.audio_duration))
+        self.subtitle_text = subtitle_text
+        self.video_type = video_type
         
-        os.makedirs(self.voice_samples_dir, exist_ok=True)
-        os.makedirs(self.voice_originals_dir, exist_ok=True)
-        
-        if not os.path.exists(self.video_dir):
-            raise FileNotFoundError(
-                f"Video directory not found: {self.video_dir}. "
-                "Please create it and add your background videos."
-            )
-        
-        self.device = "cuda" if torch.cuda.is_available() else "cpu"
-        print(f"Initializing TTS model on device: {self.device}")
+    def _get_audio_length(self, filename):
+        """Returns the length of the wav file in seconds
 
-        try:
-            self.tts_model = TTS("tts_models/multilingual/multi-dataset/xtts_v2").to(self.device)
-            print("Initialized VideoGenerator with XTTS voice cloning model.")
-        except Exception as e:
-            print(f"Error initializing TTS model: {e}")
-            self.tts_model = None
-        
-    def generate_reel(self, text: str, video_theme: Optional[str] = None, voice_profile: Optional[str] = None) -> str:
-        """
-        The main public method that orchestrates the entire video generation process.
-        
         Args:
-            text: The text content to convert into a video reel.
-            video_theme: Theme for background video ("minecraft" or "surfers").
-                        If None, uses DEFAULT_VIDEO_THEME from settings.
-            voice_profile: Voice to use ("michael", "jim", "dwight", "pam", "creed")
-                          If None, uses DEFAULT_VOICE from settings or generic voice.
-            
-        Returns:
-            The file path to the generated MP4 video.
-        """
-        
-        if self.tts_model is None:
-            raise RuntimeError("TTS model is not initialized. Cannot generate video.")
-        
-        background_video_path = self._get_background_video(video_theme)
-        voice_sample_path = self._get_voice_sample(voice_profile)
-            
-        job_id = str(uuid.uuid4())
-        
-        audio_path = os.path.join(self.temp_dir, f"{job_id}.wav")
-        subtitle_path = os.path.join(self.temp_dir, f"{job_id}.ass")
-        output_video_path = os.path.join(self.temp_dir, f"{job_id}.mp4")
-        
-        files_to_cleanup = [audio_path, subtitle_path]
+            filename (str): Path to the wav file
 
-        try:
-            print(f"[{job_id}] Generating audio and timestamps...")
-            alignments = self._generate_audio_and_timestamps(text, audio_path, voice_sample_path)
-            
-            print(f"[{job_id}] Creating subtitle file...")
-            self._create_subtitle_file(text, alignments, subtitle_path)
-            
-            print(f"[{job_id}] Running FFMPEG to create final video...")
-            self._burn_subtitles_to_video(audio_path, subtitle_path, output_video_path, background_video_path)
-            
-            print(f"[{job_id}] Video reel generated successfully: {output_video_path}")
-            return output_video_path
-            
-        except Exception as e:
-            print(f"Error during video generation for job {job_id}: {e}")
-            raise
-            
-        finally:
-            print(f"[{job_id}] Cleaning up temporary files...")
-            self._cleanup_files(files_to_cleanup)
-    
-    def _get_background_video(self, theme: Optional[str] = None) -> str:
-        """
-        Gets the path to the background video for the specified theme.
-        
-        Args:
-            theme: Video theme ("minecraft" or "surfers").
-                   If None, uses DEFAULT_VIDEO_THEME from settings.
-        
         Returns:
-            Full path to the video file.
+            _type_: _description_
         """
-        if theme is None:
-            theme = settings.DEFAULT_VIDEO_THEME
-        
-        video_filename = f"{theme}.mp4"
-        video_path = os.path.join(self.video_dir, video_filename)
-        
-        if not os.path.exists(video_path):
-            raise FileNotFoundError(
-                f"Background video not found: {video_path}. "
-                f"Available themes: minecraft, surfers. "
-                f"Please ensure the video file exists in {self.video_dir}"
-            )
-        
-        print(f"Using background video: {video_path}")
-        return video_path
+        with wave.open(filename, 'rb') as wav_file:
+            frames = wav_file.getnframes()
+            rate = wav_file.getframerate()
+            duration = frames / float(rate)
+            print(f"Audio duration: {duration:.2f} seconds")
+            return float(duration)
     
-    def _get_voice_sample(self, voice_profile: Optional[str] = None) -> Optional[str]:
+    def _get_video_clip(self):
+        """Cuts a random clip of duration self.video_length
         """
-        Gets the path to the voice sample audio file for cloning.
-        
+        # choose a random clip long enough to hold the audio
+        self.video_path = os.path.join('public', 'media', 'videos', f"{self.video_type.lower()}.mp4")
+        video_type_duration = self._get_video_type_length(self.video_type)
+        clip_length = self.video_length + 2  # small buffer
+        max_start = max(0, int(video_type_duration - clip_length))
+        start_time = random.randint(0, max_start) if max_start > 0 else 0
+        end_time = start_time + clip_length
+        print(f"{self.video_path}, {start_time}, {end_time}")
+        with VideoFileClip(self.video_path) as clip:
+            subclip = clip.subclipped(start_time, min(end_time, clip.duration))
+            out_name = f"{self.video_type}_video.mp4"
+            subclip.write_videofile(out_name, codec="libx264", audio_codec="aac")
+        return out_name
+    
+    def _get_video_type_length(self, video_type):
+        """Gets the total length of the video type (minecraft or subway surfers)
+
         Args:
-            voice_profile: Voice profile name ("michael", "jim", "dwight", "pam", "creed")
-                          If None, uses DEFAULT_VOICE from settings or returns None for generic voice.
-        
+            video_type (_type_): Minecraft or Subway Surfers
+
         Returns:
-            Full path to the voice sample file, or None if no voice cloning desired.
+            _type_: Duration of the video type from media/videos
         """
-        if voice_profile is None:
-            voice_profile = settings.DEFAULT_VOICE
+        with VideoFileClip(self.video_path) as vid:
+            print(f"Video type: {video_type}, Duration: {vid.duration}")
+            return float(vid.duration)
         
-        if voice_profile is None:
-            print("Using generic TTS voice (no voice cloning)")
-            return None
-        
-        voice_filename = f"{voice_profile}.wav"
-        voice_path = os.path.join(self.voice_samples_dir, voice_filename)
-        
-        if not os.path.exists(voice_path):
-            print(f"⚠️ Voice sample not found: {voice_path}")
-            print(f"Available voices in {self.voice_samples_dir}:")
-            if os.path.exists(self.voice_samples_dir):
-                available = [f for f in os.listdir(self.voice_samples_dir) if f.endswith('.wav')]
-                if available:
-                    for voice in available:
-                        print(f"  - {voice.replace('.wav', '')}")
-                else:
-                    print("  (none)")
-            print("Falling back to generic voice.")
-            return None
-        
-        print(f"🎤 Using voice clone: {voice_profile}")
-        return voice_path
-    
-    def _generate_audio_and_timestamps(self, text: str, audio_path: str, voice_sample_path: Optional[str] = None) -> List[Dict[str, Any]]:
-        """Uses the TTS model to generate speech audio with optional voice cloning."""
-        
-        if voice_sample_path:
-            print(f"Cloning voice from: {voice_sample_path}")
-            self.tts_model.tts_to_file(
-                text=text,
-                file_path=audio_path,
-                speaker_wav=voice_sample_path,
-                language="en",
-                split_sentences=True
-            )
-        else:
-            self.tts_model.tts_to_file(
-                text=text,
-                file_path=audio_path,
-                language="en",
-                split_sentences=True
-            )
-        
-        words = text.split()
+    def _chunk_subtitle_text(self, max_words=7):
+        """Splits subtitle_text into chunks and assigns times based on audio duration.
+        Returns list of dicts: {'start': float, 'end': float, 'text': str}
+        """
+        words = self.subtitle_text.split()
         num_words = len(words)
-        
-        estimated_duration = num_words / 2.5
-        time_per_word = estimated_duration / num_words if num_words > 0 else 0
-        
-        alignments = []
-        for i, word in enumerate(words):
-            alignments.append({
-                'word': word,
-                'start': i * time_per_word,
-                'end': (i + 1) * time_per_word
+        if num_words == 0:
+            return []
+        per_word = self.audio_duration / num_words if getattr(self, 'audio_duration', 0) > 0 else 0.5
+        chunks = []
+        i = 0
+        while i < num_words:
+            j = min(i + max_words, num_words)
+            chunk_words = words[i:j]
+            start = i * per_word
+            end = j * per_word
+            chunks.append({
+                'start': max(0.0, start),
+                'end': min(self.audio_duration, end),
+                'text': " ".join(chunk_words)
             })
-        
-        return alignments
-    
-    def _create_subtitle_file(self, text: str, timestamps: List[Dict[str, Any]], subtitle_path: str):
-        """Creates an ASS subtitle file with karaoke-style word highlighting."""
-        words = text.split()
-        
-        header = """[Script Info]
-ScriptType: v4.00+
-PlayResX: 1080
-PlayResY: 1920
-WrapStyle: 0
-[V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment
-Style: Default,Impact,72,&H00FFFF&,&HFFFFFF&,&H000000&,&H000000&,0,0,0,0,100,100,0,0,1,3,2,5
-[Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-"""
-        
-        with open(subtitle_path, 'w', encoding='utf-8') as f:
-            f.write(header.strip() + "\n")
-            
-            word_index = 0
-            for i, word_info in enumerate(timestamps):
-                current_words = word_info['word'].split()
-                num_current_words = len(current_words)
-                
-                start_time_s = word_info['start']
-                end_time_s = word_info['end']
-                
-                start_str = self._format_ass_time(start_time_s)
-                end_str = self._format_ass_time(end_time_s)
-                
-                line_parts = []
-                for j, w in enumerate(words):
-                    if j >= word_index and j < word_index + num_current_words:
-                        line_parts.append(f"{{\\c&H00FFFF&}}{w}{{\\c&HFFFFFF&}}")
-                    else:
-                        line_parts.append(w)
-                
-                line_text = " ".join(line_parts)
-                f.write(f"Dialogue: 0,{start_str},{end_str},Default,,0,0,0,,{line_text}\n")
-                word_index += num_current_words
-    
-    def _burn_subtitles_to_video(self, audio_path: str, subtitle_path: str, output_path: str, background_video_path: str):
+            i = j
+        return chunks
+
+    def _get_word_timings(self):
+        """Get individual word timings for karaoke effect.
+        Returns list of dicts: {'start': float, 'end': float, 'word': str}
         """
-        Uses FFMPEG to combine background video, audio, and subtitles into a final MP4.
-        Upscales 640x360 video to 1080x1920 (9:16 ratio) for reels.
-        """
-        escaped_subtitle_path = subtitle_path.replace("\\", "/").replace(":", "\\:")
+        words = self.subtitle_text.split()
+        num_words = len(words)
+        if num_words == 0:
+            return []
+        per_word = self.audio_duration / num_words if self.audio_duration > 0 else 0.5
         
-        command = [
-            'ffmpeg',
-            '-stream_loop', '-1', 
-            '-i', background_video_path,
-            '-i', audio_path,
-            '-vf', f"scale=w=1080:h=1920:force_original_aspect_ratio=increase,crop=w=1080:h=1920,ass=filename='{escaped_subtitle_path}'",
-            '-map', '0:v',
-            '-map', '1:a',
-            '-c:v', 'libx264',
-            '-c:a', 'aac',
-            '-b:a', '192k',
-            '-shortest', 
-            '-y',
-            output_path
+        word_timings = []
+        for i, word in enumerate(words):
+            start = i * per_word
+            end = (i + 1) * per_word
+            word_timings.append({
+                'start': max(0.0, start),
+                'end': min(self.audio_duration, end),
+                'word': word
+            })
+        return word_timings
+
+    def burn_subtitles(self, input_video_path, subtitle_path, output_path, font='Arial', fontsize=40, color='white', stroke_width=2, pos=('center', 'bottom')):
+        """Burn subtitles (SRT or ASS) onto a video using ffmpeg.
+
+        This uses ffmpeg's subtitles filter (for SRT) or ass filter (for ASS).
+        Ensure `ffmpeg` is installed and on PATH.
+        """
+        input_abs = os.path.abspath(input_video_path).replace('\\', '/')
+        sub_abs = os.path.abspath(subtitle_path).replace('\\', '/')
+        output_abs = os.path.abspath(output_path).replace('\\', '/')
+
+        # Detect format and use appropriate filter
+        is_ass = subtitle_path.lower().endswith('.ass')
+        
+        sub_escaped = sub_abs.replace(":", "\\:")
+        
+        if is_ass:
+            # ASS format: use 'ass' filter for better styling support
+            vf = f"ass='{sub_escaped}'"
+        else:
+            # SRT format: use 'subtitles' filter
+            vf = f"subtitles=filename='{sub_escaped}'"
+        
+        cmd = [
+            "ffmpeg", "-y",
+            "-i", input_abs,
+            "-vf", vf,
+            "-c:v", "libx264",
+            "-c:a", "copy",
+            output_abs,
+        ]
+
+        subprocess.run(cmd, check=True)
+
+    def generate_video(self, output_path='final_video.mp4', max_words=7, cleanup=True):
+        """Full pipeline: cut video clip, generate karaoke subtitles, burn subtitles, attach audio.
+
+        Args:
+            output_path: Path for final video
+            max_words: Maximum words per subtitle line
+            cleanup: Remove intermediate files
+
+        Returns path to final video file.
+        """
+        # 1) cut a video clip matching audio length
+        clip_path = self._get_video_clip()
+
+        # 2) generate karaoke-style ASS subtitles
+        sub_path = f"{self.video_type}_subs.ass"
+        self.generate_ass_karaoke(sub_path, max_words=max_words)
+
+        # 3) burn subtitles onto clip using ffmpeg
+        burned_path = f"{self.video_type}_burned.mp4"
+        self.burn_subtitles(clip_path, sub_path, burned_path)
+
+        # 4) attach provided audio to the burned video using ffmpeg (copy video stream, replace audio)
+        burned_abs = os.path.abspath(burned_path).replace('\\', '/')
+        audio_abs = os.path.abspath(self.audio_path).replace('\\', '/')
+        final_abs = os.path.abspath(output_path).replace('\\', '/')
+
+        cmd2 = [
+            "ffmpeg", "-y",
+            "-i", burned_abs,
+            "-i", audio_abs,
+            "-c:v", "copy",
+            "-c:a", "aac",
+            "-map", "0:v:0",
+            "-map", "1:a:0",
+            final_abs,
+        ]
+        subprocess.run(cmd2, check=True)
+
+        # optional cleanup
+        if cleanup:
+            for p in (clip_path, burned_path, sub_path):
+                try:
+                    os.remove(p)
+                except Exception:
+                    pass
+
+        print(f"Generated final video: {final_abs}")
+        return final_abs
+
+    def _format_timestamp(self, seconds):
+        """Format seconds -> 'HH:MM:SS,mmm' for SRT"""
+        if seconds < 0:
+            seconds = 0.0
+        millis = int(round((seconds - math.floor(seconds)) * 1000))
+        total_seconds = int(math.floor(seconds))
+        s = total_seconds % 60
+        total_minutes = total_seconds // 60
+        m = total_minutes % 60
+        h = total_minutes // 60
+        return f"{h:02d}:{m:02d}:{s:02d},{millis:03d}"
+    
+    def _format_ass_timestamp(self, seconds):
+        """Format seconds -> 'H:MM:SS.cc' for ASS format"""
+        if seconds < 0:
+            seconds = 0.0
+        centisecs = int(round((seconds - math.floor(seconds)) * 100))
+        total_seconds = int(math.floor(seconds))
+        s = total_seconds % 60
+        total_minutes = total_seconds // 60
+        m = total_minutes % 60
+        h = total_minutes // 60
+        return f"{h}:{m:02d}:{s:02d}.{centisecs:02d}"
+    
+    def generate_srt(self, output_path, max_words=7):
+        """Generate an SRT file from subtitle_text and audio duration"""
+        chunks = self._chunk_subtitle_text(max_words=max_words)
+        with open(output_path, 'w', encoding='utf-8') as f:
+            for idx, c in enumerate(chunks, start=1):
+                start_ts = self._format_timestamp(c['start'])
+                end_ts = self._format_timestamp(c['end'])
+                f.write(f"{idx}\n{start_ts} --> {end_ts}\n{c['text']}\n\n")
+        print(f"Wrote SRT to {output_path}")
+
+    def generate_ass_karaoke(self, output_path, max_words=7):
+        """Generate ASS subtitle file with karaoke-style word highlighting.
+        
+        Only the word being spoken is highlighted in bright yellow, others remain white/neutral.
+        """
+        word_timings = self._get_word_timings()
+        
+        # ASS file header with styling
+        # Colors in ASS are &HAABBGGRR (Alpha, Blue, Green, Red in hex)
+        # &H00FFFFFF = white, &H0000FFFF = bright cyan/yellow
+        ass_content = [
+            "[Script Info]",
+            "Title: Karaoke Subtitles",
+            "ScriptType: v4.00+",
+            "WrapStyle: 0",
+            "PlayResX: 640",
+            "PlayResY: 360",
+            "",
+            "[V4+ Styles]",
+            "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
+            "Style: Karaoke,Arial,36,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,2.5,1,2,10,10,25,1",
+            "",
+            "[Events]",
+            "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"
         ]
         
-        try:
-            subprocess.run(command, check=True, capture_output=True, text=True)
-        except subprocess.CalledProcessError as e:
-            print("--- FFMPEG ERROR ---")
-            print(e.stdout)
-            print(e.stderr)
-            raise RuntimeError(f"FFMPEG command failed: {e.stderr}")
-    
-    def _format_ass_time(self, seconds: float) -> str:
-        """Formats a float timestamp into ASS subtitle time format (H:MM:SS.CS)."""
-        h = int(seconds // 3600)
-        m = int((seconds % 3600) // 60)
-        s = int(seconds % 60)
-        cs = int((seconds - int(seconds)) * 100)
-        return f"{h}:{m:02}:{s:02}.{cs:02}"
-    
-    def _cleanup_files(self, file_paths: List[str]):
-        """Cleans up temporary files after video generation."""
-        for path in file_paths:
-            try:
-                if os.path.exists(path):
-                    os.remove(path)
-            except Exception as e:
-                print(f"Warning: Could not clean up file {path}. Error: {e}")
+        # Group words into chunks for better readability
+        chunks = []
+        current_chunk = []
+        for i, wt in enumerate(word_timings):
+            current_chunk.append(wt)
+            if len(current_chunk) >= max_words or i == len(word_timings) - 1:
+                chunks.append(current_chunk)
+                current_chunk = []
+        
+        # For each chunk, create subtitle events where only the current word is highlighted
+        for chunk in chunks:
+            if not chunk:
+                continue
+            
+            # For each word in the chunk, create an event showing all words
+            # but with color override to highlight only the current word
+            for idx, current_word_timing in enumerate(chunk):
+                word_start = self._format_ass_timestamp(current_word_timing['start'])
+                word_end = self._format_ass_timestamp(current_word_timing['end'])
+                
+                # Build text with all words, highlighting only the current one
+                text_parts = []
+                for i, wt in enumerate(chunk):
+                    if i == idx:
+                        # Highlight current word with color override
+                        text_parts.append(f"{{\\c&H00FFFF&}}{wt['word']}{{\\c}}")
+                    else:
+                        # Normal white color
+                        text_parts.append(wt['word'])
+                
+                full_text = " ".join(text_parts)
+                ass_content.append(f"Dialogue: 0,{word_start},{word_end},Karaoke,,0,0,0,,{full_text}")
+        
+        with open(output_path, 'w', encoding='utf-8') as f:
+            f.write("\n".join(ass_content))
+        
+        print(f"Wrote ASS karaoke subtitles to {output_path}")
+
+        
+vid_gen = VideoGenerator('minecraft', 'clones/voice_clone_jim.wav', 'Tomorrow at lunch I can tell you what a great boss you turned out to be')
+vid_gen.generate_video()
