@@ -3,3 +3,12 @@ venv
 public
 clones
 BrainRotLM_bkp
+# Python caches
+__pycache__/
+*.pyc
+
+# Generated / temporary media
+temp_files/
+outputs/
+*.mp4
+*.zip

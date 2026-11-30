@@ -16,7 +16,7 @@ class SettingValidator(BaseSettings):
     PINECONE_API_KEY: Optional[str] = None
     PINECONE_INDEX_NAME: Optional[str] = None
     GROQ_API_KEY: Optional[str] = None
-    GROQ_MODEL_NAME: str = "llama3-8b-8192"
+    GROQ_MODEL_NAME: str = "llama-3.1-8b-instant"
     GEMINI_API_KEY: Optional[str] = None
     
     # --- LOCAL PROVIDER ---
@@ -32,6 +32,16 @@ class SettingValidator(BaseSettings):
     VOICE_SAMPLES_DIRECTORY: str = "public/media/voices"
     VOICE_ORIGINALS_DIRECTORY: str = "public/media/voices/originals"
     DEFAULT_VOICE: Optional[str] = None  # Options: "michael", "jim", "dwight", "pam", "creed"
+    
+    # --- IMAGE OVERLAY ---
+    IMAGE_OVERLAY_ENABLED: bool = True
+    IMAGE_CACHE_DIR: str = "public/media/images"
+    AVATAR_DIRECTORY: str = "public/media/avatars"
+    
+    # --- PIPELINE ---
+    TEMP_DIR: str = "temp_files"
+    DEFAULT_MAX_SCRIPT_WORDS: int = 250
+    DEFAULT_MIN_SCRIPT_WORDS: int = 120
     
     # -----------------------------------------------------------------------------
     #                   >>>>>>>>> ESSENTIAL VALIDATION <<<<<<<<<
