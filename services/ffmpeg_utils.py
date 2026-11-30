@@ -11,7 +11,7 @@ def ffmpeg_exe() -> str:
     """Return a usable ffmpeg binary.
 
     Prefers ffmpeg on PATH; falls back to the binary bundled with the
-    ``imageio-ffmpeg`` package (installed as a moviepy dependency).
+    ``imageio-ffmpeg`` package.
     """
     exe = shutil.which("ffmpeg")
     if exe:

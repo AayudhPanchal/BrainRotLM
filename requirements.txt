@@ -30,8 +30,6 @@ Pygments==2.20.0                # syntax-highlighted code cards
 ddgs==9.14.2                    # DuckDuckGo image search (no API key)
 requests==2.33.1
 imageio-ffmpeg==0.6.0           # bundled FFmpeg fallback when ffmpeg isn't on PATH
-moviepy==2.2.1                  # monologue mode only
-yake==0.7.3                     # monologue mode keyword extraction
 
 # --- Optional: RAG document providers (not used by the reel pipeline) ---
 # langchain langchain-pinecone langchain-google-genai pinecone

@@ -74,6 +74,29 @@ class ParserTests(unittest.TestCase):
         self.assertEqual([(l.speaker, l.emotion) for l in script.lines], [("michael", "neutral"), ("dwight", "proud")])
 
 
+class MonologueTests(unittest.TestCase):
+
+    def test_single_narrator_prompt_and_parsing(self):
+        from core.dialogue_writer import DialogueWriter
+        prompt = DialogueWriter._system_prompt(["dwight"], ScriptRequirements())
+        self.assertIn("NARRATOR", prompt)
+        self.assertNotIn("ASKER", prompt)
+        script = parse_dialogue('<LINE speaker="??" emotion="proud">Bears eat beets.</LINE>'
+                                '<LINE speaker="dwight">Identity theft is not a joke.</LINE>', "Bears", ["dwight"])
+        self.assertEqual([l.speaker for l in script.lines], ["dwight", "dwight"])
+
+    def test_role_checks_skip_monologues(self):
+        script = make_script()
+        for line in script.lines:
+            line.speaker = "dwight"
+        script.cast = ["dwight"]
+        self.assertFalse(any("asker" in i for i in find_issues(script, ReviewTests.REQ)))
+
+    def test_cli_accepts_one_character(self):
+        from main import parse_cast
+        self.assertEqual(parse_cast("Dwight"), ["dwight"])
+
+
 class CleanSpokenTests(unittest.TestCase):
 
     def test_big_o_is_spoken(self):

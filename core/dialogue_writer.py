@@ -67,26 +67,20 @@ CAST:
 {cast_block}
 
 ROLES:
-- {asker} is the ASKER: curious, confused, or confidently wrong. Drives the
-  conversation with questions, bad guesses, and reactions. Gets it by the end.
-  The asker NEVER explains the topic: their lines are short (under 15 words),
-  and they speak well under half of all the words.
-- {explainers} {explainer_verb} the EXPLAINER: teaches the topic accurately,
-  in character, with a vivid analogy and a concrete example.
+{roles}
 
 STRUCTURE (keep it moving — no intros, no "hey guys"):
 1. Hook — line one is a dramatic question, wrong claim, or bold statement.
-2. The explainer reacts and gives the one-sentence core idea.
+2. The {explainer_word} reacts and gives the one-sentence core idea.
 3. An analogy that makes it click.
-4. How it actually works, step by step, with the asker interrupting.
+4. How it actually works, step by step, with {interruptions}.
 5. A concrete example: for an algorithm, walk through a tiny input; for a
    system or protocol, follow one request, packet, query or process step by step.
 6. Why it matters / complexity / the common mistake or interview tip.
 7. Punchline — a funny closing line or callback.
 
 LENGTH: {min_lines} to {max_lines} lines, {min_words} to {max_words} words total.
-Each line is 4 to 30 words. Alternate speakers; the explainer may take two
-lines in a row only when the asker would naturally stay quiet.
+Each line is 4 to 30 words. {turn_taking}
 
 EMOTION — every line has one emotion from: {emotions}.
 The voice actor is a TTS model that can ONLY hear the words, so put the
@@ -174,6 +168,21 @@ FINAL CHECK before you answer — fix the script if any of these fail:
 # Writer
 # ---------------------------------------------------------------------------
 
+DIALOGUE_ROLES = """\
+- {asker} is the ASKER: curious, confused, or confidently wrong. Drives the
+  conversation with questions, bad guesses, and reactions. Gets it by the end.
+  The asker NEVER explains the topic: their lines are short (under 15 words),
+  and they speak well under half of all the words.
+- {explainers} {explainer_verb} the EXPLAINER: teaches the topic accurately,
+  in character, with a vivid analogy and a concrete example."""
+
+MONOLOGUE_ROLES = """\
+- {narrator} is the only speaker, a NARRATOR talking straight to the viewer,
+  in character. Keep it conversational: rhetorical questions, the viewer's
+  likely objection voiced and answered ("You're thinking... wrong."), a vivid
+  analogy and a concrete example. Every LINE uses speaker="{narrator}"."""
+
+
 REVISION_REQUEST = """\
 You are now the script editor. An automatic review of your draft found these problems:
 
@@ -233,22 +242,35 @@ class DialogueWriter:
 
     @staticmethod
     def _validate_cast(cast: List[str]) -> List[str]:
+        """One cast member = monologue (narrator); two or more = dialogue (first one asks)."""
         cast = [c.lower() for c in cast]
         unknown = [c for c in cast if c not in DIALOGUE_PERSONAS]
         if unknown:
             raise KeyError(f"Unknown cast member(s) {unknown}. Available: {list(DIALOGUE_PERSONAS)}")
-        if len(cast) < 2:
-            raise ValueError("A dialogue needs at least two cast members.")
+        if not cast:
+            raise ValueError("The cast needs at least one character.")
         return cast
 
     @staticmethod
     def _system_prompt(cast: List[str], req: ScriptRequirements) -> str:
-        asker, explainers = cast[0], cast[1:]
+        asker, explainers = cast[0], cast[1:] or cast
+        if len(cast) == 1:
+            roles = MONOLOGUE_ROLES.format(narrator=asker)
+            explainer_word, interruptions = "narrator", "rhetorical questions"
+            turn_taking = "Vary line length so the narration breathes."
+        else:
+            roles = DIALOGUE_ROLES.format(asker=asker, explainers=" and ".join(explainers),
+                                          explainer_verb="is" if len(explainers) == 1 else "are")
+            explainer_word, interruptions = "explainer", "the asker interrupting"
+            turn_taking = ("Alternate speakers; the explainer may take two lines in a row only "
+                           "when the asker would naturally stay quiet.")
         return SYSTEM_PROMPT.format(
             cast_block="\n".join(f"- {DIALOGUE_PERSONAS[c]}" for c in cast),
+            roles=roles,
+            explainer_word=explainer_word,
+            interruptions=interruptions,
+            turn_taking=turn_taking,
             asker=asker,
-            explainers=" and ".join(explainers),
-            explainer_verb="is" if len(explainers) == 1 else "are",
             first_explainer=explainers[0],
             min_lines=req.min_lines, max_lines=req.max_lines,
             min_words=req.min_words, max_words=req.max_words,

@@ -132,7 +132,7 @@ def parse_dialogue(raw: str, topic: str, cast: List[str]) -> DialogueScript:
             continue
         speaker = _resolve_speaker(attrs.get("speaker", ""), cast)
         if speaker is None:  # unknown label: alternate
-            speaker = cast[1] if last_speaker == cast[0] else cast[0]
+            speaker = cast[1] if len(cast) > 1 and last_speaker == cast[0] else cast[0]
         emotion = attrs.get("emotion", "neutral").lower()
         if emotion not in EMOTIONS:
             emotion = "neutral"

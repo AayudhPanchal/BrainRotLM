@@ -34,7 +34,8 @@ python main.py --topic "Two Sum LeetCode problem" --theme subway_surfers
 python main.py --topic "Binary search" --dry-run                        # write + print the script only
 python main.py --script-file outputs/binary_search_script.json --preview # check visuals in ~30 s (no TTS)
 python main.py --script-file outputs/binary_search_script.json          # full render of an edited script
-python main.py --list                                                   # voices, themes, modes
+python main.py --topic "Garbage collection" --cast dwight             # one narrator (monologue)
+python main.py --list                                                   # voices, themes, cast
 ```
 
 Every run writes, to `outputs/`:
@@ -110,6 +111,7 @@ services/
   visual_cards.py           PNG cards (image, code, keypoint, title, speaker)
   image_fetcher.py          DuckDuckGo image search + caching
   image_ranking.py          picks the most relevant, usable search result (+ duplicate detection)
+  image_judge.py            LLM check that a result shows the card's exact concept
   line_cache.py             reuse voiced lines that did not change
   subtitles.py              word-pop karaoke (ASS)
   sound_fx.py               generated whoosh, music lookup
@@ -133,8 +135,3 @@ python -m unittest discover -s tests -t .
 
 No GPU or network needed (one test renders a 5 s reel with FFmpeg). The TTS and LLM stages are
 exercised end to end by a real run; check the `.report.json` for regressions.
-
-## Legacy single-narrator mode
-
-`python main.py --mode monologue --topic "Backpropagation" --voice dwight` uses the original
-narration pipeline (`core/pipeline.py`, `services/video_generator.py`).
