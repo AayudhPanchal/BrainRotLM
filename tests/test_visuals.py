@@ -101,24 +101,45 @@ class TalkMotionTests(unittest.TestCase):
         self.assertGreater(self.evaluate(expr, 2.1), 0.0)
         self.assertEqual(self.evaluate(expr, 3.0), 0.0)                                 # after the line
 
-    def test_mouth_flaps_only_during_words(self):
-        from services.dialogue_video import _mouth_open
-        from services.word_aligner import WordTiming
-        expr = _mouth_open([WordTiming("hello", 1.0, 1.6)])
-        during = [self.evaluate(expr, 1.0 + k * 0.02) for k in range(1, 30)]
-        self.assertIn(1.0, during)                     # opens...
-        self.assertIn(0.0, during)                     # ...and closes again within the word
-        self.assertEqual(self.evaluate(expr, 2.0), 0.0)  # closed in the pause
-
-    def test_open_mouth_sprite_matches_closed_sprite(self):
+    def test_mouth_shape_sprites_line_up_with_the_closed_sprite(self):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             avatar = "public/media/avatars/dwight.png"
             closed = visual_cards.speaker_sprite(avatar, True, tmp)
-            opened = visual_cards.speaker_sprite(avatar, True, tmp, style.MOUTHS["dwight"])
-            with Image.open(closed) as a, Image.open(opened) as b:
-                self.assertEqual(a.size, b.size)          # overlays line up exactly
-                self.assertNotEqual(a.tobytes(), b.tobytes())
+            frames = {}
+            for shape in ("small", "wide", "round"):
+                path = visual_cards.speaker_sprite(avatar, True, tmp, style.MOUTHS["dwight"], shape)
+                with Image.open(closed) as a, Image.open(path) as b:
+                    self.assertEqual(a.size, b.size)          # overlays line up exactly
+                    frames[shape] = b.tobytes()
+                    self.assertNotEqual(a.tobytes(), frames[shape])
+            self.assertEqual(len(set(frames.values())), 3)    # three distinct shapes
+
+
+class LipSyncTests(unittest.TestCase):
+
+    def test_letters_map_to_mouth_shapes(self):
+        from services.lipsync import word_shapes
+        self.assertEqual(word_shapes("map"), ["closed", "wide", "closed"])
+        self.assertEqual(word_shapes("you"), ["small", "round"])
+        self.assertEqual(word_shapes("---"), ["small"])
+
+    def test_timeline_covers_words_and_leaves_pauses_closed(self):
+        from services.lipsync import mouth_timeline
+        from services.word_aligner import WordTiming
+        timeline = mouth_timeline([WordTiming("hello", 1.0, 1.5), WordTiming("moon", 2.0, 2.4)])
+        spans = sorted(span for shape_spans in timeline.values() for span in shape_spans)
+        self.assertGreaterEqual(spans[0][0], 1.0)
+        self.assertTrue(all(not (1.5 < a < 2.0) for a, _ in spans))   # nothing open in the pause
+        self.assertTrue(any(a >= 2.0 for a, _ in timeline["round"]))  # "moon" rounds the lips
+
+    def test_fast_words_never_flicker(self):
+        from services.lipsync import MIN_SHAPE_SECONDS, mouth_timeline
+        from services.word_aligner import WordTiming
+        timeline = mouth_timeline([WordTiming("abracadabra", 0.0, 0.2)])
+        for spans in timeline.values():
+            for a, b in spans:
+                self.assertGreaterEqual(round(b - a, 6), round(MIN_SHAPE_SECONDS, 6))
 
     def test_no_words_means_no_motion(self):
         from services.dialogue_video import _talk_motion

@@ -244,26 +244,33 @@ def title_pill(title: str, out_dir: str) -> str:
     return path
 
 
-def _draw_open_mouth(avatar: Image.Image, x: float, y: float, w: float) -> Image.Image:
-    """Paint over the drawn closed mouth with skin colour, then draw an open one."""
+# Mouth shape -> (width factor, height factor) relative to the mouth width.
+MOUTH_SHAPES = {"small": (0.80, 0.28), "wide": (1.00, 0.55), "round": (0.60, 0.55)}
+
+
+def _draw_open_mouth(avatar: Image.Image, x: float, y: float, w: float, shape: str = "wide") -> Image.Image:
+    """Paint over the drawn closed mouth with skin colour, then draw an open one of `shape`."""
     out = avatar.copy()
     d = ImageDraw.Draw(out)
-    h = w * 0.55
     skin = avatar.getpixel((int(x + w * 0.75), int(y - w * 0.25)))   # cheek, beside the mouth
     d.ellipse([x - w * 0.62, y - w * 0.22, x + w * 0.62, y + w * 0.22], fill=skin)
-    d.ellipse([x - w / 2, y - h * 0.30, x + w / 2, y + h * 0.70], fill=(70, 22, 26, 255),
+    fw, fh = MOUTH_SHAPES[shape]
+    mw, h = w * fw, w * fh
+    d.ellipse([x - mw / 2, y - h * 0.30, x + mw / 2, y + h * 0.70], fill=(70, 22, 26, 255),
               outline=(40, 12, 14, 255), width=2)
-    d.ellipse([x - w * 0.28, y + h * 0.28, x + w * 0.28, y + h * 0.62], fill=(190, 80, 85, 255))  # tongue
+    if fh >= 0.4:   # tongue only shows when the mouth is properly open
+        d.ellipse([x - mw * 0.28, y + h * 0.28, x + mw * 0.28, y + h * 0.62], fill=(190, 80, 85, 255))
     return out
 
 
-def speaker_sprite(avatar_path: str, flip: bool, out_dir: str, mouth=None) -> Optional[str]:
+def speaker_sprite(avatar_path: str, flip: bool, out_dir: str, mouth=None, shape: str = "wide") -> Optional[str]:
     """Character avatar trimmed to its visible pixels, mirrored when on the right side.
 
-    mouth=(x, y, width) in the avatar's own pixels draws the open-mouth frame used
-    for lip-flap; both frames share the same crop, so they overlay exactly.
+    mouth=(x, y, width) in the avatar's own pixels draws a mouth frame of `shape`
+    for lip-sync; all frames share the same crop, so they overlay exactly.
     """
-    path = _cache_path(out_dir, "sprite", os.path.abspath(avatar_path), flip, style.SPRITE_AVATAR_SIZE, mouth)
+    path = _cache_path(out_dir, "sprite", os.path.abspath(avatar_path), flip, style.SPRITE_AVATAR_SIZE,
+                       mouth, shape if mouth else None)
     if os.path.isfile(path):
         return path
     try:
@@ -273,7 +280,7 @@ def speaker_sprite(avatar_path: str, flip: bool, out_dir: str, mouth=None) -> Op
         return None
     bbox = avatar.getbbox() or (0, 0, *avatar.size)
     if mouth:
-        avatar = _draw_open_mouth(avatar, *mouth)
+        avatar = _draw_open_mouth(avatar, *mouth, shape=shape)
     avatar = avatar.crop(bbox)
     avatar = _fit(avatar, style.SPRITE_AVATAR_SIZE, style.SPRITE_AVATAR_SIZE)
     if flip:

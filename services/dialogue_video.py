@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from typing import List
 
 from config import reel_style as style
-from services import sound_fx, visual_cards
+from services import lipsync, sound_fx, visual_cards
 from services.ffmpeg_utils import ffmpeg_exe, media_duration
 from services.subtitles import write_karaoke_ass
 
@@ -65,14 +65,6 @@ def _talk_motion(words) -> str:
     if not terms:
         return "0"
     return f"{style.TALK_BOB_PX}*({'+'.join(terms)})"
-
-
-def _mouth_open(words) -> str:
-    """Enable expression for the open-mouth frame: flaps while each word is spoken, closed in pauses."""
-    hz = style.MOUTH_FLAPS_PER_SECOND
-    terms = [f"between(t,{w.start:.3f},{max(w.end, w.start + 0.08):.3f})*gt(sin(2*PI*(t-{w.start:.3f})*{hz}),0)"
-             for w in words]
-    return "+".join(terms) if terms else "0"
 
 
 class _FilterGraph:
@@ -165,12 +157,18 @@ class DialogueVideoRenderer:
             sprite = visual_cards.speaker_sprite(avatar, flip=flip, out_dir=self.asset_dir)
             if not sprite:
                 continue
-            mouth = style.MOUTHS.get(name)
-            open_sprite = visual_cards.speaker_sprite(avatar, flip, self.asset_dir, mouth) if mouth else None
-
             my_lines = [i for i, line in enumerate(lines) if line.speaker == name]
             labels = self._split_input(g, sprite, f"{name}c", len(my_lines))
-            open_labels = self._split_input(g, open_sprite, f"{name}o", len(my_lines)) if open_sprite else None
+            mouth = style.MOUTHS.get(name)
+            timelines = {li: lipsync.mouth_timeline(lines[li].words) for li in my_lines} if mouth else {}
+            # One sprite per mouth shape, split once per line that actually uses it
+            # (FFmpeg rejects split outputs that are never consumed).
+            mouth_labels = {}
+            for shape in lipsync.SHAPES if mouth else ():
+                users = [li for li in my_lines if timelines[li][shape]]
+                if users:
+                    path = visual_cards.speaker_sprite(avatar, flip, self.asset_dir, mouth, shape)
+                    mouth_labels[shape] = dict(zip(users, self._split_input(g, path, f"{name}{shape}", len(users))))
 
             margin = style.SPRITE_SIDE_MARGIN[my_side]
             for label, li in zip(labels, my_lines):
@@ -187,10 +185,13 @@ class DialogueVideoRenderer:
 
                 g.add(f"{video}{label}overlay=x='{x}':y='{y}':enable='between(t,{s},{e})'[sp{li}]")
                 video = f"[sp{li}]"
-                if open_labels and line.words:
-                    flap = _mouth_open(line.words)
-                    g.add(f"{video}{open_labels[my_lines.index(li)]}overlay=x='{x}':y='{y}':enable='{flap}'[mo{li}]")
-                    video = f"[mo{li}]"
+                for shape, spans in timelines.get(li, {}).items():
+                    if not spans:
+                        continue
+                    sprite_label = mouth_labels[shape][li]
+                    enable = lipsync.enable_expression(spans)
+                    g.add(f"{video}{sprite_label}overlay=x='{x}':y='{y}':enable='{enable}'[m{shape}{li}]")
+                    video = f"[m{shape}{li}]"
         return video
 
     @staticmethod

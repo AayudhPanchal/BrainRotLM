@@ -77,8 +77,8 @@ topic ─▶ write ─▶ review ⟲ revise ─▶ voice ─▶ visuals ─▶ r
    becomes an editor window whose highlighted lines walk through the solution; keypoints become
    takeaway cards (also the fallback when no good image exists).
 5. **Render** (`services/dialogue_video.py`) — one FFmpeg pass: gameplay, cards swiping in (soft
-   whoosh), title header, the active speaker (alternating sides, pop-up, cartoon lip-flap and a head
-   hop on every spoken word, shake on shocked lines), karaoke subtitles in the speaker's colour, optional ducked music, loudness
+   whoosh), title header, the active speaker (alternating sides, pop-up, viseme lip-sync (mouth shapes
+   from each word's sounds, timed to the voice) and a head hop on every word, shake on shocked lines), karaoke subtitles in the speaker's colour, optional ducked music, loudness
    normalisation.
 
 Visual types the LLM can use:
@@ -117,6 +117,7 @@ services/
   image_vision.py           CLIP check that a downloaded picture is a figure, not a photo/meme
   line_cache.py             reuse voiced lines that did not change
   subtitles.py              word-pop karaoke (ASS)
+  lipsync.py                word timings -> mouth-shape timeline (visemes)
   sound_fx.py               generated whoosh, music lookup
   dialogue_video.py         FFmpeg graph builder + renderer
 providers/llm/              Groq / Ollama (factory picks one)
@@ -126,7 +127,7 @@ tests/                      unit + integration tests
 ## Customising
 
 - **Look:** everything visual is in `config/reel_style.py` (including each avatar's mouth
-  position for lip-flap — set it when adding a character).
+  position for lip-sync — set it when adding a character).
 - **Music:** drop `.mp3`/`.wav` files into `public/media/music/`; they're ducked under speech.
 - **Voices:** quality depends on the reference clip — clean speech, natural pace, 20–60 s, with an
   exact transcript in `config/voice_data.py`. A noisy or rapid-fire reference shows up in every line.
