@@ -19,6 +19,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from contracts.llm_contract import LLM
 from core.script_model import EMOTIONS, DialogueLine, DialogueScript, Visual  # noqa: F401 (re-exported)
+from core.fact_check import FactChecker
 from core.script_parser import parse_dialogue
 from core.script_review import ScriptRequirements, find_issues
 
@@ -199,15 +200,17 @@ class DialogueWriter:
 
     1. Draft: one LLM call with the full creative brief (SYSTEM_PROMPT).
     2. Review: core.script_review.find_issues checks length, visual pacing,
-       code validity, highlight ranges and delivery variety.
+       code validity, highlight ranges and delivery variety; once those pass,
+       core.fact_check has a strict reviewer look for technical errors.
     3. Revise: the issues are sent back as an editor's notes; repeat until the
        script is clean or the revision budget is spent. The best version wins.
     """
 
-    def __init__(self, llm_provider: LLM, max_drafts: int = 3, max_revisions: int = 2):
+    def __init__(self, llm_provider: LLM, max_drafts: int = 3, max_revisions: int = 3, fact_check: bool = True):
         self.llm = llm_provider.get_model()
         self.max_drafts = max_drafts
         self.max_revisions = max_revisions
+        self.fact_checker = FactChecker(self.llm) if fact_check else None
 
     def generate(self, topic: str, cast: List[str], req: Optional[ScriptRequirements] = None) -> DialogueScript:
         req = req or ScriptRequirements()
@@ -215,7 +218,7 @@ class DialogueWriter:
         messages = [SystemMessage(content=self._system_prompt(cast, req)), HumanMessage(content=f"Topic: {topic}")]
 
         script, raw = self._draft(messages, topic, cast)
-        issues = find_issues(script, req)
+        issues = self._review(script, req)
         self._report("Draft", script, issues)
 
         best, best_issues = script, issues
@@ -228,7 +231,7 @@ class DialogueWriter:
             if not raw:
                 break
             script = parse_dialogue(raw, topic, cast)
-            issues = find_issues(script, req)
+            issues = self._review(script, req)
             self._report(f"Revision {revision}", script, issues)
             if script.lines and len(issues) <= len(best_issues):
                 best, best_issues = script, issues
@@ -239,6 +242,13 @@ class DialogueWriter:
         return best
 
     # ------------------------------------------------------------------
+
+    def _review(self, script: DialogueScript, req: ScriptRequirements) -> List[str]:
+        """Structure first (cheap, deterministic); facts once the structure is sound."""
+        issues = find_issues(script, req)
+        if not issues and self.fact_checker:
+            issues = self.fact_checker.review(script)
+        return issues
 
     @staticmethod
     def _validate_cast(cast: List[str]) -> List[str]:
