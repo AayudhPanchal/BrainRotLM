@@ -8,12 +8,15 @@ or heard differently are interpolated between their matched neighbours, which
 means one mis-heard word can never shift every subtitle after it.
 """
 
+import logging
 import difflib
 import re
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
 import numpy as np
+
+log = logging.getLogger(__name__)
 
 try:
     from faster_whisper import WhisperModel as _WhisperModel
@@ -37,7 +40,7 @@ def _get_whisper():
         import torch
         device = "cuda" if torch.cuda.is_available() else "cpu"
         compute = "float16" if device == "cuda" else "int8"
-        print(f"  [Whisper] Loading 'base' on {device} ({compute}) for word alignment...")
+        log.info(f"[Whisper] Loading 'base' on {device} ({compute}) for word alignment...")
         _whisper_model = _WhisperModel("base", device=device, compute_type=compute)
     return _whisper_model
 

@@ -12,6 +12,7 @@ graphics at specific points in the conversation:
     keypoint   big takeaway text ("O(n) time · O(n) space")
 """
 
+import logging
 from typing import List, Optional
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
@@ -20,6 +21,8 @@ from contracts.llm_contract import LLM
 from core.script_model import EMOTIONS, DialogueLine, DialogueScript, Visual  # noqa: F401 (re-exported)
 from core.script_parser import parse_dialogue
 from core.script_review import ScriptRequirements, find_issues
+
+log = logging.getLogger(__name__)
 
 
 # How each character behaves in a conversation. The first cast member is the
@@ -218,7 +221,7 @@ class DialogueWriter:
                 best, best_issues = script, issues
 
         if best_issues:
-            print(f"  Using the best version with {len(best_issues)} minor issue(s) left.")
+            log.warning(f"Using the best version with {len(best_issues)} minor issue(s) left.")
         _ensure_opening_visual(best)
         return best
 
@@ -256,20 +259,20 @@ class DialogueWriter:
     def _draft(self, messages, topic: str, cast: List[str]):
         """First draft; retried only if the model returns nothing usable."""
         for attempt in range(1, self.max_drafts + 1):
-            print(f"  Writing dialogue for '{topic}' (draft {attempt})...")
+            log.info(f"Writing dialogue for '{topic}' (draft {attempt})...")
             raw = self._invoke(messages)
             script = parse_dialogue(raw, topic, cast) if raw else None
             if script and script.lines:
                 return script, raw
-            print("  LLM returned no usable dialogue, retrying...")
+            log.warning("LLM returned no usable dialogue, retrying...")
         raise RuntimeError("LLM did not return a usable dialogue. Try again or use a stronger model.")
 
     @staticmethod
     def _report(stage: str, script: DialogueScript, issues: List[str]) -> None:
-        print(f"  {stage}: {len(script.lines)} lines, {script.word_count} words, "
+        log.info(f"{stage}: {len(script.lines)} lines, {script.word_count} words, "
               f"{len(script.visuals)} visuals, {len(issues)} issue(s)")
         for issue in issues:
-            print(f"    - {issue}")
+            log.info(f"  - {issue}")
 
 
 def _ensure_opening_visual(script: DialogueScript) -> None:

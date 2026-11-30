@@ -7,6 +7,7 @@ Topic -> two-character explainer reel.
     4. Renderer           single FFmpeg pass: gameplay + cards + avatars + karaoke + audio
 """
 
+import logging
 import os
 import re
 import time
@@ -15,7 +16,10 @@ from typing import List, Optional
 from config.settings import settings
 from core.dialogue_writer import DialogueWriter
 from core.script_model import DialogueScript, parse_line_numbers
+from core.reel_report import StageTimer, write_report
 from core.script_review import ScriptRequirements
+
+log = logging.getLogger(__name__)
 
 
 def slugify(text: str, max_len: int = 40) -> str:
@@ -69,7 +73,7 @@ class DialogueReelPipeline:
         script = self.writer.generate(topic, cast, self.requirements_for(lines))
         path = os.path.join(settings.OUTPUT_DIR, f"{slugify(topic)}_script.json")
         script.to_json(path)
-        print(f"  Script saved to {path} (edit it and re-run with --script-file)")
+        log.info(f"Script saved to {path} (edit it and re-run with --script-file)")
         return script
 
     def build_visuals(self, script: DialogueScript, line_audio, duration: float):
@@ -94,10 +98,10 @@ class DialogueReelPipeline:
 
         cues = []
         for k, (li, path, animate) in enumerate(cards):
-            start = line_audio[li].start
+            start = 0.0 if k == 0 else line_audio[li].start  # first card is up from frame one
             end = line_audio[cards[k + 1][0]].start if k + 1 < len(cards) else duration
             cues.append(VisualCue(start, end, path, animate))
-        print(f"  {len(cues)} visual cards ready.")
+        log.info(f"{len(cues)} visual cards ready.")
         return cues
 
     def _render_visual(self, v, last_code, topic: str) -> Optional[str]:
@@ -116,12 +120,12 @@ class DialogueReelPipeline:
 
         # image: fall back to a keypoint card so the screen never goes stale
         if settings.IMAGE_OVERLAY_ENABLED:
-            print(f"  Image: '{v.content}'")
+            log.info(f"Image: '{v.content}'")
             path = self.images.get_visual_card(v.content, v.caption, topic)
             if path:
                 return path
         fallback = v.caption or v.content.title()
-        print(f"  (no image for '{v.content}', showing keypoint '{fallback}')")
+        log.warning(f"(no image for '{v.content}', showing keypoint '{fallback}')")
         return visual_cards.keypoint_card(fallback, out_dir)
 
     def generate_reel(
@@ -138,34 +142,39 @@ class DialogueReelPipeline:
         timings) so layout and visuals can be checked in seconds."""
         from services.dialogue_video import DialogueVideoRenderer
 
-        t0 = time.time()
-        if script is None:
-            if not topic:
-                raise ValueError("Either a topic or a script is required.")
-            print("\n> Step 1: Writing the conversation")
-            script = self.write_script(topic, cast or ["michael", "dwight"], lines)
-        else:
-            print("\n> Step 1: Using provided script")
-        print(script.pretty())
+        timer = StageTimer()
+        with timer("script"):
+            if script is None:
+                if not topic:
+                    raise ValueError("Either a topic or a script is required.")
+                log.info("Step 1/4: writing the conversation")
+                script = self.write_script(topic, cast or ["michael", "dwight"], lines)
+            else:
+                log.info("Step 1/4: using the provided script")
+        log.info("Script:\n%s", script.pretty())
 
         audio_path = os.path.join(settings.TEMP_DIR, "dialogue.wav")
-        if preview:
-            from services.dialogue_audio import silent_preview
-            print("\n> Step 2: PREVIEW - skipping TTS, estimating timings")
-            audio = silent_preview(script.lines, audio_path)
-        else:
-            print("\n> Step 2: Voicing the dialogue")
-            audio = self.voice.generate_dialogue(script.lines, audio_path)
+        with timer("voice"):
+            if preview:
+                from services.dialogue_audio import silent_preview
+                log.warning("Step 2/4: PREVIEW - skipping TTS, estimating timings")
+                audio = silent_preview(script.lines, audio_path)
+            else:
+                log.info("Step 2/4: voicing the dialogue")
+                audio = self.voice.generate_dialogue(script.lines, audio_path)
 
-        print("\n> Step 3: Preparing visuals")
-        cues = self.build_visuals(script, audio.lines, audio.duration)
+        with timer("visuals"):
+            log.info("Step 3/4: preparing visuals")
+            cues = self.build_visuals(script, audio.lines, audio.duration)
 
-        print("\n> Step 4: Rendering")
         if output_path is None:
             suffix = "_preview" if preview else ""
             output_path = os.path.join(settings.OUTPUT_DIR, f"{slugify(script.topic)}{suffix}.mp4")
-        renderer = DialogueVideoRenderer(theme=theme, work_dir=settings.TEMP_DIR)
-        final = renderer.render(audio, cues, script.title, script.cast, output_path)
+        with timer("render"):
+            log.info("Step 4/4: rendering")
+            renderer = DialogueVideoRenderer(theme=theme, work_dir=settings.TEMP_DIR)
+            final = renderer.render(audio, cues, script.title, script.cast, output_path)
 
-        print(f"\n[OK] Reel ready in {time.time() - t0:.0f}s: {final}")
+        report = write_report(final, script, audio, cues, timer.seconds, preview)
+        log.info(f"Reel ready in {sum(timer.seconds.values()):.0f}s: {final} (QA report: {report})")
         return final

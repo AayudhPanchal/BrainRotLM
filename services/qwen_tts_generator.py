@@ -13,6 +13,7 @@ Qwen3-TTS Base takes no style instructions, so emotion comes from the words
 the LLM writes, small punctuation nudges, sampling temperature and pacing.
 """
 
+import logging
 import os
 import re
 from dataclasses import dataclass
@@ -28,6 +29,8 @@ from config.voice_data import ref_audio_base, ref_texts, voices
 from services import audio_cleanup, word_aligner
 from services.dialogue_audio import DialogueAudio, LineAudio
 from services.word_aligner import WordTiming
+
+log = logging.getLogger(__name__)
 
 MODEL_ID = "Qwen/Qwen3-TTS-12Hz-1.7B-Base"
 
@@ -109,7 +112,7 @@ class VoiceGenerator:
             attn_implementation="sdpa",
         )
         self._prompt_cache: Dict[str, list] = {}
-        print("Initialised VoiceGenerator (Qwen3-TTS) on cuda:0...")
+        log.info("Initialised VoiceGenerator (Qwen3-TTS) on cuda:0...")
 
     # ------------------------------------------------------------------
     # Reference voices
@@ -137,7 +140,7 @@ class VoiceGenerator:
             sf.write(wav_out, audio_cleanup.clean_reference(audio, sr), sr)
             with open(txt_out, "w", encoding="utf-8") as f:
                 f.write(text)
-            print(f"  Reference for {voice}: {len(audio) / sr:.0f}s, {len(text.split())} words")
+            log.info(f"Reference for {voice}: {len(audio) / sr:.0f}s, {len(text.split())} words")
         with open(txt_out, encoding="utf-8") as f:
             return wav_out, f.read()
 
@@ -259,7 +262,7 @@ class VoiceGenerator:
         audio = self._trim_silence(wavs[0], sr)
         audio = audio_cleanup.reduce_noise(audio_cleanup.high_pass(audio, sr), sr)
         sf.write(output_path, audio, sr)
-        print(f"Audio written to: {output_path}")
+        log.info(f"Audio written to: {output_path}")
         return os.path.abspath(output_path)
 
     # ------------------------------------------------------------------
@@ -289,23 +292,31 @@ class VoiceGenerator:
         return take, sr
 
     def generate_line(self, text: str, voice: str, emotion: str = "neutral"):
-        """Voice one line, retaking until it passes QA. Returns (audio, sr, words, words_heard)."""
+        """Voice one line, retaking until it passes QA. Returns (audio, sr, words, qa) where qa has words_heard, takes, pace and junk level."""
         self._check_voice(voice)
         spoken = self._format_for_expression(self._shape_for_emotion(text, emotion))
 
-        best, sr = None, 24000
-        for attempt in range(1, MAX_ATTEMPTS + 1):
+        best, sr, takes = None, 24000, 0
+        for takes in range(1, MAX_ATTEMPTS + 1):
             take, sr = self._record_take(text, spoken, voice, emotion)
             if best is None or take.score > best.score:
                 best = take
             if take.ok:
                 break
-            print(f"    retake {attempt}: {take.describe()}")
+            log.warning(f"retake {takes}: {take.describe()}")
 
         audio = audio_cleanup.gate_pauses(best.audio, sr, best.words)
         audio, words = audio_cleanup.natural_pace(audio, sr, best.words)
         audio = audio_cleanup.match_loudness(audio, sr, words, SPEECH_LEVEL_DB)
-        return audio, sr, words, best.words_heard
+        span = words[-1].end - words[0].start if len(words) > 1 else len(audio) / sr
+        qa = {
+            "words_heard": best.words_heard,
+            "takes": takes,
+            "passed_qa": best.ok,
+            "words_per_second": round(len(words) / max(span, 1e-3), 2),
+            "junk_db": round(best.artifact_db, 1),
+        }
+        return audio, sr, words, qa
 
     def generate_dialogue(self, lines, output_path=None, lead_in=0.15, tail=0.6) -> DialogueAudio:
         """Voice every line with its speaker's clone and stitch them into one track.
@@ -325,8 +336,8 @@ class VoiceGenerator:
         t = lead_in
 
         for i, line in enumerate(lines):
-            print(f"  [{i + 1}/{len(lines)}] {line.speaker} ({line.emotion}): {line.text[:60]}")
-            audio, sr, words, heard = self.generate_line(line.text, line.speaker, line.emotion)
+            log.info(f"[{i + 1}/{len(lines)}] {line.speaker} ({line.emotion}): {line.text[:60]}")
+            audio, sr, words, qa = self.generate_line(line.text, line.speaker, line.emotion)
             if sr_out is None:
                 sr_out = sr
                 chunks.append(np.zeros(int(sr * lead_in), dtype=np.float32))
@@ -344,7 +355,7 @@ class VoiceGenerator:
             duration = len(audio) / sr_out
             results.append(LineAudio(
                 index=i, speaker=line.speaker, emotion=line.emotion, text=line.text,
-                start=t, end=t + duration, match_ratio=heard,
+                start=t, end=t + duration, match_ratio=qa.pop("words_heard", 0.0), qa=qa,
                 words=[WordTiming(w.word, w.start + t, w.end + t) for w in words],
             ))
             chunks.append(audio.astype(np.float32))
@@ -356,5 +367,5 @@ class VoiceGenerator:
 
         duration = len(full) / sr_out
         avg = sum(r.match_ratio for r in results) / max(1, len(results))
-        print(f"  Dialogue audio: {duration:.1f}s, {len(results)} lines, avg word match {avg:.0%} -> {output_path}")
+        log.info(f"Dialogue audio: {duration:.1f}s, {len(results)} lines, avg word match {avg:.0%} -> {output_path}")
         return DialogueAudio(os.path.abspath(output_path), duration, sr_out, results)

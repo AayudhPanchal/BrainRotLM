@@ -19,6 +19,7 @@ Usage:
 """
 
 import argparse
+import logging
 import sys
 
 AVAILABLE_VOICES = ["michael", "dwight", "jim", "creed"]
@@ -41,10 +42,20 @@ def parse_cast(value: str):
     return cast
 
 
+def configure_logging(verbosity: int) -> None:
+    """INFO by default; -v adds DEBUG, -q shows warnings only. Third-party chatter stays quiet."""
+    level = {-1: logging.WARNING, 0: logging.INFO}.get(verbosity, logging.DEBUG)
+    logging.basicConfig(level=level, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
+                        datefmt="%H:%M:%S", stream=sys.stdout)
+    for noisy in ("httpx", "httpcore", "faster_whisper", "urllib3", "primp", "ddgs"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
+
+
 def main():
     # Windows consoles default to cp1252; LLM output may contain any Unicode.
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(
         prog="BrainRotLM",
         description="Generate brain-rot explainer reels about any computer-science topic.",
@@ -66,7 +77,12 @@ def main():
     parser.add_argument("--preview", action="store_true",
                         help="Render with silent audio + estimated timings (seconds, not minutes) to check visuals")
     parser.add_argument("--list", "-l", action="store_true", help="List voices and themes")
+    parser.add_argument("--verbose", "-V", action="store_const", const=1, dest="verbosity", default=0,
+                        help="Debug logging")
+    parser.add_argument("--quiet", "-q", action="store_const", const=-1, dest="verbosity",
+                        help="Only warnings and errors")
     args = parser.parse_args()
+    configure_logging(args.verbosity)
 
     if args.list:
         list_options()

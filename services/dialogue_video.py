@@ -9,6 +9,7 @@ Audio:
 Layout, colours and motion constants live in config/reel_style.py.
 """
 
+import logging
 import os
 import random
 import subprocess
@@ -19,6 +20,8 @@ from config import reel_style as style
 from services import sound_fx, visual_cards
 from services.ffmpeg_utils import ffmpeg_exe, media_duration
 from services.subtitles import write_karaoke_ass
+
+log = logging.getLogger(__name__)
 
 VIDEO_DIR = os.path.join("public", "media", "videos")
 AVATAR_DIR = os.path.join("public", "media", "avatars")
@@ -184,7 +187,7 @@ class DialogueVideoRenderer:
             mix.append("[sfx]")
 
         if music:
-            print(f"  Music: {os.path.basename(music)}")
+            log.info(f"Music: {os.path.basename(music)}")
             idx = g.add_input(music, "-stream_loop", "-1")
             g.add(f"[{idx}:a]{stereo},volume={style.MUSIC_VOLUME}[musicraw]")
             # Duck the music whenever someone is talking.
@@ -214,7 +217,7 @@ class DialogueVideoRenderer:
             "-t", f"{duration:.3f}", "-movflags", "+faststart",
             out,
         ]
-        print(f"  Rendering {duration:.1f}s reel ({n_visuals} visuals, {n_lines} lines)...")
+        log.info(f"Rendering {duration:.1f}s reel ({n_visuals} visuals, {n_lines} lines)...")
         # cwd=work_dir lets the ass filter use a relative path (avoids Windows drive-letter escaping).
         subprocess.run(cmd, check=True, cwd=self.work_dir)
         return out

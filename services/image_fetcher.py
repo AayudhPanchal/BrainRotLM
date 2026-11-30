@@ -1,3 +1,4 @@
+import logging
 import os
 import re
 import time
@@ -11,6 +12,8 @@ from PIL import Image, ImageDraw, ImageOps
 from ddgs import DDGS
 
 from services import image_ranking
+
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -51,7 +54,7 @@ class ImageFetcher:
             top=3,        # return top 3 keywords
             features=None
         )
-        print("Initialised ImageFetcher...")
+        log.info("Initialised ImageFetcher...")
 
     def extract_keywords(self, text: str) -> str:
         """Extract the most relevant search query from the full subtitle text.
@@ -94,7 +97,7 @@ class ImageFetcher:
                     query_words.append(word)
         query = " ".join(query_words)
         
-        print(f"Extracted search query: '{query}' from text ({len(cleaned)} chars)")
+        log.info(f"Extracted search query: '{query}' from text ({len(cleaned)} chars)")
         return query
 
     def fetch_image(self, query: str, max_retries: int = 3) -> Optional[str]:
@@ -108,14 +111,14 @@ class ImageFetcher:
             Path to the downloaded image file, or None if all attempts failed.
         """
         if not query:
-            print("Warning: Empty search query, skipping image fetch")
+            log.warning("Warning: Empty search query, skipping image fetch")
             return None
 
         # Cap query to 6 words — long queries hit DDG rate limits more often
         # and return worse results anyway.
         query = " ".join(query.split()[:6])
 
-        print(f"Searching for image: '{query}'")
+        log.info(f"Searching for image: '{query}'")
 
         results = []
         # Exponential backoff: 5s, 12s, 25s, 52s between retries
@@ -130,16 +133,16 @@ class ImageFetcher:
                 if results:
                     break  # success
             except Exception as e:
-                print(f"DuckDuckGo search attempt {retry + 1} failed: {e}")
+                log.warning(f"DuckDuckGo search attempt {retry + 1} failed: {e}")
                 if retry < max_retries:
                     wait_time = int(5 * (2.5 ** retry))  # 5s, 12s, 31s
-                    print(f"Retrying in {wait_time}s...")
+                    log.info(f"Retrying in {wait_time}s...")
                     time.sleep(wait_time)
                 else:
                     return None
 
         if not results:
-            print(f"No image results found for: '{query}'")
+            log.warning(f"No image results found for: '{query}'")
             return None
 
         # Try downloading from the results (skip failures)
@@ -149,7 +152,7 @@ class ImageFetcher:
                 continue
 
             try:
-                print(f"Downloading image (attempt {attempt + 1}): {image_url[:80]}...")
+                log.info(f"Downloading image (attempt {attempt + 1}): {image_url[:80]}...")
                 response = requests.get(
                     image_url,
                     timeout=10,
@@ -186,14 +189,14 @@ class ImageFetcher:
                 img.verify()
                 self._used_urls.add(image_url)
 
-                print(f"Successfully downloaded image to: {filepath}")
+                log.info(f"Successfully downloaded image to: {filepath}")
                 return filepath
 
             except Exception as e:
-                print(f"Failed to download/validate image: {e}")
+                log.warning(f"Failed to download/validate image: {e}")
                 continue
 
-        print(f"All download attempts failed for query: '{query}'")
+        log.warning(f"All download attempts failed for query: '{query}'")
         return None
 
     def preprocess_image(
@@ -220,7 +223,7 @@ class ImageFetcher:
         try:
             img = Image.open(image_path).convert("RGBA")
         except Exception as e:
-            print(f"Failed to open image {image_path}: {e}")
+            log.warning(f"Failed to open image {image_path}: {e}")
             return None
 
         # Center-crop to fill exactly target_width x target_height
@@ -242,7 +245,7 @@ class ImageFetcher:
         processed_path = os.path.join(self.cache_dir, f"{base_name}_raw.png")
         img.save(processed_path, "PNG")
 
-        print(f"Processed image saved to: {processed_path}")
+        log.info(f"Processed image saved to: {processed_path}")
         return processed_path
 
     def get_content_image(self, subtitle_text: str) -> Optional[str]:
@@ -259,19 +262,19 @@ class ImageFetcher:
         # Step 1: Extract search keywords
         query = self.extract_keywords(subtitle_text)
         if not query:
-            print("Could not extract keywords from subtitle text")
+            log.warning("Could not extract keywords from subtitle text")
             return None
 
         # Step 2: Fetch image from the internet
         raw_image_path = self.fetch_image(query)
         if not raw_image_path:
-            print("Could not fetch an image for the extracted keywords")
+            log.warning("Could not fetch an image for the extracted keywords")
             return None
 
         # Step 3: Preprocess into styled card
         card_image_path = self.preprocess_image(raw_image_path)
         if not card_image_path:
-            print("Could not preprocess the fetched image")
+            log.warning("Could not preprocess the fetched image")
             return None
 
         return card_image_path
@@ -347,7 +350,7 @@ class ImageFetcher:
             start_time = start_idx * per_word
             end_time = end_idx * per_word
 
-            print(f"\n  [Segment {i+1}/{segment_count}] "
+            log.info(f"[Segment {i+1}/{segment_count}] "
                   f"t={start_time:.1f}s-{end_time:.1f}s  "
                   f"({end_idx - start_idx} words)")
 
@@ -413,12 +416,12 @@ class ImageFetcher:
                 processed_path=card_path,
             )
             cues.append(cue)
-            print(f"    Image: {card_path or 'FAILED'}")
+            log.warning(f"Image: {card_path or 'FAILED'}")
 
             # Brief pause between segments to avoid rate limiting
             if i < segment_count - 1:
                 time.sleep(1)
 
         valid = [c for c in cues if c.processed_path]
-        print(f"\n  Fetched {len(valid)}/{segment_count} segment images successfully.")
+        log.info(f"Fetched {len(valid)}/{segment_count} segment images successfully.")
         return cues

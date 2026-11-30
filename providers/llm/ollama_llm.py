@@ -1,9 +1,12 @@
+import logging
 from contracts.llm_contract import LLM
 
 from langchain_community.chat_models import ChatOllama
 from langchain_core.language_models import BaseLanguageModel
 
 from config.settings import settings
+
+log = logging.getLogger(__name__)
 
 class OllamaLLMProvider(LLM):
     
@@ -27,7 +30,7 @@ class OllamaLLMProvider(LLM):
             temperature=temperature,
         )
         
-        print(f"Ollama LLM {model_name} initialised and running on {base_url}...")
+        log.info(f"Ollama LLM {model_name} initialised and running on {base_url}...")
         
     def get_model(self) -> BaseLanguageModel:
         """

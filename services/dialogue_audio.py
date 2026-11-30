@@ -23,6 +23,7 @@ class LineAudio:
     end: float
     words: List[WordTiming] = field(default_factory=list)
     match_ratio: float = 0.0
+    qa: dict = field(default_factory=dict)   # takes, words_per_second, junk_db (see qwen_tts_generator)
 
 
 @dataclass

@@ -1,9 +1,12 @@
+import logging
 from contracts.llm_contract import LLM
 
 from langchain_groq import ChatGroq
 from langchain_core.language_models import BaseLanguageModel
 
 from config.settings import settings
+
+log = logging.getLogger(__name__)
 
 class GroqLLMProvider(LLM):
     
@@ -36,7 +39,7 @@ class GroqLLMProvider(LLM):
             **extra,
         )
         
-        print(f"Initialized Groq LLM Provider with model: {model_name}")
+        log.info(f"Initialized Groq LLM Provider with model: {model_name}")
     
     def get_model(self) -> BaseLanguageModel:
         """

@@ -13,6 +13,7 @@ looks like one consistent design system:
 Results are cached by content hash, so re-rendering a script is cheap.
 """
 
+import logging
 import hashlib
 import io
 import os
@@ -21,6 +22,8 @@ from typing import List, Optional, Sequence
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from config import reel_style as style
+
+log = logging.getLogger(__name__)
 
 SHADOW_BLUR = 14
 SHADOW_PAD = SHADOW_BLUR * 2
@@ -114,7 +117,7 @@ def image_card(image_path: str, caption: str, out_dir: str) -> Optional[str]:
     try:
         img = Image.open(image_path).convert("RGBA")
     except Exception as e:
-        print(f"  [Card] Could not open {image_path}: {e}")
+        log.warning(f"[Card] Could not open {image_path}: {e}")
         return None
 
     pad = 22
@@ -165,7 +168,7 @@ def code_card(code: str, lang: str, out_dir: str, highlight: Sequence[int] = ())
 
     body = render(code)
     if body is None:
-        print("  [Card] Pygments could not find a monospace font.")
+        log.warning("[Card] Pygments could not find a monospace font.")
         return None
     # Pygments sizes the image to the longest line; pad it to the full card width
     # so highlighted-line bars span the whole window.
@@ -248,7 +251,7 @@ def speaker_sprite(avatar_path: str, flip: bool, out_dir: str) -> Optional[str]:
     try:
         avatar = Image.open(avatar_path).convert("RGBA")
     except Exception as e:
-        print(f"  [Sprite] Could not open {avatar_path}: {e}")
+        log.warning(f"[Sprite] Could not open {avatar_path}: {e}")
         return None
     avatar = avatar.crop(avatar.getbbox() or (0, 0, *avatar.size))
     avatar = _fit(avatar, style.SPRITE_AVATAR_SIZE, style.SPRITE_AVATAR_SIZE)
