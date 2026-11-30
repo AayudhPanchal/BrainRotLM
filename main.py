@@ -2,173 +2,121 @@
 """
 BrainRotLM — Automated Short-Form Video Generator
 
-Command-line interface for generating "brain rot" style reels from any topic.
-Uses LLM-powered script generation, voice cloning, and automated video
-assembly with karaoke subtitles and image overlays.
+Turns any topic into a "brain rot" explainer reel: two characters from The
+Office talk through the topic (LLM-written), voiced with cloned TTS, over
+gameplay footage with images/code cards and karaoke subtitles.
 
 Usage:
-    python main.py --topic "RAG Chunking Techniques"
-    python main.py --topic "Why SLMs are the Future" --voice dwight --theme subway_surfers
-    python main.py --topic "Transformers Explained" --voice jim -o my_reel.mp4
+    python main.py --topic "Two Sum LeetCode problem"
+    python main.py --topic "Sliding window technique" --cast jim,dwight --theme subway_surfers
+    python main.py --topic "Binary search" --dry-run              # script only
+    python main.py --script-file outputs/binary_search_script.json  # re-render an edited script
+    python main.py --mode monologue --topic "Backpropagation" --voice dwight
     python main.py --list
 """
 
 import argparse
-import sys
-import os
-
-
-# ── Available options ─────────────────────────────────────────────────────
 
 AVAILABLE_VOICES = ["michael", "dwight", "jim", "creed"]
 AVAILABLE_THEMES = ["minecraft", "subway_surfers"]
 
 
 def list_options():
-    """Print available voices and video themes."""
-    print()
-    print("=" * 50)
-    print("  BrainRotLM - Available Options")
-    print("=" * 50)
-    print()
-    print("  Voices:")
-    for v in AVAILABLE_VOICES:
-        print(f"      - {v}")
-    print()
-    print("  Video Themes:")
-    for t in AVAILABLE_THEMES:
-        print(f"      - {t}")
-    print()
-    print("=" * 50)
+    print("\nVoices / cast: " + ", ".join(AVAILABLE_VOICES))
+    print("Themes:        " + ", ".join(AVAILABLE_THEMES))
+    print("Modes:         dialogue (default, two characters), monologue (one narrator)\n")
+
+
+def parse_cast(value: str):
+    cast = [c.strip().lower() for c in value.split(",") if c.strip()]
+    bad = [c for c in cast if c not in AVAILABLE_VOICES]
+    if bad:
+        raise argparse.ArgumentTypeError(f"unknown cast {bad}; choose from {AVAILABLE_VOICES}")
+    if len(cast) < 2:
+        raise argparse.ArgumentTypeError("cast needs at least two characters, e.g. michael,dwight")
+    return cast
 
 
 def main():
     parser = argparse.ArgumentParser(
         prog="BrainRotLM",
-        description=(
-            "Generate 'brain rot' style short-form videos from any topic. "
-            "Combines LLM script generation, voice cloning (Qwen3-TTS), "
-            "and automated video assembly with karaoke subtitles."
-        ),
+        description="Generate brain-rot explainer reels from any topic.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=(
-            "Examples:\n"
-            "  python main.py --topic \"RAG Chunking Techniques\"\n"
-            "  python main.py --topic \"Why SLMs are the Future\" --voice dwight\n"
-            "  python main.py --topic \"Transformers\" --theme subway_surfers\n"
-            "  python main.py --list\n"
-        ),
+        epilog=__doc__.split("Usage:")[1],
     )
-
-    parser.add_argument(
-        "--topic", "-t",
-        type=str,
-        help="The topic to generate a reel about (required unless --list is used)",
-    )
-    parser.add_argument(
-        "--voice", "-v",
-        type=str,
-        default="michael",
-        choices=AVAILABLE_VOICES,
-        help=f"Character voice to use (default: michael)",
-    )
-    parser.add_argument(
-        "--theme",
-        type=str,
-        default="minecraft",
-        choices=AVAILABLE_THEMES,
-        help="Background video theme (default: minecraft)",
-    )
-    parser.add_argument(
-        "--output", "-o",
-        type=str,
-        default="final_video.mp4",
-        help="Output file path (default: final_video.mp4)",
-    )
-    parser.add_argument(
-        "--max-words",
-        type=int,
-        default=250,
-        help="Maximum words in the generated script (default: 250)",
-    )
-    parser.add_argument(
-        "--min-words",
-        type=int,
-        default=120,
-        help="Minimum words in the generated script (default: 120)",
-    )
-    parser.add_argument(
-        "--list", "-l",
-        action="store_true",
-        help="List available voices and themes, then exit",
-    )
-    parser.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="Initialise all services and generate a script, but skip audio/video",
-    )
-
+    parser.add_argument("--topic", "-t", help="Topic to explain")
+    parser.add_argument("--mode", choices=["dialogue", "monologue"], default="dialogue")
+    parser.add_argument("--cast", type=parse_cast, default=["michael", "dwight"],
+                        help="Comma-separated characters; the FIRST asks, the rest explain (default: michael,dwight)")
+    parser.add_argument("--lines", type=int, default=16, help="Approximate dialogue lines (default: 16 ≈ 45-60s)")
+    parser.add_argument("--script-file", help="Render an existing dialogue script JSON (skips the LLM)")
+    parser.add_argument("--voice", "-v", default="michael", choices=AVAILABLE_VOICES, help="Narrator (monologue mode)")
+    parser.add_argument("--theme", default="minecraft", choices=AVAILABLE_THEMES)
+    parser.add_argument("--output", "-o", help="Output MP4 path (default: outputs/<topic>.mp4)")
+    parser.add_argument("--max-words", type=int, default=250, help="Monologue max words")
+    parser.add_argument("--min-words", type=int, default=120, help="Monologue min words")
+    parser.add_argument("--dry-run", action="store_true", help="Write the script only; no audio/video")
+    parser.add_argument("--list", "-l", action="store_true", help="List voices and themes")
     args = parser.parse_args()
 
-    # ── --list mode ───────────────────────────────────────────────────
     if args.list:
         list_options()
         return
 
-    # ── Validate topic is provided ────────────────────────────────────
-    if not args.topic:
-        parser.error("--topic is required. Use --list to see available options.")
+    if args.mode == "dialogue":
+        run_dialogue(args, parser)
+    else:
+        run_monologue(args, parser)
 
-    # ── Dry-run mode ──────────────────────────────────────────────────
+
+def run_dialogue(args, parser):
+    from core.dialogue_pipeline import DialogueReelPipeline
+    from core.dialogue_writer import DialogueScript
+
+    pipeline = DialogueReelPipeline()
+    script = None
+    if args.script_file:
+        script = DialogueScript.from_json(args.script_file)
+    elif not args.topic:
+        parser.error("--topic (or --script-file) is required. Use --list to see options.")
+
     if args.dry_run:
-        print("\nDry-run mode -- generating script only (no audio/video)\n")
-        
-        from core.script_generator import ScriptGenerator
-
-        # Resolve LLM provider from ENV
-        from config.settings import settings
-        if settings.ENV == "CLOUD":
-            from providers.llm.groq_llm import GroqLLMProvider
-            llm_provider = GroqLLMProvider()
-        else:
-            from providers.llm.ollama_llm import OllamaLLMProvider
-            llm_provider = OllamaLLMProvider()
-
-        script_gen = ScriptGenerator(llm_provider)
-        result = script_gen.generate_script(
-            topic=args.topic,
-            voice=args.voice,
-            min_words=args.min_words,
-            max_words=args.max_words,
-        )
-
-        print("\n" + "=" * 70)
-        print("  Generated Script:")
-        print("=" * 70)
-        print(result.script)
-        print("=" * 70)
-        print("\n  Image Queries:")
-        for i, q in enumerate(result.image_queries, 1):
-            print(f"    Q{i}: {q}")
-        print(f"\n  Word count: {len(result.script.split())}")
-        print(f"  Voice: {args.voice}")
-        print(f"  Dry-run complete -- no audio or video generated.")
+        script = script or pipeline.write_script(args.topic, args.cast, args.lines)
+        print("\n" + script.pretty())
+        print(f"\n{len(script.lines)} lines, {script.word_count} words, {len(script.visuals)} visuals")
         return
 
-    # ── Full pipeline ─────────────────────────────────────────────────
+    final = pipeline.generate_reel(
+        topic=args.topic, cast=args.cast, theme=args.theme,
+        output_path=args.output, lines=args.lines, script=script,
+    )
+    print(f"\nDone! Your reel is at: {final}")
+
+
+def run_monologue(args, parser):
+    if not args.topic:
+        parser.error("--topic is required.")
+    output = args.output or "final_video.mp4"
+
+    if args.dry_run:
+        from core.script_generator import ScriptGenerator
+        from providers.llm.factory import get_llm_provider
+
+        result = ScriptGenerator(get_llm_provider()).generate_script(
+            topic=args.topic, voice=args.voice, min_words=args.min_words, max_words=args.max_words,
+        )
+        print("\n" + result.script)
+        print("\nImage queries:", *result.image_queries, sep="\n  ")
+        print(f"\nWord count: {len(result.script.split())}")
+        return
+
     from core.pipeline import ReelPipeline
 
-    pipeline = ReelPipeline()
-    final_path = pipeline.generate_reel(
-        topic=args.topic,
-        voice=args.voice,
-        video_theme=args.theme,
-        output_path=args.output,
-        min_words=args.min_words,
-        max_words=args.max_words,
+    final = ReelPipeline().generate_reel(
+        topic=args.topic, voice=args.voice, video_theme=args.theme, output_path=output,
+        min_words=args.min_words, max_words=args.max_words,
     )
-
-    print(f"\nDone! Your reel is at: {final_path}")
+    print(f"\nDone! Your reel is at: {final}")
 
 
 if __name__ == "__main__":

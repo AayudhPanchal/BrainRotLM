@@ -9,17 +9,9 @@ from services.video_generator import VideoGenerator
 
 
 def _get_llm_provider():
-    """Resolve the correct LLM provider based on the ENV setting.
-
-    Returns:
-        An instance of a class that fulfills the LLM contract.
-    """
-    if settings.ENV == "CLOUD":
-        from providers.llm.groq_llm import GroqLLMProvider
-        return GroqLLMProvider()
-    else:
-        from providers.llm.ollama_llm import OllamaLLMProvider
-        return OllamaLLMProvider()
+    """Resolve the LLM provider (see providers.llm.factory)."""
+    from providers.llm.factory import get_llm_provider
+    return get_llm_provider()
 
 
 class ReelPipeline:
@@ -192,11 +184,15 @@ class ReelPipeline:
         print(f"  Script length: {len(script.split())} words")
         print(f"  Audio: {audio_path}")
 
-        # Fetch content image
-        content_image_path: Optional[str] = None
+        # Fetch one content image, shown for the whole video
+        image_cues = []
         if settings.IMAGE_OVERLAY_ENABLED:
             self._print_step(2, "Fetching content image")
             content_image_path = self.image_fetcher.get_content_image(script)
+            if content_image_path:
+                from services.image_fetcher import ImageCue
+                from services.ffmpeg_utils import media_duration
+                image_cues = [ImageCue(0.0, media_duration(audio_path), "", processed_path=content_image_path)]
 
         # Assemble video
         self._print_step(3, "Assembling final video")
@@ -208,7 +204,7 @@ class ReelPipeline:
         )
         final_path = video_gen.generate_video(
             output_path=output_path,
-            content_image_path=content_image_path,
+            image_cues=image_cues or None,
         )
 
         print()

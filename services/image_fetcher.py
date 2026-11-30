@@ -273,6 +273,33 @@ class ImageFetcher:
 
         return card_image_path
 
+    def get_visual_card(self, query: str, topic: str = "") -> Optional[str]:
+        """Fetch an image for *query* (with fallbacks) and fit it inside a card.
+
+        Reuses a previously downloaded image for the same query, which saves
+        DuckDuckGo requests (they rate-limit aggressively) on re-renders.
+        """
+        from services.visual_cards import contain_card
+
+        topic_short = " ".join(topic.split()[:4])
+        candidates = [query, f"{query} diagram"]
+        if topic_short:
+            candidates += [f"{topic_short} diagram", topic_short]
+
+        for cand in dict.fromkeys(c.strip() for c in candidates if c.strip()):
+            safe_name = re.sub(r'[^\w]', '_', " ".join(cand.split()[:6]))[:30]
+            cached = [
+                os.path.join(self.cache_dir, f"content_{safe_name}{ext}")
+                for ext in (".jpg", ".png", ".webp")
+            ]
+            raw = next((p for p in cached if os.path.isfile(p)), None) or self.fetch_image(cand)
+            if raw:
+                card = contain_card(raw, self.cache_dir)
+                if card:
+                    return card
+            time.sleep(1)
+        return None
+
     def get_timed_content_images(
         self,
         script: str,

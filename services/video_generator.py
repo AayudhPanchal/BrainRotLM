@@ -8,6 +8,8 @@ from moviepy.audio.io.AudioFileClip import AudioFileClip
 import random
 import math
 import subprocess
+from services.ffmpeg_utils import ffmpeg_exe
+from services.dialogue_video import resolve_theme
 try:
     from faster_whisper import WhisperModel as _WhisperModel
     _FASTER_WHISPER_AVAILABLE = True
@@ -91,7 +93,7 @@ class VideoGenerator():
         The source gameplay footage is 16:9. We center-crop a vertical strip
         from it, then scale up to the target portrait resolution.
         """
-        self.video_path = os.path.join('public', 'media', 'videos', f"{self.video_type.lower()}.mp4")
+        self.video_path = resolve_theme(self.video_type)
         video_type_duration = self._get_video_type_length(self.video_type)
         clip_length = self.video_length + 2  # small buffer
         max_start = max(0, int(video_type_duration - clip_length))
@@ -108,7 +110,7 @@ class VideoGenerator():
         #   crop_w = 360 * 9/16 = 202.5 -> 202
         #   We crop 202x360 from center, then scale to 1080x1920
         cmd = [
-            "ffmpeg", "-y",
+            ffmpeg_exe(), "-y",
             "-ss", str(start_time),
             "-i", input_abs,
             "-t", str(clip_length),
@@ -273,7 +275,7 @@ class VideoGenerator():
             vf = f"subtitles=filename='{sub_escaped}'"
         
         cmd = [
-            "ffmpeg", "-y",
+            ffmpeg_exe(), "-y",
             "-i", input_abs,
             "-vf", vf,
             "-c:v", "libx264",
@@ -396,7 +398,7 @@ class VideoGenerator():
         filter_complex = ";".join(filter_parts)
         
         cmd = [
-            "ffmpeg", "-y",
+            ffmpeg_exe(), "-y",
             *inputs,
             "-filter_complex", filter_complex,
             "-map", overlay_chain,
@@ -457,13 +459,14 @@ class VideoGenerator():
         final_abs = os.path.abspath(output_path).replace('\\', '/')
 
         cmd2 = [
-            "ffmpeg", "-y",
+            ffmpeg_exe(), "-y",
             "-i", video_abs,
             "-i", audio_abs,
             "-c:v", "copy",
             "-c:a", "aac",
             "-map", "0:v:0",
             "-map", "1:a:0",
+            "-shortest",
             final_abs,
         ]
         subprocess.run(cmd2, check=True)

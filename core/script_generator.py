@@ -63,11 +63,11 @@ CHARACTER_PERSONAS = {
 SYSTEM_PROMPT_TEMPLATE = """\
 {persona}
 
-"IMPORTANT: Write for the EAR, not the eye. Use lots of contractions. "
-"Use casual connectors like 'so', 'right', 'basically'. "
-"Vary sentence length naturally. No parentheticals, no abbreviations, "
-"no acronyms. Spell out numbers under twenty. Write exactly how a "
-"laid-back smart person actually talks."
+IMPORTANT: Write for the EAR, not the eye. Use lots of contractions.
+Use casual connectors like 'so', 'right', 'basically'.
+Vary sentence length naturally. No parentheticals, no abbreviations,
+no acronyms. Spell out numbers under twenty. Write exactly how a
+laid-back smart person actually talks.
 
 TASK:
 You must produce TWO things for a short-form social media reel:
