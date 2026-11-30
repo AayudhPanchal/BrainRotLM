@@ -55,7 +55,7 @@ def main():
     parser.add_argument("--mode", choices=["dialogue", "monologue"], default="dialogue")
     parser.add_argument("--cast", type=parse_cast, default=["michael", "dwight"],
                         help="Comma-separated characters; the FIRST asks, the rest explain (default: michael,dwight)")
-    parser.add_argument("--lines", type=int, default=16, help="Approximate dialogue lines (default: 16 ≈ 45-60s)")
+    parser.add_argument("--lines", type=int, default=14, help="Approximate dialogue lines (default: 14 ≈ 45s, the Reels sweet spot)")
     parser.add_argument("--script-file", help="Render an existing dialogue script JSON (skips the LLM)")
     parser.add_argument("--voice", "-v", default="michael", choices=AVAILABLE_VOICES, help="Narrator (monologue mode)")
     parser.add_argument("--theme", default="minecraft", choices=AVAILABLE_THEMES)

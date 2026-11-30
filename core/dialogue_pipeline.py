@@ -54,7 +54,7 @@ class DialogueReelPipeline:
 
     # ------------------------------------------------------------------
 
-    def write_script(self, topic: str, cast: List[str], lines: int = 16) -> DialogueScript:
+    def write_script(self, topic: str, cast: List[str], lines: int = 14) -> DialogueScript:
         script = self.writer.generate(
             topic, cast,
             min_lines=max(6, lines - 3), max_lines=lines + 2,
@@ -124,7 +124,7 @@ class DialogueReelPipeline:
         cast: Optional[List[str]] = None,
         theme: str = "minecraft",
         output_path: Optional[str] = None,
-        lines: int = 16,
+        lines: int = 14,
         script: Optional[DialogueScript] = None,
         preview: bool = False,
     ) -> str:

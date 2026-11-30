@@ -26,6 +26,7 @@ EMOTIONS = [
     "shocked", "proud", "nervous", "deadpan",
 ]
 VISUAL_KINDS = ["image", "code", "highlight", "keypoint"]
+MAX_LINES_PER_VISUAL = 3   # retry the script if one visual would stay up longer than this
 
 # How each character behaves in a conversation. The first cast member is the
 # "asker"; everyone else explains. Personas are written so either role works.
@@ -105,9 +106,12 @@ SPOKEN TEXT RULES (LINE text is read aloud exactly as written):
   inside LINE text. Never write character names as labels inside the text.
 - Avoid acronyms unless people normally say them as a word.
 
-VISUALS — the screen must never feel empty. Add {min_visuals} to {max_visuals}
-VISUAL tags, roughly one every two lines, starting before line one. A VISUAL
-appears when the LINE right after it starts and stays until the next VISUAL.
+VISUALS — the screen must never feel stale. Add {min_visuals} to {max_visuals}
+VISUAL tags spread evenly from the first line to the LAST line: put one before
+line one, then a new one at least every two lines (pattern: VISUAL, LINE, LINE,
+VISUAL, LINE, LINE, ...). Never let more than two lines pass without a new
+VISUAL, including at the end. A VISUAL appears when the LINE right after it
+starts and stays until the next VISUAL.
 Mix the types so the viewer always sees what is being said:
 - type="image" caption="...": the caption is a 2-5 word on-screen label saying
   what the viewer learns from the picture (e.g. "Root -> TLD -> Authoritative"),
@@ -123,8 +127,9 @@ Mix the types so the viewer always sees what is being said:
   numbers highlighted, while those lines are being explained. Use two or three
   of these after a code visual to walk through it. Body is empty.
 - type="keypoint": a big on-screen takeaway. First line is a headline of at
-  most 6 words; up to 3 more short bullet lines may follow. Symbols are
-  allowed here (for example "O(n) time · O(n) space").
+  most 6 words; up to 3 more short bullet lines may follow. Write it like a
+  slide, not speech: use digits and symbols ("O(n) time · O(n) space",
+  "~100,000x slower than RAM").
 Choose the mix that best explains THIS topic:
 - Algorithms, data structures, coding problems, language features:
   2-3 images, 1 code, 2-3 highlights, 1-2 keypoints.
@@ -156,6 +161,11 @@ One pass through the list</VISUAL>
 <LINE speaker="{first_explainer}" emotion="deadpan">...</LINE>
 ...
 </DIALOGUE>
+
+FINAL CHECK before you answer — fix the script if any of these fail:
+- {min_lines} to {max_lines} LINE tags and {min_words} to {max_words} spoken words.
+- {min_visuals} to {max_visuals} VISUAL tags, never more than two LINEs in a row without one.
+- The facts are correct and the last line is a punchline.
 """
 
 
@@ -190,6 +200,12 @@ class DialogueScript:
     @property
     def word_count(self) -> int:
         return sum(len(line.text.split()) for line in self.lines)
+
+    @property
+    def longest_visual_gap(self) -> int:
+        """Most consecutive lines that play under the same visual (incl. the ending)."""
+        starts = sorted({v.line_index for v in self.visuals} | {0}) + [len(self.lines)]
+        return max(b - a for a, b in zip(starts, starts[1:])) if self.lines else 0
 
     def to_json(self, path: str) -> None:
         with open(path, "w", encoding="utf-8") as f:
@@ -265,7 +281,7 @@ class DialogueWriter:
         )
 
         def quality(s: DialogueScript) -> float:
-            return len(s.lines) + 0.5 * len(s.visuals)
+            return len(s.lines) + 0.5 * len(s.visuals) - 2 * max(0, s.longest_visual_gap - MAX_LINES_PER_VISUAL)
 
         best: Optional[DialogueScript] = None
         for attempt in range(1, self.max_attempts + 1):
@@ -278,11 +294,14 @@ class DialogueWriter:
                 print("  LLM returned an empty response, retrying...")
                 continue
             script = parse_dialogue(raw, topic, cast)
-            print(f"  Parsed {len(script.lines)} lines, {script.word_count} words, {len(script.visuals)} visuals.")
+            print(f"  Parsed {len(script.lines)} lines, {script.word_count} words, {len(script.visuals)} visuals "
+                  f"(longest stretch without a new visual: {script.longest_visual_gap} lines).")
             if best is None or quality(script) > quality(best):
                 best = script
             good_length = len(script.lines) >= min_lines - 2 and script.word_count >= min_words * 0.8
-            if good_length and len(script.visuals) >= min_visuals - 2:
+            good_visuals = (len(script.visuals) >= min_visuals - 1
+                            and script.longest_visual_gap <= MAX_LINES_PER_VISUAL)
+            if good_length and good_visuals:
                 break
 
         if not best or not best.lines:
@@ -320,9 +339,18 @@ def _normalize(text: str) -> str:
     return text.translate(_UNICODE_PUNCT)
 
 
+def _speak_big_o(text: str) -> str:
+    """'O(n^2)' -> 'O of n squared', 'O(log n)' -> 'O of log n' (before parentheses get stripped)."""
+    def say(m):
+        inner = m.group(1).replace("^2", " squared").replace("^3", " cubed").replace("*", " times ")
+        return "O of " + re.sub(r"\s+", " ", inner).strip()
+    return re.sub(r"\bO\(([^)]{1,20})\)", say, text)
+
+
 def _clean_spoken(text: str) -> str:
     """Make LINE text safe for TTS: no markup, stage directions or symbols."""
     text = _normalize(text)
+    text = _speak_big_o(text)
     text = re.sub(r"```.*?```", " ", text, flags=re.DOTALL)
     # [laughs] is a stage direction; [2, 7, 11] is spoken content.
     text = re.sub(r"\[([^\]]*)\]", lambda m: m.group(1) if re.search(r"\d", m.group(1)) else " ", text)
@@ -361,9 +389,12 @@ def _parse_visual(attrs: dict, body: str) -> Optional[Visual]:
         text = _clean_display(body)
         return Visual("keypoint", text, -1) if text else None
     query = _clean_spoken(body)
-    # Captions often echo the search query; drop the search-only suffix words.
-    caption = re.sub(r"\s+(diagram|flowchart|visualization|infographic|architecture|formula)$", "",
-                     _clean_display(attrs.get("caption", "")), flags=re.IGNORECASE)
+    # Captions often echo the search query; drop a search-only suffix word if a real label remains.
+    caption = _clean_display(attrs.get("caption", ""))
+    trimmed = re.sub(r"\s+(diagram|flowchart|visualization|infographic|architecture|formula)$", "",
+                     caption, flags=re.IGNORECASE)
+    if len(trimmed.split()) >= 2:
+        caption = trimmed
     return Visual("image", " ".join(query.split()[:7]), -1, caption=caption) if query else None
 
 
