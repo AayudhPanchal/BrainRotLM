@@ -34,6 +34,16 @@ CARD_SLIDE_SECONDS = 0.30     # cards swipe in from the right
 SPRITE_SLIDE_SECONDS = 0.18   # speakers pop up from below
 TALK_BOB_PX = 10              # head lift per spoken word (motion follows the voice)
 SHAKE_EMOTIONS = {"shocked", "excited", "annoyed"}
+MOUTH_FLAPS_PER_SECOND = 7.0  # cartoon lip-flap rate while a word is spoken
+
+# Mouth centre (x, y) and width in each avatar PNG's own pixels (500x500 source),
+# used to draw the open-mouth frame for lip-flap. Characters not listed don't flap.
+MOUTHS = {
+    "michael": (251, 222, 58),
+    "dwight":  (262, 198, 30),
+    "jim":     (240, 186, 40),
+    "creed":   (261, 250, 38),
+}
 
 # --- Colours (RGB hex) --------------------------------------------------------
 SPEAKER_COLORS = {

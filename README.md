@@ -75,8 +75,8 @@ topic ─▶ write ─▶ review ⟲ revise ─▶ voice ─▶ visuals ─▶ r
    becomes an editor window whose highlighted lines walk through the solution; keypoints become
    takeaway cards (also the fallback when no good image exists).
 5. **Render** (`services/dialogue_video.py`) — one FFmpeg pass: gameplay, cards swiping in (soft
-   whoosh), title header, the active speaker (alternating sides, pop-up, talking bob, shake on
-   shocked lines), karaoke subtitles in the speaker's colour, optional ducked music, loudness
+   whoosh), title header, the active speaker (alternating sides, pop-up, cartoon lip-flap and a head
+   hop on every spoken word, shake on shocked lines), karaoke subtitles in the speaker's colour, optional ducked music, loudness
    normalisation.
 
 Visual types the LLM can use:
@@ -122,7 +122,8 @@ tests/                      unit + integration tests
 
 ## Customising
 
-- **Look:** everything visual is in `config/reel_style.py`.
+- **Look:** everything visual is in `config/reel_style.py` (including each avatar's mouth
+  position for lip-flap — set it when adding a character).
 - **Music:** drop `.mp3`/`.wav` files into `public/media/music/`; they're ducked under speech.
 - **Voices:** quality depends on the reference clip — clean speech, natural pace, 20–60 s, with an
   exact transcript in `config/voice_data.py`. A noisy or rapid-fire reference shows up in every line.

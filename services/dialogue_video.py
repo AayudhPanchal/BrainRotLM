@@ -67,6 +67,14 @@ def _talk_motion(words) -> str:
     return f"{style.TALK_BOB_PX}*({'+'.join(terms)})"
 
 
+def _mouth_open(words) -> str:
+    """Enable expression for the open-mouth frame: flaps while each word is spoken, closed in pauses."""
+    hz = style.MOUTH_FLAPS_PER_SECOND
+    terms = [f"between(t,{w.start:.3f},{max(w.end, w.start + 0.08):.3f})*gt(sin(2*PI*(t-{w.start:.3f})*{hz}),0)"
+             for w in words]
+    return "+".join(terms) if terms else "0"
+
+
 class _FilterGraph:
     """Collects FFmpeg inputs and filter_complex statements."""
 
@@ -151,15 +159,17 @@ class DialogueVideoRenderer:
 
         for name in dict.fromkeys(line.speaker for line in lines):
             my_side = side.get(name, "left")
-            sprite = visual_cards.speaker_sprite(
-                os.path.join(AVATAR_DIR, f"{name}.png"), flip=my_side == "right", out_dir=self.asset_dir,
-            )
+            avatar = os.path.join(AVATAR_DIR, f"{name}.png")
+            flip = my_side == "right"
+            sprite = visual_cards.speaker_sprite(avatar, flip=flip, out_dir=self.asset_dir)
             if not sprite:
                 continue
+            mouth = style.MOUTHS.get(name)
+            open_sprite = visual_cards.speaker_sprite(avatar, flip, self.asset_dir, mouth) if mouth else None
+
             my_lines = [i for i, line in enumerate(lines) if line.speaker == name]
-            idx = g.add_input(sprite)
-            labels = [f"[{name}{j}]" for j in range(len(my_lines))]
-            g.add(f"[{idx}:v]split={len(labels)}{''.join(labels)}")
+            labels = self._split_input(g, sprite, f"{name}c", len(my_lines))
+            open_labels = self._split_input(g, open_sprite, f"{name}o", len(my_lines)) if open_sprite else None
 
             margin = style.SPRITE_SIDE_MARGIN[my_side]
             for label, li in zip(labels, my_lines):
@@ -176,7 +186,19 @@ class DialogueVideoRenderer:
 
                 g.add(f"{video}{label}overlay=x='{x}':y='{y}':enable='between(t,{s},{e})'[sp{li}]")
                 video = f"[sp{li}]"
+                if open_labels and line.words:
+                    flap = _mouth_open(line.words)
+                    g.add(f"{video}{open_labels[my_lines.index(li)]}overlay=x='{x}':y='{y}':enable='{flap}'[mo{li}]")
+                    video = f"[mo{li}]"
         return video
+
+    @staticmethod
+    def _split_input(g: _FilterGraph, path: str, prefix: str, copies: int) -> List[str]:
+        """Add a still image input and split it into `copies` labelled streams."""
+        idx = g.add_input(path)
+        labels = [f"[{prefix}{j}]" for j in range(copies)]
+        g.add(f"[{idx}:v]split={copies}{''.join(labels)}")
+        return labels
 
     # ------------------------------------------------------------------
     # Audio
