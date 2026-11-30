@@ -65,6 +65,9 @@ RATE_RANGE = (1.6, 4.6)     # words/s of the raw take; phrase pauses are added a
 MAX_ARTIFACT_DB = -7.0      # loudest sound inside pauses vs speech (breaths ~-10, stray words ~0)
 SPEECH_LEVEL_DB = -20.0     # every line is matched to this speech RMS
 MAX_ATTEMPTS = 4
+RESCUE_FROM_ROUND = 3        # later rounds use speaker-embedding cloning (see VoiceGenerator)
+CATASTROPHIC_HEARD = 0.5     # a take this unintelligible switches its line to rescue mode at once
+MIN_SHIPPABLE_HEARD = 0.5    # below this after every attempt, the reel is not rendered
 REFERENCE_SECONDS = 30.0    # clone references are trimmed to ~this length (faster, same voice)
 NATURAL_PACE = 2.7          # words/s the reference excerpt should have (clones copy its tempo)
 
@@ -122,6 +125,10 @@ class Take:
 
 
 _Line = namedtuple("_Line", "speaker emotion text")   # anything with these fields can be voiced
+
+
+class VoicingError(RuntimeError):
+    """A line could not be voiced intelligibly; rendering it would ship garbled audio."""
 
 
 class VoiceGenerator:
@@ -221,12 +228,24 @@ class VoiceGenerator:
         t1 = (words[b].end + words[b + 1].start) / 2 if b + 1 < len(words) else total
         return audio[int(t0 * sr): int(t1 * sr)], " ".join(w.word for w in words[a: b + 1])
 
-    def _voice_prompt(self, voice: str):
-        """Reference-audio encoding is expensive; do it once per voice."""
-        if voice not in self._prompt_cache:
+    def _voice_prompt(self, voice: str, rescue: bool = False):
+        """Clone prompt for a voice (cached; reference encoding is expensive).
+
+        Default ("in-context") cloning continues from the reference audio + its
+        transcript: the most character-faithful delivery, but when the transcript
+        doesn't match a mumbled reference well (Creed) it can fall into loops that
+        repeat reference words. Rescue mode clones from the speaker embedding only:
+        slightly less character-specific prosody, but it can't loop on the reference.
+        """
+        key = (voice, rescue)
+        if key not in self._prompt_cache:
             ref_audio, ref_text = self._prepare_reference(voice)
-            self._prompt_cache[voice] = self.model.create_voice_clone_prompt(ref_audio=ref_audio, ref_text=ref_text)
-        return self._prompt_cache[voice]
+            if rescue:
+                self._prompt_cache[key] = self.model.create_voice_clone_prompt(
+                    ref_audio=ref_audio, x_vector_only_mode=True)
+            else:
+                self._prompt_cache[key] = self.model.create_voice_clone_prompt(ref_audio=ref_audio, ref_text=ref_text)
+        return self._prompt_cache[key]
 
     def _check_voice(self, voice: str) -> None:
         if voice not in self.voices:
@@ -318,14 +337,15 @@ class VoiceGenerator:
     def _profile(self, emotion: str) -> Tuple[str, float]:
         return EMOTION_PROFILES.get(emotion, EMOTION_PROFILES["neutral"])
 
-    def _record_takes(self, items: List[Tuple[str, str]], voice: str, tier: str) -> Tuple[List[Take], int]:
+    def _record_takes(self, items: List[Tuple[str, str]], voice: str, tier: str,
+                      rescue: bool = False) -> Tuple[List[Take], int]:
         """Voice several (text, spoken_text) items in one batch; QA each resulting take."""
         temperature, top_p = SAMPLING_TIERS[tier]
         longest = max(len(word_aligner.display_words(text)) for text, _ in items)
         wavs, sr = self.model.generate_voice_clone(
             text=[spoken for _, spoken in items],
             language="English",
-            voice_clone_prompt=self._voice_prompt(voice) * len(items),
+            voice_clone_prompt=self._voice_prompt(voice, rescue) * len(items),
             temperature=temperature, top_k=80, top_p=top_p, repetition_penalty=1.05,
             do_sample=True,
             max_new_tokens=int(12 * (max(1, longest) / 1.4 + 2)),  # 12 codec frames/s, generous floor
@@ -361,15 +381,22 @@ class VoiceGenerator:
     def voice_lines(self, lines) -> Dict[int, Tuple[np.ndarray, int, List[WordTiming], dict]]:
         """Voice every line (index -> audio, sr, words, qa), reusing the cache.
 
-        Uncached lines are grouped by (voice, sampling tier) and voiced in
+        Uncached lines are grouped by (voice, sampling tier, mode) and voiced in
         batches; lines whose take fails QA are re-voiced together in the next
-        round, up to MAX_ATTEMPTS takes each. The best take per line wins.
+        round, up to MAX_ATTEMPTS takes each. A line switches to rescue mode
+        (speaker-embedding cloning) after a catastrophic take or from round
+        RESCUE_FROM_ROUND. The best take per line wins.
+
+        Raises VoicingError if a line is still unintelligible after every attempt;
+        such lines are never cached.
         """
         results, pending = {}, []
         for i, line in enumerate(lines):
             self._check_voice(line.speaker)
             key = self._cache_key(line)
             cached = self.cache.get(key)
+            if cached and cached[3].get("words_heard", 1.0) < MIN_SHIPPABLE_HEARD:
+                cached = None   # cached before the quality gate existed: voice it again
             if cached:
                 audio, sr, words, qa = cached
                 results[i] = (audio, sr, words, dict(qa, cached=True))
@@ -381,22 +408,27 @@ class VoiceGenerator:
         best: Dict[int, Take] = {}
         takes: Dict[int, int] = {}
         last_heard: Dict[int, float] = {}
+        rescue: Dict[int, bool] = {}
         sr = 24000
         for attempt in range(1, MAX_ATTEMPTS + 1):
             if not pending:
                 break
-            groups: Dict[Tuple[str, str], List[int]] = {}
+            groups: Dict[Tuple[str, str, bool], List[int]] = {}
             for i in pending:
-                groups.setdefault((lines[i].speaker, self._profile(lines[i].emotion)[0]), []).append(i)
+                if attempt >= RESCUE_FROM_ROUND:
+                    rescue[i] = True
+                key = (lines[i].speaker, self._profile(lines[i].emotion)[0], rescue.get(i, False))
+                groups.setdefault(key, []).append(i)
             still_failing = []
-            for (voice, tier), members in groups.items():
+            for (voice, tier, use_rescue), members in groups.items():
                 for start in range(0, len(members), BATCH_SIZE):
                     batch = members[start:start + BATCH_SIZE]
                     log.info(f"Voicing {len(batch)} {voice} line(s) [{tier}]"
+                             + (" (rescue mode)" if use_rescue else "")
                              + (f", retake round {attempt}" if attempt > 1 else ""))
                     items = [(lines[i].text, self._format_for_expression(
                         self._shape_for_emotion(lines[i].text, lines[i].emotion))) for i in batch]
-                    new_takes, sr = self._record_takes(items, voice, tier)
+                    new_takes, sr = self._record_takes(items, voice, tier, use_rescue)
                     for i, take in zip(batch, new_takes):
                         takes[i] = attempt
                         if i not in best or take.score > best[i].score:
@@ -405,15 +437,26 @@ class VoiceGenerator:
                         # Whisper can't spell a term, not that the voice got it wrong: stop retaking.
                         asr_limit = take.only_misses_words and last_heard.get(i) == take.words_heard
                         last_heard[i] = take.words_heard
+                        if take.words_heard < CATASTROPHIC_HEARD:
+                            rescue[i] = True
                         if not take.ok and not asr_limit:
                             log.warning(f"  line {i + 1} needs a retake: {take.describe()}")
                             still_failing.append(i)
             pending = still_failing
 
+        unusable = []
         for i, take in best.items():
             audio, words, qa = self._finish(take, sr, takes[i])
+            qa["mode"] = "rescue" if rescue.get(i) else "clone"
+            if take.words_heard < MIN_SHIPPABLE_HEARD:
+                unusable.append(f"line {i + 1} ({lines[i].speaker}): {lines[i].text!r} - {take.describe()}")
+                continue   # never cache audio we refuse to ship
             self.cache.put(self._cache_key(lines[i]), audio, sr, words, qa)
             results[i] = (audio, sr, words, qa)
+        if unusable:
+            raise VoicingError("Could not voice these lines intelligibly after every retake; rephrase them in "
+                               "the script JSON and re-run with --script-file (other lines are cached):\n  "
+                               + "\n  ".join(unusable))
         return results
 
     def generate_line(self, text: str, voice: str, emotion: str = "neutral"):

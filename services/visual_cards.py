@@ -253,7 +253,7 @@ def _draw_open_mouth(avatar: Image.Image, x: float, y: float, w: float, shape: s
     out = avatar.copy()
     d = ImageDraw.Draw(out)
     skin = avatar.getpixel((int(x + w * 0.75), int(y - w * 0.25)))   # cheek, beside the mouth
-    d.ellipse([x - w * 0.62, y - w * 0.22, x + w * 0.62, y + w * 0.22], fill=skin)
+    d.ellipse([x - w * 0.78, y - w * 0.26, x + w * 0.78, y + w * 0.26], fill=skin)
     fw, fh = MOUTH_SHAPES[shape]
     mw, h = w * fw, w * fh
     d.ellipse([x - mw / 2, y - h * 0.30, x + mw / 2, y + h * 0.70], fill=(70, 22, 26, 255),

@@ -34,8 +34,8 @@ class VoiceLinesTests(unittest.TestCase):
 
     def run_with(self, lines, script):
         """script(call_number, items) -> list of Takes for that batch."""
-        def fake_record(items, voice, tier):
-            self.calls.append((voice, tier, [text for text, _ in items]))
+        def fake_record(items, voice, tier, rescue=False):
+            self.calls.append((voice, tier, [text for text, _ in items], rescue))
             return script(len(self.calls), items), SR
         with mock.patch.object(self.vg, "_record_takes", side_effect=fake_record):
             return self.vg.voice_lines(lines)
@@ -44,7 +44,7 @@ class VoiceLinesTests(unittest.TestCase):
         lines = [Line("dwight", "neutral", f"d{i}") for i in range(5)] + [Line("jim", "deadpan", "j0")]
         out = self.run_with(lines, lambda n, items: [take() for _ in items])
         self.assertEqual(len(out), 6)
-        batches = [(v, t, len(texts)) for v, t, texts in self.calls]
+        batches = [(v, t, len(texts)) for v, t, texts, _ in self.calls]
         self.assertIn(("dwight", "normal", 4), batches)        # BATCH_SIZE cap
         self.assertIn(("dwight", "normal", 1), batches)
         self.assertIn(("jim", "calm", 1), batches)
@@ -64,6 +64,21 @@ class VoiceLinesTests(unittest.TestCase):
         lines = [Line("dwight", "neutral", "SYN SYN-ACK ACK")]
         self.run_with(lines, lambda n, items: [take(heard=0.5, n_words=10) for _ in items])
         self.assertEqual(len(self.calls), 2)   # second identical miss = recogniser limit, stop
+
+    def test_catastrophic_take_switches_the_line_to_rescue_mode(self):
+        lines = [Line("creed", "neutral", "So bigger input means bigger O?")]
+        self.run_with(lines, lambda n, items: [take(heard=0.1, rate=1.0, n_words=6) if n == 1 else take()
+                                               for _ in items])
+        self.assertEqual([rescue for *_, rescue in self.calls], [False, True])
+
+    def test_unintelligible_lines_stop_the_render_and_are_not_cached(self):
+        lines = [Line("creed", "neutral", "garbled line here"), Line("dwight", "neutral", "fine line")]
+        with self.assertRaises(tts.VoicingError) as err:
+            self.run_with(lines, lambda n, items: [take(heard=0.0, rate=1.0, n_words=6) if text.startswith("garbled")
+                                                   else take() for text, _ in items])
+        self.assertIn("line 1", str(err.exception))
+        self.assertIsNone(self.vg.cache.get(self.vg._cache_key(lines[0])))
+        self.assertIsNotNone(self.vg.cache.get(self.vg._cache_key(lines[1])))   # good lines kept
 
     def test_unchanged_lines_come_from_cache(self):
         lines = [Line("jim", "neutral", "hello there")]
