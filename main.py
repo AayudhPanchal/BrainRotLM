@@ -23,7 +23,7 @@ import logging
 import sys
 
 AVAILABLE_VOICES = ["michael", "dwight", "jim", "creed"]
-AVAILABLE_THEMES = ["minecraft", "subway_surfers"]
+AVAILABLE_THEMES = ["minecraft", "subway_surfers", "fractal", "aurora"]   # see services.dialogue_video
 
 log = logging.getLogger("brainrotlm")
 

@@ -150,6 +150,17 @@ class RenderTests(unittest.TestCase):
     """Builds and runs the real FFmpeg graph on a 3-line preview (a few seconds)."""
 
     def test_preview_render_produces_a_vertical_video(self):
+        self._render_and_check("minecraft")
+
+    def test_generated_theme_renders_without_footage(self):
+        self._render_and_check("fractal")
+
+    def test_cli_theme_list_matches_renderer(self):
+        from main import AVAILABLE_THEMES
+        from services.dialogue_video import available_themes
+        self.assertEqual(sorted(AVAILABLE_THEMES), sorted(available_themes()))
+
+    def _render_and_check(self, theme):
         from services.dialogue_video import DialogueVideoRenderer, VisualCue
         from services.ffmpeg_utils import ffmpeg_exe, media_duration
         import subprocess
@@ -162,7 +173,7 @@ class RenderTests(unittest.TestCase):
             card = visual_cards.keypoint_card("LIFO\nPush and pop", os.path.join(tmp, "cards"))
             cues = [VisualCue(0.0, audio.duration, card)]
             out = os.path.join(tmp, "reel.mp4")
-            DialogueVideoRenderer("minecraft", work_dir=tmp).render(audio, cues, "Stacks", ["michael", "dwight"], out)
+            DialogueVideoRenderer(theme, work_dir=tmp).render(audio, cues, "Stacks", ["michael", "dwight"], out)
 
             self.assertAlmostEqual(media_duration(out), audio.duration, delta=0.15)
             info = subprocess.run([ffmpeg_exe(), "-hide_banner", "-i", out], capture_output=True, text=True).stderr

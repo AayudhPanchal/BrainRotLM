@@ -23,7 +23,8 @@ python main.py --topic "How DNS works"
    LLM_PROVIDER=groq          # recommended: openai/gpt-oss-120b on Groq writes the best scripts
    GROQ_API_KEY=your_key
    ```
-3. **Media** (not in git): gameplay in `public/media/videos/` (`minecraft.mp4`, `surfers.mp4`),
+3. **Media** (not in git): gameplay in `public/media/videos/` (`minecraft.mp4`, `surfers.mp4`;
+   the `fractal` and `aurora` themes are generated and need no footage),
    reference voices + avatars in `public/media/voices/` and `public/media/avatars/`.
 
 ## Usage
@@ -31,6 +32,7 @@ python main.py --topic "How DNS works"
 ```bash
 python main.py --topic "Virtual memory and paging" --cast jim,dwight   # first cast member asks, the rest explain
 python main.py --topic "Two Sum LeetCode problem" --theme subway_surfers
+python main.py --topic "Recursion" --theme fractal                       # generated background, no footage needed
 python main.py --topic "Binary search" --dry-run                        # write + print the script only
 python main.py --script-file outputs/binary_search_script.json --preview # check visuals in ~30 s (no TTS)
 python main.py --script-file outputs/binary_search_script.json          # full render of an edited script
