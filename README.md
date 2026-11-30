@@ -47,6 +47,10 @@ Every run writes, to `outputs/`:
 
 Logging: `-V` for debug output, `-q` for warnings only.
 
+Voiced lines are cached (`temp_files/line_cache`): editing one line of a script, or re-running
+after an error, only re-voices what changed. `--fresh-voices` ignores the cache. A typical 14-line
+reel takes about 5 minutes on an RTX 3060 laptop GPU and about 30 s to re-render once cached.
+
 ## How it works
 
 ```text
@@ -59,13 +63,16 @@ topic ─▶ write ─▶ review ⟲ revise ─▶ voice ─▶ visuals ─▶ r
    stub or invalid code (Python is syntax-checked), highlight ranges that don't exist and monotone
    delivery. Problems go back to the LLM as editor's notes; the best version wins.
 3. **Voice** (`services/qwen_tts_generator.py`, `services/audio_cleanup.py`) — Qwen3-TTS voice clones.
-   References are trimmed to their most natural-paced 30 s, denoised and padded; every take is
-   denoised, checked by Whisper (all words? natural pace? nothing loud in the pauses?) and retaken
-   up to 4×; then pauses are softened, over-fast lines gently slowed and loudness matched.
+   References are trimmed to their most natural-paced 30 s, denoised and padded. Lines sharing a
+   voice and energy tier are voiced in batches of 4; every take is denoised and checked by Whisper
+   (all words, allowing homophones and spelled-out numbers? natural pace? nothing loud in the
+   pauses?) and failing lines are retaken together, up to 4×. Then pauses are softened, over-fast
+   lines gently slowed and loudness matched.
 4. **Visuals** (`services/visual_cards.py`, `services/image_ranking.py`) — image search results
-   are ranked by relevance (watermarked stock sites rejected) and fitted uncropped into captioned
-   cards; code becomes an editor window whose highlighted lines walk through the solution;
-   keypoints become takeaway cards (also the fallback when an image search fails).
+   are ranked by relevance; watermarked stock sites, unrelated pictures and near-duplicates of an
+   image already in the reel are rejected. Images are fitted uncropped into captioned cards; code
+   becomes an editor window whose highlighted lines walk through the solution; keypoints become
+   takeaway cards (also the fallback when no good image exists).
 5. **Render** (`services/dialogue_video.py`) — one FFmpeg pass: gameplay, cards swiping in (soft
    whoosh), title header, the active speaker (alternating sides, pop-up, talking bob, shake on
    shocked lines), karaoke subtitles in the speaker's colour, optional ducked music, loudness
@@ -102,7 +109,8 @@ services/
   dialogue_audio.py         timing data + silent preview track
   visual_cards.py           PNG cards (image, code, keypoint, title, speaker)
   image_fetcher.py          DuckDuckGo image search + caching
-  image_ranking.py          picks the most relevant, usable search result
+  image_ranking.py          picks the most relevant, usable search result (+ duplicate detection)
+  line_cache.py             reuse voiced lines that did not change
   subtitles.py              word-pop karaoke (ASS)
   sound_fx.py               generated whoosh, music lookup
   dialogue_video.py         FFmpeg graph builder + renderer
