@@ -152,7 +152,13 @@ def artifact_level(audio: np.ndarray, sr: int, words: Sequence,
     if not words:
         return 0.0
     duration = len(audio) / sr
-    bounds = [(-edge, -edge)] + [(w.start, w.end) for w in words] + [(duration + edge, duration + edge)]
+    # The tail after the last word gets extra allowance: Whisper ends words early, so the
+    # natural decay of the final syllable ("caches" -> "...sss") is not junk. Stray
+    # fragments show up at the start of a line, which keeps the normal edge.
+    tail_edge = 0.3
+    bounds = ([(-edge, -edge)] + [(w.start, w.end) for w in words]
+              + [(duration + edge, duration + edge)])
+    bounds[-2] = (bounds[-2][0], bounds[-2][1] + tail_edge - edge)
     pauses = [(prev_end + edge, nxt_start - edge)
               for (_, prev_end), (nxt_start, _) in zip(bounds, bounds[1:])
               if nxt_start - prev_end >= min_gap and nxt_start - edge > prev_end + edge]

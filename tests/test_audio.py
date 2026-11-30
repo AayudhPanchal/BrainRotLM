@@ -38,6 +38,12 @@ class AlignTests(unittest.TestCase):
         self.assertEqual(starts, sorted(starts))
         self.assertTrue(0.3 <= words[1].start < words[2].start < 1.0)
 
+    def test_different_tokenisation_still_counts_as_heard(self):
+        heard = [(0.0, 0.3, "ultra"), (0.3, 0.6, "-fast"), (0.6, 1.0, "caches.")]
+        words, ratio = align("ultra-fast caches.", heard, 1.2)
+        self.assertEqual(ratio, 1.0)
+        self.assertEqual((words[0].start, words[0].end), (0.0, 0.6))
+
     def test_no_transcript_spreads_evenly(self):
         words, ratio = align("a b c", [], 3.0)
         self.assertEqual(ratio, 0.0)
@@ -77,6 +83,15 @@ class CleanupTests(unittest.TestCase):
         with_burst[burst] = tone(0.1, 900, 0.3)
         self.assertLess(clean_level, -40)
         self.assertGreater(ac.artifact_level(with_burst, SR, self.words), -5)
+
+    def test_artifact_level_allows_the_decay_of_the_last_word(self):
+        tail = self.speech.copy()
+        decay = slice(int(SR * 3.2), int(SR * 3.35))   # 0.1-0.25 s after the last word ends
+        tail[decay] = tone(0.15, 300, 0.2)
+        self.assertLess(ac.artifact_level(tail, SR, self.words), -40)
+        early = self.speech.copy()
+        early[int(SR * 0.2):int(SR * 0.35)] = tone(0.15, 300, 0.2)   # stray sound before the first word
+        self.assertGreater(ac.artifact_level(early, SR, self.words), -10)
 
     def test_clean_reference_pads_with_silence(self):
         ref = ac.clean_reference(tone(2.0), SR, head=0.25, tail=0.7)

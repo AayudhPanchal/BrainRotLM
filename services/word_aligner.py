@@ -129,6 +129,9 @@ def align(
             seg_start, seg_end = whisper_words[j1][0], whisper_words[j2 - 1][1]
             for k, span in enumerate(_spread(words[i1:i2], seg_start, seg_end)):
                 times[i1 + k] = span
+            # Same text, different tokenisation ("ultra-fast" vs "ultra" + "-fast") is a match.
+            if "".join(sn[i1:i2]) == "".join(wn[j1:j2]):
+                exact += i2 - i1
 
     # Interpolate any words Whisper skipped entirely.
     i = 0
