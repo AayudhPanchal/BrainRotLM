@@ -20,6 +20,9 @@ _SYNTAX_CHECKERS = {
 
 MAX_LINES_PER_VISUAL = 3
 MAX_SAME_EMOTION_RUN = 2
+MAX_ASKER_SHARE = 0.42        # the asker reacts and questions; explainers carry the content
+MAX_ASKER_STATEMENTS = 1      # long non-question asker lines allowed (e.g. the final recap)
+ASKER_STATEMENT_WORDS = 12
 
 
 @dataclass
@@ -38,6 +41,7 @@ def find_issues(script: DialogueScript, req: ScriptRequirements) -> List[str]:
     issues += _visual_issues(script, req)
     issues += _code_issues(script)
     issues += _delivery_issues(script)
+    issues += _role_issues(script)
     return issues
 
 
@@ -131,3 +135,23 @@ _UNSPEAKABLE = re.compile(
     r"|(?<![\w-])--?[a-z]",   # command-line flags: -b, --no-ff (not 'fast-forward')
     re.I,
 )
+
+
+def _role_issues(script: DialogueScript) -> List[str]:
+    """The first cast member asks; if they start explaining, the format falls apart."""
+    if len(script.cast) < 2 or not script.lines:
+        return []
+    asker = script.cast[0]
+    asker_lines = [(i, l) for i, l in enumerate(script.lines) if l.speaker == asker]
+    share = sum(len(l.text.split()) for _, l in asker_lines) / max(1, script.word_count)
+    statements = [i + 1 for i, l in asker_lines
+                  if len(l.text.split()) >= ASKER_STATEMENT_WORDS and "?" not in l.text]
+    out = []
+    if share > MAX_ASKER_SHARE:
+        out.append(f"{asker.title()} (the asker) speaks {share:.0%} of the words; keep it under "
+                   f"{MAX_ASKER_SHARE:.0%} and let the explainer carry the content.")
+    if len(statements) > MAX_ASKER_STATEMENTS:
+        out.append(f"{asker.title()} explains things in lines {statements}; the asker should ask, guess "
+                   f"wrong or react. Give those explanations to the explainer.")
+    return out
+

@@ -31,9 +31,12 @@ Resize when load > 0.75</VISUAL>
 </DIALOGUE>"""
 
 
-def make_script(n_lines=12, visuals_every=2, words_per_line=12, code=None):
-    lines = [DialogueLine(CAST[i % 2], ["neutral", "excited", "confused"][i % 3],
-                          " ".join(["word"] * words_per_line)) for i in range(n_lines)]
+def make_script(n_lines=12, visuals_every=2, code=None):
+    """Asker (michael) asks short questions; the explainer (dwight) answers at length."""
+    def text(i):
+        return " ".join(["word"] * 6) + "?" if i % 2 == 0 else " ".join(["word"] * 16) + "."
+    lines = [DialogueLine(CAST[i % 2], ["neutral", "excited", "confused"][i % 3], text(i))
+             for i in range(n_lines)]
     visuals = [Visual("image", "hash map bucket diagram", i, caption=f"Label {i}")
                for i in range(0, n_lines, visuals_every)]
     if code:
@@ -150,6 +153,15 @@ class ReviewTests(unittest.TestCase):
         issues = [i for i in find_issues(script, self.REQ) if "can't say" in i]
         self.assertEqual(len(issues), 1)
         self.assertIn("[4]", issues[0])
+
+    def test_asker_who_explains_is_flagged(self):
+        script = make_script()
+        for line in script.lines:
+            if line.speaker == "michael":
+                line.text = " ".join(["word"] * 16) + "."
+        issues = find_issues(script, self.REQ)
+        self.assertTrue(any("speaks" in i and "asker" in i for i in issues))
+        self.assertTrue(any("explains things" in i for i in issues))
 
     def test_caption_equal_to_query(self):
         script = make_script()

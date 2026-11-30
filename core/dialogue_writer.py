@@ -69,6 +69,8 @@ CAST:
 ROLES:
 - {asker} is the ASKER: curious, confused, or confidently wrong. Drives the
   conversation with questions, bad guesses, and reactions. Gets it by the end.
+  The asker NEVER explains the topic: their lines are short (under 15 words),
+  and they speak well under half of all the words.
 - {explainers} {explainer_verb} the EXPLAINER: teaches the topic accurately,
   in character, with a vivid analogy and a concrete example.
 
