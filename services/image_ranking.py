@@ -86,3 +86,17 @@ def rank(results: List[Dict], query: str) -> List[Dict]:
     """Usable results, best first."""
     usable = [r for r in results if rejection_reason(r) is None]
     return sorted(usable, key=lambda r: score(r, query), reverse=True)
+
+
+def average_hash(path: str, size: int = 8) -> int:
+    """64-bit perceptual hash: near-identical pictures get near-identical hashes."""
+    from PIL import Image
+    with Image.open(path) as img:
+        small = img.convert("L").resize((size, size), Image.LANCZOS)
+        pixels = list(small.getdata())
+    mean = sum(pixels) / len(pixels)
+    return sum(1 << i for i, px in enumerate(pixels) if px > mean)
+
+
+def hamming(a: int, b: int) -> int:
+    return bin(a ^ b).count("1")

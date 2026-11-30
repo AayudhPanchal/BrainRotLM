@@ -45,8 +45,30 @@ def _get_whisper():
     return _whisper_model
 
 
+_ONES = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+         "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
+_TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+
+
+def number_words(n: int) -> str:
+    """64 -> 'sixtyfour', 5000 -> 'fivethousand' (joined, to compare with normalised words)."""
+    if n < 20:
+        return _ONES[n]
+    if n < 100:
+        return _TENS[n // 10] + (_ONES[n % 10] if n % 10 else "")
+    if n < 1000:
+        return _ONES[n // 100] + "hundred" + (number_words(n % 100) if n % 100 else "")
+    if n < 1_000_000:
+        return number_words(n // 1000) + "thousand" + (number_words(n % 1000) if n % 1000 else "")
+    return str(n)
+
+
 def normalize(word: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", word.lower())
+    """Lowercase alphanumerics; whole numbers become words so '80' matches 'eighty'."""
+    token = re.sub(r"[^a-z0-9]", "", word.lower())
+    if token.isdigit() and len(token) <= 6:
+        return number_words(int(token))
+    return token
 
 
 def display_words(text: str) -> List[str]:

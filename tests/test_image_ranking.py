@@ -35,5 +35,25 @@ class RankingTests(unittest.TestCase):
         self.assertGreater(image_ranking.score(a, "hash table diagram"), image_ranking.score(b, "hash table diagram"))
 
 
+class PerceptualHashTests(unittest.TestCase):
+
+    def test_resized_copy_matches_and_different_picture_does_not(self):
+        import os
+        import tempfile
+        from PIL import Image, ImageDraw
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b, c = (os.path.join(tmp, n) for n in ("a.png", "b.jpg", "c.png"))
+            img = Image.new("RGB", (800, 500), "white")
+            ImageDraw.Draw(img).rectangle([50, 50, 400, 300], fill="black")
+            img.save(a)
+            img.resize((400, 250)).save(b, quality=70)           # same picture, other size/format
+            other = Image.new("RGB", (800, 500), "white")
+            ImageDraw.Draw(other).ellipse([450, 200, 780, 480], fill="black")
+            other.save(c)
+            ha, hb, hc = (image_ranking.average_hash(p) for p in (a, b, c))
+        self.assertLessEqual(image_ranking.hamming(ha, hb), 6)
+        self.assertGreater(image_ranking.hamming(ha, hc), 6)
+
+
 if __name__ == "__main__":
     unittest.main()

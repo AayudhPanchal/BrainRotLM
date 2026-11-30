@@ -44,7 +44,10 @@ class ImageFetcher:
         """
         self.cache_dir = cache_dir
         os.makedirs(self.cache_dir, exist_ok=True)
-        self._used_urls: set = set()  # never show the same picture twice in one reel
+        # Never show the same picture twice in one reel: by URL and by perceptual hash
+        # (many sites host identical diagrams under different URLs).
+        self._used_urls: set = set()
+        self._used_hashes: list = []
         
         # YAKE keyword extractor — lightweight, unsupervised, no GPU needed
         self.kw_extractor = yake.KeywordExtractor(
@@ -185,8 +188,11 @@ class ImageFetcher:
                         f.write(chunk)
 
                 # Validate it's actually an image
-                img = Image.open(filepath)
-                img.verify()
+                with Image.open(filepath) as img:
+                    img.verify()
+                if self._is_duplicate(filepath):
+                    log.info("Skipping a picture already used in this reel")
+                    continue
                 self._used_urls.add(image_url)
 
                 log.info(f"Successfully downloaded image to: {filepath}")
@@ -279,6 +285,18 @@ class ImageFetcher:
 
         return card_image_path
 
+    def _is_duplicate(self, path: str) -> bool:
+        """True if this picture looks like one already used; otherwise remember it."""
+        from services.image_ranking import average_hash, hamming
+        try:
+            h = average_hash(path)
+        except Exception:
+            return False
+        if any(hamming(h, used) <= 6 for used in self._used_hashes):
+            return True
+        self._used_hashes.append(h)
+        return False
+
     def get_visual_card(self, query: str, caption: str = "", topic: str = "") -> Optional[str]:
         """Fetch an image for *query* (with fallbacks) and fit it into a captioned card.
 
@@ -293,7 +311,8 @@ class ImageFetcher:
         for cand in dict.fromkeys(c.strip() for c in candidates if c.strip()):
             safe_name = re.sub(r'[^\w]', '_', " ".join(cand.split()[:6]))[:30]
             cached = [os.path.join(self.cache_dir, f"content_{safe_name}{ext}") for ext in (".jpg", ".png", ".webp")]
-            raw = next((p for p in cached if os.path.isfile(p)), None) or self.fetch_image(cand)
+            raw = next((p for p in cached if os.path.isfile(p) and not self._is_duplicate(p)), None)
+            raw = raw or self.fetch_image(cand)
             if raw:
                 card = image_card(raw, caption, os.path.join(self.cache_dir, "cards"))
                 if card:

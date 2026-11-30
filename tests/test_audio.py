@@ -44,6 +44,11 @@ class AlignTests(unittest.TestCase):
         self.assertEqual(ratio, 1.0)
         self.assertEqual((words[0].start, words[0].end), (0.0, 0.6))
 
+    def test_spelled_numbers_match_whisper_digits(self):
+        heard = [(0.0, 0.3, "port"), (0.3, 0.8, "5,000,"), (0.9, 1.1, "port"), (1.1, 1.4, "80.")]
+        _, ratio = align("port five thousand, port eighty.", heard, 1.6)
+        self.assertEqual(ratio, 1.0)
+
     def test_no_transcript_spreads_evenly(self):
         words, ratio = align("a b c", [], 3.0)
         self.assertEqual(ratio, 0.0)
