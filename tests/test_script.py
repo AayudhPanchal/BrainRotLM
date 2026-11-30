@@ -150,6 +150,12 @@ class ReviewTests(unittest.TestCase):
         issues = find_issues(make_script(visuals_every=4), self.REQ)
         self.assertTrue(any("stays on screen" in i for i in issues))
 
+    def test_long_lines_under_one_visual_are_flagged(self):
+        script = make_script()
+        for line in script.lines[2:4]:
+            line.text = " ".join(["word"] * 26) + "."
+        self.assertTrue(any("spoken words" in i for i in find_issues(script, self.REQ)))
+
     def test_python_syntax_error(self):
         issues = find_issues(make_script(code="def f(:\n    return 1\nprint(f)"), self.REQ)
         self.assertTrue(any("syntax error" in i for i in issues))

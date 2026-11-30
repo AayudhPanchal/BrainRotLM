@@ -19,6 +19,7 @@ _SYNTAX_CHECKERS = {
 }
 
 MAX_LINES_PER_VISUAL = 3
+MAX_WORDS_PER_VISUAL = 34     # ~12 s at a natural ~2.8 words/s
 MAX_SAME_EMOTION_RUN = 2
 MAX_ASKER_SHARE = 0.42        # the asker reacts and questions; explainers carry the content
 MAX_ASKER_STATEMENTS = 1      # long non-question asker lines allowed (e.g. the final recap)
@@ -70,12 +71,24 @@ def _visual_issues(script: DialogueScript, req: ScriptRequirements) -> List[str]
     if script.longest_visual_gap > MAX_LINES_PER_VISUAL:
         out.append(f"One VISUAL stays on screen for {script.longest_visual_gap} lines; add a new VISUAL "
                    f"at least every two lines, including near the end.")
+    else:
+        stale = _longest_visual_words(script)
+        if stale > MAX_WORDS_PER_VISUAL:
+            out.append(f"One VISUAL stays on screen for about {stale} spoken words (~{stale / 2.8:.0f} s); "
+                       f"add another VISUAL inside that stretch.")
     for v in script.visuals:
         query = re.sub(r"\s+(diagram|flowchart|visualization|infographic|architecture|formula)$", "",
                        v.content.strip(), flags=re.I)
         if v.kind == "image" and v.caption and v.caption.strip().lower() == query.lower():
             out.append(f'Image caption "{v.caption}" is just the search query; write what the viewer learns.')
     return out
+
+
+def _longest_visual_words(script: DialogueScript) -> int:
+    """Most spoken words under a single visual (lines alone can hide long stretches)."""
+    starts = sorted({v.line_index for v in script.visuals} | {0}) + [len(script.lines)]
+    return max((sum(len(l.text.split()) for l in script.lines[a:b]) for a, b in zip(starts, starts[1:])),
+               default=0)
 
 
 def _code_issues(script: DialogueScript) -> List[str]:
