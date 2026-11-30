@@ -68,6 +68,20 @@ class AlignTests(unittest.TestCase):
         from services.word_aligner import glossary
         self.assertEqual(glossary("Server sends SYN-ACK on port 80, a diverging path."), "SYN-ACK, 80, diverging")
 
+    def test_best_alignment_keeps_the_better_transcript(self):
+        from unittest import mock
+        from services import word_aligner
+        plain = [(0.0, 0.3, "CPU"), (0.3, 0.6, "probes"), (0.6, 0.9, "L,"), (0.9, 1.0, "one")]
+        primed = [(0.0, 0.3, "CPU"), (0.3, 0.6, "probes"), (0.6, 0.9, "L1")]
+        fake = lambda audio, sr, prompt="": primed if prompt else plain
+        with mock.patch.object(word_aligner, "transcribe_words", side_effect=fake):
+            _, ratio = word_aligner.best_alignment("CPU probes L1", tone(1.0), SR)
+        self.assertEqual(ratio, 1.0)
+        worse_primed = lambda audio, sr, prompt="": primed[:1] if prompt else primed
+        with mock.patch.object(word_aligner, "transcribe_words", side_effect=worse_primed):
+            _, ratio = word_aligner.best_alignment("CPU probes L1", tone(1.0), SR)
+        self.assertEqual(ratio, 1.0)   # priming that drops words never wins
+
     def test_different_words_are_still_missed(self):
         _, ratio = align("the cache line", [(0.0, 0.3, "the"), (0.3, 0.6, "cat"), (0.6, 0.9, "line")], 1.0)
         self.assertLess(ratio, 1.0)

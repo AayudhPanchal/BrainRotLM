@@ -329,8 +329,7 @@ class VoiceGenerator:
         audio = self._trim_silence(raw, sr)
         audio = audio_cleanup.reduce_noise(audio_cleanup.high_pass(audio, sr), sr)
         duration = len(audio) / sr
-        heard_words = word_aligner.transcribe_words(audio, sr, word_aligner.glossary(text))
-        words, heard = word_aligner.align(text, heard_words, duration)
+        words, heard = word_aligner.best_alignment(text, audio, sr)
         return Take(
             audio=audio, words=words, words_heard=heard,
             rate=max(1, len(word_aligner.display_words(text))) / max(duration, 1e-3),

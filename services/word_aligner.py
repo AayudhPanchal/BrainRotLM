@@ -108,7 +108,7 @@ def glossary(text: str) -> str:
     'hear' words a garbled take never said.
     """
     terms = [w.strip(".,!?;:\"'()") for w in text.split()]
-    keep = [t for t in terms if t and (re.search(r"[A-Z]{2,}|\d|-", t) or len(t) >= 9)]
+    keep = [t for t in terms if re.search(r"[A-Za-z0-9]", t) and (re.search(r"[A-Z]{2,}|\d|-", t) or len(t) >= 9)]
     return ", ".join(dict.fromkeys(keep))
 
 
@@ -228,3 +228,20 @@ def align(
         result.append(WordTiming(w, s, e))
         prev_end = s  # allow touching, never reversing
     return result, exact / len(words)
+
+
+def best_alignment(text: str, audio: np.ndarray, sr: int) -> Tuple[List[WordTiming], float]:
+    """Align with a plain transcript and with a jargon-primed one; keep the better.
+
+    Priming helps Whisper spell terms like 'SYN-ACK' or 'L1', but can also make it
+    skip ordinary words, so neither transcript is trusted alone. A garbled take
+    scores low either way: priming only covers the jargon.
+    """
+    duration = len(audio) / sr
+    best = align(text, transcribe_words(audio, sr), duration)
+    terms = glossary(text)
+    if terms and best[1] < 1.0:
+        primed = align(text, transcribe_words(audio, sr, terms), duration)
+        if primed[1] > best[1]:
+            best = primed
+    return best
