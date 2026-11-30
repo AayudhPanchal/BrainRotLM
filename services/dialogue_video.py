@@ -134,9 +134,7 @@ class DialogueVideoRenderer:
         for name in dict.fromkeys(line.speaker for line in lines):
             my_side = side.get(name, "left")
             sprite = visual_cards.speaker_sprite(
-                os.path.join(AVATAR_DIR, f"{name}.png"), name,
-                style.SPEAKER_COLORS.get(name, style.DEFAULT_SPEAKER_COLOR),
-                flip=my_side == "right", out_dir=self.asset_dir,
+                os.path.join(AVATAR_DIR, f"{name}.png"), flip=my_side == "right", out_dir=self.asset_dir,
             )
             if not sprite:
                 continue
@@ -176,7 +174,7 @@ class DialogueVideoRenderer:
 
         swipes = [c for c in visuals if c.animate]
         if swipes:
-            idx = g.add_input(sound_fx.whoosh(os.path.join(self.asset_dir, "whoosh.wav")))
+            idx = g.add_input(sound_fx.whoosh(self.asset_dir))
             copies = [f"[wh{i}]" for i in range(len(swipes))]
             g.add(f"[{idx}:a]{stereo},volume={style.SFX_VOLUME},asplit={len(copies)}{''.join(copies)}")
             for i, cue in enumerate(swipes):
@@ -193,7 +191,8 @@ class DialogueVideoRenderer:
             g.add("[musicraw][voicekey]sidechaincompress=threshold=0.02:ratio=8:attack=15:release=350[music]")
             mix.append("[music]")
 
-        g.add(f"{''.join(mix)}amix=inputs={len(mix)}:normalize=0:duration=first,alimiter=limit=0.95[aout]")
+        g.add(f"{''.join(mix)}amix=inputs={len(mix)}:normalize=0:duration=first,"
+              f"loudnorm=I={style.LOUDNESS_LUFS}:TP=-1.5:LRA=11,aresample=44100[aout]")
 
     # ------------------------------------------------------------------
 

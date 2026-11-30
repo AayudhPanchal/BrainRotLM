@@ -1,36 +1,59 @@
+"""
+Voice cloning with Qwen3-TTS (Base model), for narration and dialogue.
+
+Dialogue lines go through a small "studio" chain so the result sounds like a
+clean, natural recording rather than raw model output:
+
+    generate take -> trim -> clean (high-pass + noise reduction)
+                  -> QA with Whisper (all words? natural pace? no junk sounds?)
+                  -> retake if bad, keep the best take
+                  -> soften pauses between words -> match loudness
+
+Qwen3-TTS Base takes no style instructions, so emotion comes from the words
+the LLM writes, small punctuation nudges, sampling temperature and pacing.
+"""
+
 import os
 import re
-from typing import Dict
+from dataclasses import dataclass
+from typing import Dict, List, Tuple
 
 import numpy as np
-import torch
 import soundfile as sf
+import torch
 from qwen_tts import Qwen3TTSModel
-from config.voice_data import ref_audio_base, ref_texts, voices
+
 from config.settings import settings
-from services import word_aligner
-from services.word_aligner import WordTiming
+from config.voice_data import ref_audio_base, ref_texts, voices
+from services import audio_cleanup, word_aligner
 from services.dialogue_audio import DialogueAudio, LineAudio
-
-
-# Qwen3-TTS Base (voice clone) has no instruction input, so emotion is shaped
-# by (a) the words/punctuation the LLM writes, (b) sampling: more randomness
-# = more animated prosody, (c) the pause before the line.
-EMOTION_PROFILES = {
-    #             temperature, top_p, pause_before(s)
-    "neutral":   (0.80, 0.90, 0.22),
-    "excited":   (1.00, 0.95, 0.12),
-    "shocked":   (1.00, 0.95, 0.06),
-    "confused":  (0.90, 0.92, 0.28),
-    "annoyed":   (0.92, 0.92, 0.15),
-    "sarcastic": (0.85, 0.90, 0.30),
-    "proud":     (0.90, 0.92, 0.20),
-    "nervous":   (0.95, 0.95, 0.32),
-    "deadpan":   (0.65, 0.85, 0.35),
-}
-_EXCLAIM = {"excited", "shocked", "annoyed", "proud"}
+from services.word_aligner import WordTiming
 
 MODEL_ID = "Qwen/Qwen3-TTS-12Hz-1.7B-Base"
+
+# temperature, top_p, pause before the line when the speaker changes (s)
+EMOTION_PROFILES = {
+    "neutral":   (0.80, 0.90, 0.22),
+    "excited":   (0.95, 0.95, 0.12),
+    "shocked":   (0.95, 0.95, 0.08),
+    "confused":  (0.88, 0.92, 0.28),
+    "annoyed":   (0.90, 0.92, 0.15),
+    "sarcastic": (0.85, 0.90, 0.30),
+    "proud":     (0.88, 0.92, 0.20),
+    "nervous":   (0.92, 0.95, 0.32),
+    "deadpan":   (0.70, 0.85, 0.35),
+}
+SAME_SPEAKER_PAUSE = 0.38   # a breath between two sentences by the same person
+_EXCLAIM = {"excited", "shocked", "annoyed", "proud"}
+
+# Take QA thresholds
+MIN_WORDS_HEARD = 0.85      # fraction of script words Whisper must hear
+RATE_RANGE = (1.6, 4.6)     # words/s of the raw take; phrase pauses are added afterwards
+MAX_ARTIFACT_DB = -7.0      # loudest sound inside pauses vs speech (breaths ~-10, stray words ~0)
+SPEECH_LEVEL_DB = -20.0     # every line is matched to this speech RMS
+MAX_ATTEMPTS = 4
+REFERENCE_SECONDS = 30.0    # clone references are trimmed to ~this length (faster, same voice)
+NATURAL_PACE = 2.7          # words/s the reference excerpt should have (clones copy its tempo)
 
 
 def _resolve_model_path(repo_id: str) -> str:
@@ -46,37 +69,126 @@ def _resolve_model_path(repo_id: str) -> str:
         return repo_id
 
 
-class VoiceGenerator():
-    
-    """
-    The concrete implementation of the Qwen TTS voice cloning class.
-    
-    Uses the Qwen3-TTS-12Hz-1.7B-Base model for high-quality voice cloning
-    from short reference audio samples.
-    """
-    
+@dataclass
+class Take:
+    audio: np.ndarray
+    words: List[WordTiming]
+    words_heard: float
+    rate: float
+    artifact_db: float
+
+    @property
+    def ok(self) -> bool:
+        # Short lines may miss up to 2 words: Whisper often mishears acronyms ("RAG", "LLM").
+        n = max(1, len(self.words))
+        min_heard = min(MIN_WORDS_HEARD, 1 - 2 / n)
+        return (self.words_heard >= min_heard
+                and RATE_RANGE[0] <= self.rate <= RATE_RANGE[1]
+                and self.artifact_db <= MAX_ARTIFACT_DB)
+
+    @property
+    def score(self) -> float:
+        rate_penalty = 0.0 if RATE_RANGE[0] <= self.rate <= RATE_RANGE[1] else 0.5
+        artifact_penalty = max(0.0, self.artifact_db - MAX_ARTIFACT_DB) / 20
+        return self.words_heard - rate_penalty - artifact_penalty
+
+    def describe(self) -> str:
+        return f"heard {self.words_heard:.0%}, {self.rate:.1f} words/s, junk {self.artifact_db:.0f} dB"
+
+
+class VoiceGenerator:
+    """Qwen3-TTS voice cloning for the Office cast."""
+
     def __init__(self):
-        
         self.reference_texts = ref_texts
         self.voices = voices
-        
         self.model = Qwen3TTSModel.from_pretrained(
-                        _resolve_model_path(MODEL_ID),
-                        device_map="cuda:0",
-                        dtype=torch.bfloat16,
-                        attn_implementation="sdpa",
-                    )
+            _resolve_model_path(MODEL_ID),
+            device_map="cuda:0",
+            dtype=torch.bfloat16,
+            attn_implementation="sdpa",
+        )
         self._prompt_cache: Dict[str, list] = {}
         print("Initialised VoiceGenerator (Qwen3-TTS) on cuda:0...")
+
+    # ------------------------------------------------------------------
+    # Reference voices
+    # ------------------------------------------------------------------
+
+    def _prepare_reference(self, voice: str) -> Tuple[str, str]:
+        """Clean, trimmed reference clip + its exact transcript (cached on disk).
+
+        - Trimmed to ~REFERENCE_SECONDS at a sentence boundary: the model
+          re-reads the whole reference for every take, so a 4-minute clip
+          makes each line several times slower without improving the voice.
+        - Denoised and padded with silence (see audio_cleanup.clean_reference).
+        """
+        out_dir = os.path.join(settings.TEMP_DIR, "voices_clean")
+        wav_out = os.path.join(out_dir, f"{voice}.wav")
+        txt_out = os.path.join(out_dir, f"{voice}.txt")
+        src = ref_audio_base + voice + ".wav"
+        fresh = os.path.isfile(wav_out) and os.path.isfile(txt_out) and os.path.getmtime(wav_out) >= os.path.getmtime(src)
+        if not fresh:
+            os.makedirs(out_dir, exist_ok=True)
+            audio, sr = sf.read(src, dtype="float32")
+            if audio.ndim > 1:
+                audio = audio.mean(axis=1)
+            audio, text = self._trim_reference(audio, sr, self.reference_texts[voice].strip())
+            sf.write(wav_out, audio_cleanup.clean_reference(audio, sr), sr)
+            with open(txt_out, "w", encoding="utf-8") as f:
+                f.write(text)
+            print(f"  Reference for {voice}: {len(audio) / sr:.0f}s, {len(text.split())} words")
+        with open(txt_out, encoding="utf-8") as f:
+            return wav_out, f.read()
+
+    @staticmethod
+    def _trim_reference(audio: np.ndarray, sr: int, text: str) -> Tuple[np.ndarray, str]:
+        """Pick the 18-32 s stretch of whole sentences whose pace is closest to natural speech.
+
+        The clone copies the reference's tempo, so a rapid-fire excerpt makes
+        every line sound rushed. Cuts only happen at sentence ends followed by
+        a pause, so the transcript stays exact.
+        """
+        if len(audio) / sr <= REFERENCE_SECONDS + 5:
+            return audio, text
+        words, _ = word_aligner.align(text, word_aligner.transcribe_words(audio, sr), len(audio) / sr)
+
+        # Indices where a clip may start: the first word, or right after a sentence end + pause.
+        starts = [0] + [i + 1 for i in range(len(words) - 1)
+                        if words[i].word[-1:] in ".!?" and words[i + 1].start - words[i].end >= 0.2]
+        ends = [i - 1 for i in starts[1:]] + [len(words) - 1]   # sentence ends before those starts
+
+        best = None
+        for a in starts:
+            for b in ends:
+                seconds = words[b].end - words[a].start
+                if b <= a or not 18 <= seconds <= REFERENCE_SECONDS + 2:
+                    continue
+                pace_error = abs((b - a + 1) / seconds - NATURAL_PACE)
+                if best is None or pace_error < best[0]:
+                    best = (pace_error, a, b)
+        if best is None:
+            return audio, text
+
+        _, a, b = best
+        t0 = max(0.0, words[a].start - 0.1)
+        t1 = min(len(audio) / sr, words[b].end + 0.15)
+        return audio[int(t0 * sr): int(t1 * sr)], " ".join(w.word for w in words[a: b + 1])
 
     def _voice_prompt(self, voice: str):
         """Reference-audio encoding is expensive; do it once per voice."""
         if voice not in self._prompt_cache:
-            self._prompt_cache[voice] = self.model.create_voice_clone_prompt(
-                ref_audio=ref_audio_base + voice + ".wav",
-                ref_text=self.reference_texts[voice].strip(),
-            )
+            ref_audio, ref_text = self._prepare_reference(voice)
+            self._prompt_cache[voice] = self.model.create_voice_clone_prompt(ref_audio=ref_audio, ref_text=ref_text)
         return self._prompt_cache[voice]
+
+    def _check_voice(self, voice: str) -> None:
+        if voice not in self.voices:
+            raise KeyError(f"Voice {voice!r} not supported. Available: {', '.join(self.voices)}")
+
+    # ------------------------------------------------------------------
+    # Text shaping
+    # ------------------------------------------------------------------
 
     @staticmethod
     def _trim_silence(audio, sr, lead_pad=0.02, tail_pad=0.08):
@@ -87,8 +199,7 @@ class VoiceGenerator():
         if n < 3:
             return data
         rms = np.sqrt(np.mean(data[: n * win].reshape(n, win) ** 2, axis=1))
-        thresh = 0.02 * float(np.max(np.abs(data)))
-        voiced = np.nonzero(rms > thresh)[0]
+        voiced = np.nonzero(rms > 0.02 * float(np.max(np.abs(data))))[0]
         if voiced.size == 0:
             return data
         start = max(0, voiced[0] * win - int(sr * lead_pad))
@@ -97,216 +208,152 @@ class VoiceGenerator():
 
     @staticmethod
     def _format_for_expression(text: str) -> str:
-        """Format text to encourage more expressive, human-like TTS output.
+        """Light punctuation clean-up that helps prosody without changing the words.
 
-        Qwen3-TTS derives prosody from punctuation and sentence structure.
-        This method optimises the input by:
-          - Ensuring every sentence ends with strong punctuation
-          - Adding commas after common transitional words for natural pauses
-          - Converting dashes to em-dashes for dramatic pacing cues
+        - every sentence ends with . ! or ?
+        - interjections that open a sentence get a comma ("Look, ...", "Okay, ...")
+        - spaced hyphens become em-dashes (read as a dramatic pause)
 
-        IMPORTANT: This must NOT change word count or word boundaries.
-        The same raw script text is used for Whisper alignment — if we add
-        extra tokens here, the word counts diverge and subtitles drift.
+        Must NOT change word count: the same text is used for subtitle alignment.
         """
-        # Ensure every sentence ends with punctuation
-        sentences = re.split(r'(?<=[.!?])\s+', text.strip())
-        formatted = []
-        for s in sentences:
-            s = s.strip()
-            if not s:
-                continue
-            if s[-1] not in '.!?':
-                s += '.'
-            formatted.append(s)
+        sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", text.strip()) if s.strip()]
+        result = " ".join(s if s[-1] in ".!?" else s + "." for s in sentences)
 
-        result = ' '.join(formatted)
+        interjections = ["look", "okay", "well", "listen", "hey", "alright", "honestly", "seriously", "wait"]
+        for word in interjections:
+            result = re.sub(rf"(^|(?<=[.!?]\s))({word})\s(?=\w)", r"\1\2, ", result, flags=re.IGNORECASE)
 
-        # Add commas after common transitional words for natural pauses
-        transitions = [
-            'so', 'now', 'but', 'and', 'look', 'okay', 'right',
-            'well', 'actually', 'basically', 'honestly', 'seriously',
-            'listen', 'hey', 'alright', 'see', 'think',
-        ]
-        for word in transitions:
-            # After sentence-ending punctuation
-            result = re.sub(
-                rf'(?<=[.!?]\s)({word})\s',
-                rf'\1, ',
-                result,
-                flags=re.IGNORECASE,
-            )
-            # At the very start of the text
-            result = re.sub(
-                rf'^({word})\s',
-                rf'\1, ',
-                result,
-                flags=re.IGNORECASE,
-            )
-
-        # Convert " - " to " — " for em-dash pacing (TTS treats these as pauses)
-        result = re.sub(r'\s+-\s+', ' — ', result)
-
-        return result
-
-    def generate_audio(self, text, voice, output_path=None):
-        """Generate voice-cloned audio from text using a character's voice.
-        
-        Args:
-            text:        The narration text to synthesise.
-            voice:       Character voice key (e.g. 'michael', 'dwight').
-            output_path: Where to save the output WAV file.  Defaults to
-                         ``<TEMP_DIR>/audio.wav`` from settings.
-        
-        Returns:
-            str: Absolute path to the generated WAV file.
-        
-        Raises:
-            KeyError: If the requested voice is not available.
-        """
-        if voice not in self.voices: 
-            available = ", ".join(self.voices)
-            raise KeyError(
-                f"Selected voice '{voice}' is not supported. "
-                f"Available: {available}"
-            )
-        
-        if output_path is None:
-            output_path = os.path.join(settings.TEMP_DIR, "audio.wav")
-        
-        # Ensure the output directory exists
-        os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
-
-        # Format text for more expressive delivery
-        expressive_text = self._format_for_expression(text)
-    
-        wavs, sr = self.model.generate_voice_clone(
-            text=expressive_text,
-            language='English',
-            voice_clone_prompt=self._voice_prompt(voice),
-            # --- TTS inference parameters (tuned for expressive, human-like output) ---
-            temperature=0.95,         # High = maximum prosodic variation and energy
-            top_k=80,                 # Wider pool = more diverse pitch/rhythm choices
-            top_p=0.9,                # Tighter nucleus = commits harder to expressive choices
-            repetition_penalty=1.02,  # Gentle — preserves natural speech rhythm patterns
-            do_sample=True,           # Required for temperature/top_k to take effect
-            max_new_tokens=2048,      # Safety cap to prevent infinite generation
-        )
-        audio_data = wavs[0]
-
-        # Trim leading/trailing noise so Whisper aligns from t=0.
-        audio_data = self._trim_silence(audio_data, sr)
-
-        sf.write(output_path, audio_data, sr)
-        print(f"Audio written to: {output_path}")
-        
-        return os.path.abspath(output_path)
-
-    # ------------------------------------------------------------------
-    # Dialogue (multi-speaker) generation
-    # ------------------------------------------------------------------
+        return re.sub(r"\s+-\s+", " — ", result)
 
     @staticmethod
-    def _shape_for_emotion(text, emotion):
-        """Nudge punctuation so the TTS hears the intended energy."""
+    def _shape_for_emotion(text: str, emotion: str) -> str:
+        """Nudge final punctuation so the TTS hears the intended energy."""
         text = text.strip()
         if not text:
             return text
         if emotion in _EXCLAIM and text.endswith("."):
-            text = text[:-1] + "!"
-        elif emotion == "confused" and text[-1] not in ".!?":
-            text += "?"
-        elif emotion == "nervous" and text.endswith("."):
-            text = text[:-1] + "..."
+            return text[:-1] + "!"
+        if emotion == "confused" and text[-1] not in ".!?":
+            return text + "?"
+        if emotion == "nervous" and text.endswith("."):
+            return text[:-1] + "..."
         return text
 
-    def generate_line(self, text, voice, emotion="neutral", max_attempts=3):
-        """Synthesise one dialogue line, retrying when the take is bad.
+    # ------------------------------------------------------------------
+    # Single narration (monologue mode)
+    # ------------------------------------------------------------------
 
-        A take is scored by how many script words Whisper hears back; takes
-        with an implausible speaking rate (runaway babble or truncation) are
-        rejected. Returns (audio, sr, word_timings, match_ratio) of the best take.
-        """
-        if voice not in self.voices:
-            raise KeyError(f"Voice {voice!r} not supported. Available: {', '.join(self.voices)}")
-        temperature, top_p, _ = EMOTION_PROFILES.get(emotion, EMOTION_PROFILES["neutral"])
-        spoken = self._format_for_expression(self._shape_for_emotion(text, emotion))
-        n_words = max(1, len(word_aligner.display_words(text)))
-        max_tokens = int(12 * (n_words / 1.4 + 2))  # 12 codec frames/s, generous rate floor
-
-        best = None
-        for attempt in range(1, max_attempts + 1):
-            wavs, sr = self.model.generate_voice_clone(
-                text=spoken,
-                language="English",
-                voice_clone_prompt=self._voice_prompt(voice),
-                temperature=temperature,
-                top_k=80,
-                top_p=top_p,
-                repetition_penalty=1.05,
-                do_sample=True,
-                max_new_tokens=max_tokens,
-            )
-            audio = self._trim_silence(wavs[0], sr)
-            dur = len(audio) / sr
-            heard = word_aligner.transcribe_words(audio, sr)
-            words, ratio = word_aligner.align(text, heard, dur)
-            rate = n_words / max(dur, 1e-3)
-            ok_rate = 1.0 <= rate <= 5.5
-            score = ratio - (0.0 if ok_rate else 0.5)
-            if best is None or score > best[0]:
-                best = (score, audio, sr, words, ratio)
-            if ratio >= 0.75 and ok_rate:
-                break
-            print(f"    retake {attempt}: heard {ratio:.0%} of words at {rate:.1f} words/s")
-        _, audio, sr, words, ratio = best
-        return audio, sr, words, ratio
-
-    def generate_dialogue(self, lines, output_path=None, lead_in=0.15, tail=0.6):
-        """Voice every line with its speaker's clone and stitch them together.
-
-        Args:
-            lines: iterable of objects with .speaker, .emotion, .text
-                   (core.dialogue_writer.DialogueLine).
-        Returns:
-            DialogueAudio with the stitched WAV and absolute per-line/per-word timings.
-        """
-        if output_path is None:
-            output_path = os.path.join(settings.TEMP_DIR, "dialogue.wav")
+    def generate_audio(self, text, voice, output_path=None):
+        """Narrate a whole script in one take (monologue mode). Returns the WAV path."""
+        self._check_voice(voice)
+        output_path = output_path or os.path.join(settings.TEMP_DIR, "audio.wav")
         os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
 
-        chunks = []
-        results = []
+        wavs, sr = self.model.generate_voice_clone(
+            text=self._format_for_expression(text),
+            language="English",
+            voice_clone_prompt=self._voice_prompt(voice),
+            temperature=0.9, top_k=80, top_p=0.9, repetition_penalty=1.02,
+            do_sample=True, max_new_tokens=2048,
+        )
+        audio = self._trim_silence(wavs[0], sr)
+        audio = audio_cleanup.reduce_noise(audio_cleanup.high_pass(audio, sr), sr)
+        sf.write(output_path, audio, sr)
+        print(f"Audio written to: {output_path}")
+        return os.path.abspath(output_path)
+
+    # ------------------------------------------------------------------
+    # Dialogue
+    # ------------------------------------------------------------------
+
+    def _record_take(self, text: str, spoken: str, voice: str, emotion: str) -> Tuple[Take, int]:
+        temperature, top_p, _ = EMOTION_PROFILES.get(emotion, EMOTION_PROFILES["neutral"])
+        n_words = max(1, len(word_aligner.display_words(text)))
+        wavs, sr = self.model.generate_voice_clone(
+            text=spoken,
+            language="English",
+            voice_clone_prompt=self._voice_prompt(voice),
+            temperature=temperature, top_k=80, top_p=top_p, repetition_penalty=1.05,
+            do_sample=True,
+            max_new_tokens=int(12 * (n_words / 1.4 + 2)),  # 12 codec frames/s, generous floor
+        )
+        audio = self._trim_silence(wavs[0], sr)
+        audio = audio_cleanup.reduce_noise(audio_cleanup.high_pass(audio, sr), sr)
+        duration = len(audio) / sr
+        words, heard = word_aligner.align(text, word_aligner.transcribe_words(audio, sr), duration)
+        take = Take(
+            audio=audio, words=words, words_heard=heard,
+            rate=n_words / max(duration, 1e-3),
+            artifact_db=audio_cleanup.artifact_level(audio, sr, words),
+        )
+        return take, sr
+
+    def generate_line(self, text: str, voice: str, emotion: str = "neutral"):
+        """Voice one line, retaking until it passes QA. Returns (audio, sr, words, words_heard)."""
+        self._check_voice(voice)
+        spoken = self._format_for_expression(self._shape_for_emotion(text, emotion))
+
+        best, sr = None, 24000
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            take, sr = self._record_take(text, spoken, voice, emotion)
+            if best is None or take.score > best.score:
+                best = take
+            if take.ok:
+                break
+            print(f"    retake {attempt}: {take.describe()}")
+
+        audio = audio_cleanup.gate_pauses(best.audio, sr, best.words)
+        audio, words = audio_cleanup.natural_pace(audio, sr, best.words)
+        audio = audio_cleanup.match_loudness(audio, sr, words, SPEECH_LEVEL_DB)
+        return audio, sr, words, best.words_heard
+
+    def generate_dialogue(self, lines, output_path=None, lead_in=0.15, tail=0.6) -> DialogueAudio:
+        """Voice every line with its speaker's clone and stitch them into one track.
+
+        Args:
+            lines: objects with .speaker, .emotion, .text (core.dialogue_writer.DialogueLine).
+        Returns:
+            DialogueAudio with the WAV path and absolute per-line / per-word timings.
+        """
+        output_path = output_path or os.path.join(settings.TEMP_DIR, "dialogue.wav")
+        os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+
+        lines = list(lines)
+        chunks: List[np.ndarray] = []
+        results: List[LineAudio] = []
         sr_out = None
         t = lead_in
-        lines = list(lines)
+
         for i, line in enumerate(lines):
             print(f"  [{i + 1}/{len(lines)}] {line.speaker} ({line.emotion}): {line.text[:60]}")
-            audio, sr, words, ratio = self.generate_line(line.text, line.speaker, line.emotion)
+            audio, sr, words, heard = self.generate_line(line.text, line.speaker, line.emotion)
             if sr_out is None:
                 sr_out = sr
                 chunks.append(np.zeros(int(sr * lead_in), dtype=np.float32))
             elif sr != sr_out:
                 import librosa
                 audio = librosa.resample(audio, orig_sr=sr, target_sr=sr_out)
+
             if i > 0:
-                pause = EMOTION_PROFILES.get(line.emotion, EMOTION_PROFILES["neutral"])[2]
+                same_speaker = lines[i - 1].speaker == line.speaker
+                pause = SAME_SPEAKER_PAUSE if same_speaker else EMOTION_PROFILES.get(
+                    line.emotion, EMOTION_PROFILES["neutral"])[2]
                 chunks.append(np.zeros(int(sr_out * pause), dtype=np.float32))
                 t += pause
-            dur = len(audio) / sr_out
+
+            duration = len(audio) / sr_out
             results.append(LineAudio(
                 index=i, speaker=line.speaker, emotion=line.emotion, text=line.text,
-                start=t, end=t + dur, match_ratio=ratio,
+                start=t, end=t + duration, match_ratio=heard,
                 words=[WordTiming(w.word, w.start + t, w.end + t) for w in words],
             ))
             chunks.append(audio.astype(np.float32))
-            t += dur
+            t += duration
 
         chunks.append(np.zeros(int(sr_out * tail), dtype=np.float32))
         full = np.concatenate(chunks)
-        peak = float(np.max(np.abs(full))) or 1.0
-        full = full * min(1.0, 0.95 / peak)
         sf.write(output_path, full, sr_out)
+
         duration = len(full) / sr_out
         avg = sum(r.match_ratio for r in results) / max(1, len(results))
         print(f"  Dialogue audio: {duration:.1f}s, {len(results)} lines, avg word match {avg:.0%} -> {output_path}")

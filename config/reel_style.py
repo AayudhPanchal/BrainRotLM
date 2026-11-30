@@ -12,7 +12,7 @@ right), so anything the viewer must read stays inside the "safe" band.
            │ │   visual card      │ │  image / code / keypoint
     ≤980   │ └────────────────────┘ │
     1090   │    KARAOKE SUBTITLES   │
-    1200   │ [speaker]              │  active speaker sprite (name tag + avatar)
+    1200   │ [speaker]              │  active speaker (avatar)
            │  (Instagram caption)   │
     1920   └────────────────────────┘
 """
@@ -57,4 +57,5 @@ SUB_WORDS_PER_CHUNK = 3
 # --- Audio ----------------------------------------------------------------------
 MUSIC_DIR = "public/media/music"   # drop .mp3/.wav files here to enable music
 MUSIC_VOLUME = 0.14
-SFX_VOLUME = 0.45
+SFX_VOLUME = 0.10          # card whoosh: felt more than heard
+LOUDNESS_LUFS = -14        # final mix loudness (Instagram / TikTok playback level)
