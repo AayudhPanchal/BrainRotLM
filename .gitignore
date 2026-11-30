@@ -12,3 +12,6 @@ temp_files/
 outputs/
 *.mp4
 *.zip
+
+# Local scratch logs
+scratch/*.log

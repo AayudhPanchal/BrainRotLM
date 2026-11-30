@@ -226,7 +226,7 @@ class DialogueVideoRenderer:
             "-filter_complex_script", graph_path,
             "-map", "[vout]", "-map", "1:a",
             "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
-            "-c:a", "aac", "-b:a", "192k",
+            "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2",
             "-t", f"{duration:.3f}", "-movflags", "+faststart",
             out_abs,
         ]
