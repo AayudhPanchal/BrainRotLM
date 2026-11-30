@@ -21,7 +21,7 @@ from services.word_aligner import WordTiming
 
 log = logging.getLogger(__name__)
 
-PROCESSING_VERSION = "2026-12-01.1"
+PROCESSING_VERSION = "2026-12-01.2"   # bump when TTS or clean-up changes
 
 
 class LineCache:

@@ -71,6 +71,19 @@ def normalize(word: str) -> str:
     return token
 
 
+_SOUND_RULES = [("ph", "f"), ("ck", "k"), ("q", "k"), ("c", "k"), ("y", "i"), ("z", "s"),
+                ("ee", "e"), ("ea", "e"), ("ie", "e"), ("oo", "u"), ("ou", "u")]
+
+
+def sound_key(word: str) -> str:
+    """Rough pronunciation key so homophones compare equal: 'syn'->'sin', 'beet'/'beat'->'bet'."""
+    key = normalize(word)
+    for a, b in _SOUND_RULES:
+        key = key.replace(a, b)
+    key = re.sub(r"(.)\1+", r"\1", key)            # collapse doubled letters
+    return key[:-1] if len(key) > 3 and key.endswith("e") else key
+
+
 def display_words(text: str) -> List[str]:
     """Script tokens that should appear as subtitle words (drops bare punctuation like '—')."""
     return [w for w in text.split() if normalize(w)]
@@ -154,6 +167,9 @@ def align(
             # Same text, different tokenisation ("ultra-fast" vs "ultra" + "-fast") is a match.
             if "".join(sn[i1:i2]) == "".join(wn[j1:j2]):
                 exact += i2 - i1
+            # Same sound, different spelling ("SYN"/"sin", "beet"/"beat") is heard correctly.
+            elif i2 - i1 == j2 - j1:
+                exact += sum(sound_key(a) == sound_key(b) for a, b in zip(sn[i1:i2], wn[j1:j2]))
 
     # Interpolate any words Whisper skipped entirely.
     i = 0

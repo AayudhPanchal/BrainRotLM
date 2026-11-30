@@ -16,6 +16,7 @@ the LLM writes, small punctuation nudges, sampling temperature and pacing.
 import logging
 import os
 import re
+from collections import namedtuple
 from dataclasses import dataclass
 from typing import Dict, List, Tuple
 
@@ -35,18 +36,26 @@ log = logging.getLogger(__name__)
 
 MODEL_ID = "Qwen/Qwen3-TTS-12Hz-1.7B-Base"
 
-# temperature, top_p, pause before the line when the speaker changes (s)
-EMOTION_PROFILES = {
-    "neutral":   (0.80, 0.90, 0.22),
-    "excited":   (0.95, 0.95, 0.12),
-    "shocked":   (0.95, 0.95, 0.08),
-    "confused":  (0.88, 0.92, 0.28),
-    "annoyed":   (0.90, 0.92, 0.15),
-    "sarcastic": (0.85, 0.90, 0.30),
-    "proud":     (0.88, 0.92, 0.20),
-    "nervous":   (0.92, 0.95, 0.32),
-    "deadpan":   (0.70, 0.85, 0.35),
+# Sampling tiers: more randomness = more animated prosody. Lines that share a
+# voice and tier are voiced together in one batch (~2.5x faster on GPU).
+SAMPLING_TIERS = {            # temperature, top_p
+    "calm":   (0.75, 0.88),
+    "normal": (0.85, 0.90),
+    "lively": (0.95, 0.95),
 }
+# emotion -> (sampling tier, pause before the line when the speaker changes, s)
+EMOTION_PROFILES = {
+    "neutral":   ("normal", 0.22),
+    "excited":   ("lively", 0.12),
+    "shocked":   ("lively", 0.08),
+    "confused":  ("normal", 0.28),
+    "annoyed":   ("lively", 0.15),
+    "sarcastic": ("calm",   0.30),
+    "proud":     ("normal", 0.20),
+    "nervous":   ("lively", 0.32),
+    "deadpan":   ("calm",   0.35),
+}
+BATCH_SIZE = 4              # lines voiced per GPU call (4 fits ~6 GB of VRAM)
 SAME_SPEAKER_PAUSE = 0.38   # a breath between two sentences by the same person
 _EXCLAIM = {"excited", "shocked", "annoyed", "proud"}
 
@@ -96,8 +105,16 @@ class Take:
         artifact_penalty = max(0.0, self.artifact_db - MAX_ARTIFACT_DB) / 20
         return self.words_heard - rate_penalty - artifact_penalty
 
+    @property
+    def only_misses_words(self) -> bool:
+        """Pace and pauses are fine; only the word check failed."""
+        return RATE_RANGE[0] <= self.rate <= RATE_RANGE[1] and self.artifact_db <= MAX_ARTIFACT_DB
+
     def describe(self) -> str:
         return f"heard {self.words_heard:.0%}, {self.rate:.1f} words/s, junk {self.artifact_db:.0f} dB"
+
+
+_Line = namedtuple("_Line", "speaker emotion text")   # anything with these fields can be voiced
 
 
 class VoiceGenerator:
@@ -288,54 +305,113 @@ class VoiceGenerator:
     # Dialogue
     # ------------------------------------------------------------------
 
-    def _record_take(self, text: str, spoken: str, voice: str, emotion: str) -> Tuple[Take, int]:
-        temperature, top_p, _ = EMOTION_PROFILES.get(emotion, EMOTION_PROFILES["neutral"])
-        n_words = max(1, len(word_aligner.display_words(text)))
+    def _cache_key(self, line) -> str:
+        return self.cache.key(line.text, line.speaker, line.emotion, self._reference_id(line.speaker))
+
+    def _profile(self, emotion: str) -> Tuple[str, float]:
+        return EMOTION_PROFILES.get(emotion, EMOTION_PROFILES["neutral"])
+
+    def _record_takes(self, items: List[Tuple[str, str]], voice: str, tier: str) -> Tuple[List[Take], int]:
+        """Voice several (text, spoken_text) items in one batch; QA each resulting take."""
+        temperature, top_p = SAMPLING_TIERS[tier]
+        longest = max(len(word_aligner.display_words(text)) for text, _ in items)
         wavs, sr = self.model.generate_voice_clone(
-            text=spoken,
+            text=[spoken for _, spoken in items],
             language="English",
-            voice_clone_prompt=self._voice_prompt(voice),
+            voice_clone_prompt=self._voice_prompt(voice) * len(items),
             temperature=temperature, top_k=80, top_p=top_p, repetition_penalty=1.05,
             do_sample=True,
-            max_new_tokens=int(12 * (n_words / 1.4 + 2)),  # 12 codec frames/s, generous floor
+            max_new_tokens=int(12 * (max(1, longest) / 1.4 + 2)),  # 12 codec frames/s, generous floor
         )
-        audio = self._trim_silence(wavs[0], sr)
+        return [self._qa_take(text, wav, sr) for (text, _), wav in zip(items, wavs)], sr
+
+    def _qa_take(self, text: str, raw: np.ndarray, sr: int) -> Take:
+        audio = self._trim_silence(raw, sr)
         audio = audio_cleanup.reduce_noise(audio_cleanup.high_pass(audio, sr), sr)
         duration = len(audio) / sr
         words, heard = word_aligner.align(text, word_aligner.transcribe_words(audio, sr), duration)
-        take = Take(
+        return Take(
             audio=audio, words=words, words_heard=heard,
-            rate=n_words / max(duration, 1e-3),
+            rate=max(1, len(word_aligner.display_words(text))) / max(duration, 1e-3),
             artifact_db=audio_cleanup.artifact_level(audio, sr, words),
         )
-        return take, sr
 
-    def generate_line(self, text: str, voice: str, emotion: str = "neutral"):
-        """Voice one line, retaking until it passes QA. Returns (audio, sr, words, qa) where qa has words_heard, takes, pace and junk level."""
-        self._check_voice(voice)
-        spoken = self._format_for_expression(self._shape_for_emotion(text, emotion))
-
-        best, sr, takes = None, 24000, 0
-        for takes in range(1, MAX_ATTEMPTS + 1):
-            take, sr = self._record_take(text, spoken, voice, emotion)
-            if best is None or take.score > best.score:
-                best = take
-            if take.ok:
-                break
-            log.warning(f"retake {takes}: {take.describe()}")
-
-        audio = audio_cleanup.gate_pauses(best.audio, sr, best.words)
-        audio, words = audio_cleanup.natural_pace(audio, sr, best.words)
+    def _finish(self, take: Take, sr: int, takes: int):
+        """Post-process the chosen take; returns (audio, words, qa)."""
+        audio = audio_cleanup.gate_pauses(take.audio, sr, take.words)
+        audio, words = audio_cleanup.natural_pace(audio, sr, take.words)
         audio = audio_cleanup.match_loudness(audio, sr, words, SPEECH_LEVEL_DB)
         span = words[-1].end - words[0].start if len(words) > 1 else len(audio) / sr
         qa = {
-            "words_heard": float(best.words_heard),
+            "words_heard": float(take.words_heard),
             "takes": int(takes),
-            "passed_qa": bool(best.ok),
+            "passed_qa": bool(take.ok),
             "words_per_second": round(float(len(words) / max(span, 1e-3)), 2),
-            "junk_db": round(float(best.artifact_db), 1),
+            "junk_db": round(float(take.artifact_db), 1),
         }
-        return audio, sr, words, qa
+        return audio, words, qa
+
+    def voice_lines(self, lines) -> Dict[int, Tuple[np.ndarray, int, List[WordTiming], dict]]:
+        """Voice every line (index -> audio, sr, words, qa), reusing the cache.
+
+        Uncached lines are grouped by (voice, sampling tier) and voiced in
+        batches; lines whose take fails QA are re-voiced together in the next
+        round, up to MAX_ATTEMPTS takes each. The best take per line wins.
+        """
+        results, pending = {}, []
+        for i, line in enumerate(lines):
+            self._check_voice(line.speaker)
+            key = self._cache_key(line)
+            cached = self.cache.get(key)
+            if cached:
+                audio, sr, words, qa = cached
+                results[i] = (audio, sr, words, dict(qa, cached=True))
+            else:
+                pending.append(i)
+        if len(results):
+            log.info(f"{len(results)}/{len(lines)} lines reused from cache")
+
+        best: Dict[int, Take] = {}
+        takes: Dict[int, int] = {}
+        last_heard: Dict[int, float] = {}
+        sr = 24000
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            if not pending:
+                break
+            groups: Dict[Tuple[str, str], List[int]] = {}
+            for i in pending:
+                groups.setdefault((lines[i].speaker, self._profile(lines[i].emotion)[0]), []).append(i)
+            still_failing = []
+            for (voice, tier), members in groups.items():
+                for start in range(0, len(members), BATCH_SIZE):
+                    batch = members[start:start + BATCH_SIZE]
+                    log.info(f"Voicing {len(batch)} {voice} line(s) [{tier}]"
+                             + (f", retake round {attempt}" if attempt > 1 else ""))
+                    items = [(lines[i].text, self._format_for_expression(
+                        self._shape_for_emotion(lines[i].text, lines[i].emotion))) for i in batch]
+                    new_takes, sr = self._record_takes(items, voice, tier)
+                    for i, take in zip(batch, new_takes):
+                        takes[i] = attempt
+                        if i not in best or take.score > best[i].score:
+                            best[i] = take
+                        # Missing exactly as many words again (with clean pace and pauses) means
+                        # Whisper can't spell a term, not that the voice got it wrong: stop retaking.
+                        asr_limit = take.only_misses_words and last_heard.get(i) == take.words_heard
+                        last_heard[i] = take.words_heard
+                        if not take.ok and not asr_limit:
+                            log.warning(f"  line {i + 1} needs a retake: {take.describe()}")
+                            still_failing.append(i)
+            pending = still_failing
+
+        for i, take in best.items():
+            audio, words, qa = self._finish(take, sr, takes[i])
+            self.cache.put(self._cache_key(lines[i]), audio, sr, words, qa)
+            results[i] = (audio, sr, words, qa)
+        return results
+
+    def generate_line(self, text: str, voice: str, emotion: str = "neutral"):
+        """Voice a single line. Returns (audio, sr, words, qa)."""
+        return self.voice_lines([_Line(voice, emotion, text)])[0]
 
     def generate_dialogue(self, lines, output_path=None, lead_in=0.15, tail=0.6) -> DialogueAudio:
         """Voice every line with its speaker's clone and stitch them into one track.
@@ -349,22 +425,15 @@ class VoiceGenerator:
         os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
 
         lines = list(lines)
+        voiced = self.voice_lines(lines)
         chunks: List[np.ndarray] = []
         results: List[LineAudio] = []
         sr_out = None
         t = lead_in
 
         for i, line in enumerate(lines):
-            log.info(f"[{i + 1}/{len(lines)}] {line.speaker} ({line.emotion}): {line.text[:60]}")
-            key = self.cache.key(line.text, line.speaker, line.emotion, self._reference_id(line.speaker))
-            cached = self.cache.get(key)
-            if cached:
-                audio, sr, words, qa = cached
-                qa = dict(qa, cached=True)
-                log.info("  (reused from cache)")
-            else:
-                audio, sr, words, qa = self.generate_line(line.text, line.speaker, line.emotion)
-                self.cache.put(key, audio, sr, words, qa)
+            audio, sr, words, qa = voiced[i]
+            qa = dict(qa)
             if sr_out is None:
                 sr_out = sr
                 chunks.append(np.zeros(int(sr * lead_in), dtype=np.float32))
@@ -374,8 +443,7 @@ class VoiceGenerator:
 
             if i > 0:
                 same_speaker = lines[i - 1].speaker == line.speaker
-                pause = SAME_SPEAKER_PAUSE if same_speaker else EMOTION_PROFILES.get(
-                    line.emotion, EMOTION_PROFILES["neutral"])[2]
+                pause = SAME_SPEAKER_PAUSE if same_speaker else self._profile(line.emotion)[1]
                 chunks.append(np.zeros(int(sr_out * pause), dtype=np.float32))
                 t += pause
 

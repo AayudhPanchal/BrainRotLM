@@ -49,6 +49,15 @@ class AlignTests(unittest.TestCase):
         _, ratio = align("port five thousand, port eighty.", heard, 1.6)
         self.assertEqual(ratio, 1.0)
 
+    def test_homophones_count_as_heard(self):
+        heard = [(0.0, 0.3, "sin,"), (0.3, 0.6, "sin-ack,"), (0.6, 0.9, "ack."), (1.0, 1.3, "beat"), (1.3, 1.6, "farm.")]
+        _, ratio = align("SYN, SYN-ACK, ACK. beet farm.", heard, 1.8)
+        self.assertEqual(ratio, 1.0)
+
+    def test_different_words_are_still_missed(self):
+        _, ratio = align("the cache line", [(0.0, 0.3, "the"), (0.3, 0.6, "cat"), (0.6, 0.9, "line")], 1.0)
+        self.assertLess(ratio, 1.0)
+
     def test_no_transcript_spreads_evenly(self):
         words, ratio = align("a b c", [], 3.0)
         self.assertEqual(ratio, 0.0)
