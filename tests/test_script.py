@@ -1,0 +1,153 @@
+"""Script layer: parsing LLM output, the data model, and quality review."""
+
+import os
+import tempfile
+import unittest
+
+from core.script_model import DialogueLine, DialogueScript, Visual, parse_line_numbers
+from core.script_parser import clean_spoken, parse_dialogue
+from core.script_review import ScriptRequirements, find_issues
+
+CAST = ["michael", "dwight"]
+
+SAMPLE = """<TITLE>Hash Maps Fast</TITLE>
+<DIALOGUE>
+<VISUAL type="image" caption="Keys to buckets">hash map bucket diagram</VISUAL>
+<LINE speaker="Michael Scott" emotion="confused">So a hash map is a filing cabinet?</LINE>
+<LINE speaker="dwight" emotion="annoyed">No. It's O(1) lookup using a hash function.</LINE>
+<VISUAL type="code" lang="python">
+```python
+def get(table, key):
+    idx = hash(key) % len(table)
+    return table[idx]
+```
+</VISUAL>
+<LINE speaker="dwight" emotion="made-up">First hash the key [laughs] then index.</LINE>
+<VISUAL type="highlight" lines="2"/>
+<LINE speaker="michael" emotion="shocked">Wait, that's it?!</LINE>
+<VISUAL type="keypoint">O(1) average
+Resize when load > 0.75</VISUAL>
+<LINE speaker="dwight" emotion="proud">That's it.</LINE>
+</DIALOGUE>"""
+
+
+def make_script(n_lines=12, visuals_every=2, words_per_line=12, code=None):
+    lines = [DialogueLine(CAST[i % 2], ["neutral", "excited", "confused"][i % 3],
+                          " ".join(["word"] * words_per_line)) for i in range(n_lines)]
+    visuals = [Visual("image", "hash map bucket diagram", i, caption=f"Label {i}")
+               for i in range(0, n_lines, visuals_every)]
+    if code:
+        visuals[1] = Visual("code", code, visuals[1].line_index)
+    return DialogueScript("Hash maps", CAST, "Title", lines, visuals)
+
+
+class ParserTests(unittest.TestCase):
+
+    def setUp(self):
+        self.script = parse_dialogue(SAMPLE, "Hash maps", CAST)
+
+    def test_title_lines_and_speakers(self):
+        self.assertEqual(self.script.title, "Hash Maps Fast")
+        self.assertEqual([l.speaker for l in self.script.lines], ["michael", "dwight", "dwight", "michael", "dwight"])
+
+    def test_unknown_emotion_falls_back_to_neutral(self):
+        self.assertEqual(self.script.lines[2].emotion, "neutral")
+
+    def test_visuals_attach_to_the_following_line(self):
+        self.assertEqual([(v.kind, v.line_index) for v in self.script.visuals],
+                         [("image", 0), ("code", 2), ("highlight", 3), ("keypoint", 4)])
+
+    def test_code_fences_are_stripped_and_dedented(self):
+        code = self.script.visuals[1].content
+        self.assertTrue(code.startswith("def get(table, key):"))
+        self.assertNotIn("```", code)
+
+    def test_keypoint_keeps_symbols(self):
+        self.assertIn("O(1)", self.script.visuals[3].content)
+        self.assertIn(">", self.script.visuals[3].content)
+
+    def test_plain_text_fallback(self):
+        script = parse_dialogue("Michael: What is a stack?\nDwight (proud): Last in, first out.", "Stacks", CAST)
+        self.assertEqual([(l.speaker, l.emotion) for l in script.lines], [("michael", "neutral"), ("dwight", "proud")])
+
+
+class CleanSpokenTests(unittest.TestCase):
+
+    def test_big_o_is_spoken(self):
+        self.assertEqual(clean_spoken("O(n^2) beats O(log n)?"), "O of n squared beats O of log n?")
+
+    def test_stage_directions_removed_but_numbers_kept(self):
+        self.assertEqual(clean_spoken("Look [sighs] at [2, 7, 11]."), "Look at 2, 7, 11.")
+
+    def test_unicode_punctuation_normalised(self):
+        self.assertEqual(clean_spoken("It’s a non‑stop “thing”…"), 'It\'s a non-stop "thing"...')
+
+    def test_markdown_removed(self):
+        self.assertEqual(clean_spoken("**Really** `fast`"), "Really fast")
+
+
+class ModelTests(unittest.TestCase):
+
+    def test_json_round_trip(self):
+        script = parse_dialogue(SAMPLE, "Hash maps", CAST)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "s.json")
+            script.to_json(path)
+            self.assertEqual(DialogueScript.from_json(path), script)
+
+    def test_markup_round_trip(self):
+        script = parse_dialogue(SAMPLE, "Hash maps", CAST)
+        again = parse_dialogue(script.to_markup(), script.topic, CAST)
+        self.assertEqual(again.lines, script.lines)
+        self.assertEqual(again.visuals, script.visuals)
+
+    def test_longest_visual_gap_counts_the_ending(self):
+        script = make_script(n_lines=10, visuals_every=5)
+        self.assertEqual(script.longest_visual_gap, 5)
+
+    def test_parse_line_numbers(self):
+        self.assertEqual(parse_line_numbers("2-4, 7"), [2, 3, 4, 7])
+        self.assertEqual(parse_line_numbers("x"), [])
+
+
+class ReviewTests(unittest.TestCase):
+    REQ = ScriptRequirements(min_lines=12, max_lines=18, min_words=100, max_words=260, min_visuals=6, max_visuals=11)
+
+    def test_good_script_has_no_issues(self):
+        self.assertEqual(find_issues(make_script(), self.REQ), [])
+
+    def test_too_short(self):
+        issues = find_issues(make_script(n_lines=8), self.REQ)
+        self.assertTrue(any("LINE tags" in i for i in issues))
+
+    def test_visual_gap(self):
+        issues = find_issues(make_script(visuals_every=4), self.REQ)
+        self.assertTrue(any("stays on screen" in i for i in issues))
+
+    def test_python_syntax_error(self):
+        issues = find_issues(make_script(code="def f(:\n    return 1\nprint(f)"), self.REQ)
+        self.assertTrue(any("syntax error" in i for i in issues))
+
+    def test_stub_code(self):
+        issues = find_issues(make_script(code="def f():\n    return 1"), self.REQ)
+        self.assertTrue(any("stub" in i for i in issues))
+
+    def test_highlight_out_of_range(self):
+        script = make_script(code="a = 1\nb = 2\nc = a + b")
+        script.visuals[2] = Visual("highlight", "5-6", script.visuals[2].line_index)
+        self.assertTrue(any("do not exist" in i for i in find_issues(script, self.REQ)))
+
+    def test_repeated_emotion(self):
+        script = make_script()
+        for line in script.lines[:3]:
+            line.emotion = "annoyed"
+        self.assertTrue(any("in a row" in i for i in find_issues(script, self.REQ)))
+
+    def test_caption_equal_to_query(self):
+        script = make_script()
+        script.visuals[0].caption = "Hash map bucket"
+        self.assertTrue(any("search query" in i for i in find_issues(script, self.REQ)))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,29 +1,37 @@
-# pip3 install torch torchvision --index-url https://download.pytorch.org/whl/cu126
-# pip install flash-attn --no-build-isolation
+# BrainRotLM — pinned to the versions the reel pipeline is tested with.
+#
+# PyTorch with CUDA must be installed first, from the PyTorch index:
+#   pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu126
+# Optional speed-up for Qwen3-TTS:
+#   pip install flash-attn --no-build-isolation
 
-# LangChain Ecosystem
-langchain
-langchain-community
-langchain-core
-langchain-groq
-langchain-pinecone
-langchain-google-genai
+# --- LLM (script writing) ---
+langchain-core==1.3.2
+langchain-community==0.4.1      # Ollama provider
+langchain-groq==1.1.2
+groq==0.37.1
 
-# Vector Stores & Embeddings
-pinecone
+# --- Configuration ---
+pydantic==2.13.3
+pydantic-settings==2.14.0
+python-dotenv==1.2.2
 
-# Configuration & Environment
-pydantic
-pydantic-settings
-python-dotenv
+# --- Voice: cloning, alignment, clean-up ---
+qwen-tts==0.1.1
+faster-whisper==1.2.1           # word timestamps for subtitles + take QA
+soundfile==0.13.1
+librosa==0.11.0
+scipy==1.17.1
+numpy==2.4.4
 
-qwen_tts
-soundfile
-moviepy
+# --- Visuals & rendering ---
+Pillow==11.3.0
+Pygments==2.20.0                # syntax-highlighted code cards
+ddgs==9.14.2                    # DuckDuckGo image search (no API key)
+requests==2.33.1
+imageio-ffmpeg==0.6.0           # bundled FFmpeg fallback when ffmpeg isn't on PATH
+moviepy==2.2.1                  # monologue mode only
+yake==0.7.3                     # monologue mode keyword extraction
 
-# Image Overlay Service
-yake                    # Keyword extraction (lightweight, unsupervised, no GPU)
-Pillow                  # Image preprocessing (resize, card backgrounds, shadows)
-requests                # HTTP client for image downloads
-ddgs                    # DuckDuckGo image search (renamed from duckduckgo-search)
-faster-whisper          # Word-level forced alignment for drift-free subtitle sync
+# --- Optional: RAG document providers (not used by the reel pipeline) ---
+# langchain langchain-pinecone langchain-google-genai pinecone
