@@ -10,6 +10,8 @@ import yake
 from PIL import Image, ImageDraw, ImageOps
 from ddgs import DDGS
 
+from services import image_ranking
+
 
 @dataclass
 class ImageCue:
@@ -120,11 +122,11 @@ class ImageFetcher:
         for retry in range(max_retries + 1):
             try:
                 with DDGS() as ddgs:
-                    results = self._rank_results(list(ddgs.images(
+                    results = image_ranking.rank(list(ddgs.images(
                         query,
                         max_results=10,
                         safesearch="moderate",
-                    )))
+                    )), query)
                 if results:
                     break  # success
             except Exception as e:
@@ -273,23 +275,6 @@ class ImageFetcher:
             return None
 
         return card_image_path
-
-    @staticmethod
-    def _rank_results(results: List[dict]) -> List[dict]:
-        """Prefer big, roughly landscape images; drop tiny thumbnails and extreme shapes."""
-        def size(r):
-            try:
-                return int(r.get("width") or 0), int(r.get("height") or 0)
-            except (TypeError, ValueError):
-                return 0, 0
-
-        usable = []
-        for r in results:
-            w, h = size(r)
-            if w and h and (w < 400 or h < 250 or not 0.6 <= w / h <= 2.6):
-                continue
-            usable.append(r)
-        return sorted(usable, key=lambda r: size(r)[0] * size(r)[1], reverse=True)
 
     def get_visual_card(self, query: str, caption: str = "", topic: str = "") -> Optional[str]:
         """Fetch an image for *query* (with fallbacks) and fit it into a captioned card.
