@@ -16,6 +16,8 @@ import subprocess
 from dataclasses import dataclass
 from typing import List
 
+import soundfile as sf
+
 from config import reel_style as style
 from services import lipsync, sound_fx, visual_cards
 from services.ffmpeg_utils import ffmpeg_exe, media_duration
@@ -133,7 +135,10 @@ class DialogueVideoRenderer:
         video = self._background(g)
         video = self._cards(g, video, visuals)
         video = self._title(g, video, title)
-        video = self._speakers(g, video, audio.lines, cast, duration)
+        voice, voice_sr = sf.read(audio.path, dtype="float32")
+        if voice.ndim > 1:
+            voice = voice.mean(axis=1)
+        video = self._speakers(g, video, audio.lines, cast, duration, voice, voice_sr)
         write_karaoke_ass(audio.lines, os.path.join(self.work_dir, "subs.ass"))
         g.add(f"{video}ass=subs.ass[vout]")
         self._audio(g, visuals)
@@ -178,7 +183,8 @@ class DialogueVideoRenderer:
         g.add(f"{video}[{idx}:v]overlay=x='(W-w)/2':y='{y}'[titled]")
         return "[titled]"
 
-    def _speakers(self, g: _FilterGraph, video: str, lines, cast: List[str], duration: float) -> str:
+    def _speakers(self, g: _FilterGraph, video: str, lines, cast: List[str], duration: float,
+                  voice=None, voice_sr: int = 24000) -> str:
         """Only the current speaker is on screen; cast members alternate sides."""
         side = {name: ("left" if k % 2 == 0 else "right") for k, name in enumerate(cast)}
 
@@ -192,7 +198,9 @@ class DialogueVideoRenderer:
             my_lines = [i for i, line in enumerate(lines) if line.speaker == name]
             labels = self._split_input(g, sprite, f"{name}c", len(my_lines))
             mouth = style.MOUTHS.get(name)
-            timelines = {li: lipsync.mouth_timeline(lines[li].words) for li in my_lines} if mouth else {}
+            timelines = {li: (lipsync.mouth_timeline_from_audio(lines[li].words, voice, voice_sr)
+                              if voice is not None else lipsync.mouth_timeline(lines[li].words))
+                         for li in my_lines} if mouth else {}
             # One sprite per mouth shape, split once per line that actually uses it
             # (FFmpeg rejects split outputs that are never consumed).
             mouth_labels = {}

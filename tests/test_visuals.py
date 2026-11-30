@@ -133,6 +133,30 @@ class LipSyncTests(unittest.TestCase):
         self.assertTrue(all(not (1.5 < a < 2.0) for a, _ in spans))   # nothing open in the pause
         self.assertTrue(any(a >= 2.0 for a, _ in timeline["round"]))  # "moon" rounds the lips
 
+    def test_audio_drives_openness(self):
+        import numpy as np
+        from services.lipsync import mouth_timeline_from_audio
+        from services.word_aligner import WordTiming
+        sr = 24000
+        t = np.arange(int(sr * 1.0)) / sr
+        voice = np.zeros(int(sr * 1.0), dtype=np.float32)
+        voice[int(sr * 0.1):int(sr * 0.4)] = 0.5 * np.sin(2 * np.pi * 200 * t[:int(sr * 0.3)])    # loud
+        voice[int(sr * 0.4):int(sr * 0.6)] = 0.0                                               # gap inside the word
+        voice[int(sr * 0.6):int(sr * 0.9)] = 0.15 * np.sin(2 * np.pi * 200 * t[:int(sr * 0.3)])   # quieter
+        timeline = mouth_timeline_from_audio([WordTiming("hahaha", 0.1, 0.9)], voice, sr)
+        opened = lambda shape, a, b: any(s < b and e > a for s, e in timeline[shape])
+        self.assertTrue(opened("wide", 0.15, 0.35))            # loud -> wide
+        self.assertFalse(any(opened(s, 0.45, 0.55) for s in timeline))   # silence -> closed
+        self.assertTrue(opened("small", 0.65, 0.85))           # quieter -> small
+
+    def test_silent_preview_audio_falls_back_to_letters(self):
+        import numpy as np
+        from services.lipsync import mouth_timeline, mouth_timeline_from_audio
+        from services.word_aligner import WordTiming
+        words = [WordTiming("hello", 0.1, 0.6)]
+        self.assertEqual(mouth_timeline_from_audio(words, np.zeros(24000, dtype=np.float32), 24000),
+                         mouth_timeline(words))
+
     def test_fast_words_never_flicker(self):
         from services.lipsync import MIN_SHAPE_SECONDS, mouth_timeline
         from services.word_aligner import WordTiming

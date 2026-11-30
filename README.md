@@ -62,9 +62,10 @@ topic ─▶ write ─▶ review ⟲ revise ─▶ voice ─▶ visuals ─▶ r
 
 1. **Write** (`core/dialogue_writer.py`) — one LLM call produces speaker/emotion-tagged lines and a
    visual roughly every two lines. Any CS topic works: algorithms, systems, networking, databases, ML…
-2. **Review & revise** (`core/script_review.py`) — deterministic checks for length, visual pacing,
+2. **Review & revise** (`core/script_review.py`, `core/fact_check.py`) — deterministic checks for length, visual pacing,
    stub or invalid code (Python is syntax-checked), highlight ranges that don't exist and monotone
-   delivery. Problems go back to the LLM as editor's notes; the best version wins.
+   delivery, then an independent technical fact check. Problems go back to the LLM as editor's
+   notes; the best version wins.
 3. **Voice** (`services/qwen_tts_generator.py`, `services/audio_cleanup.py`) — Qwen3-TTS voice clones.
    References are trimmed to their most natural-paced 30 s, denoised and padded. Lines sharing a
    voice and energy tier are voiced in batches of 4; every take is denoised and checked by Whisper
@@ -79,8 +80,8 @@ topic ─▶ write ─▶ review ⟲ revise ─▶ voice ─▶ visuals ─▶ r
    becomes an editor window whose highlighted lines walk through the solution; keypoints become
    takeaway cards (also the fallback when no good image exists).
 5. **Render** (`services/dialogue_video.py`) — one FFmpeg pass: gameplay, cards swiping in (soft
-   whoosh), title header, the active speaker (alternating sides, pop-up, viseme lip-sync (mouth shapes
-   from each word's sounds, timed to the voice) and a head hop on every word, shake on shocked lines), karaoke subtitles in the speaker's colour, optional ducked music, loudness
+   whoosh), title header, the active speaker (alternating sides, pop-up, audio-driven lip-sync (openness
+   follows the voice's loudness frame by frame; letters choose round vs open) and a head hop on every word, shake on shocked lines), karaoke subtitles in the speaker's colour, optional ducked music, loudness
    normalisation.
 
 Visual types the LLM can use:
@@ -119,7 +120,7 @@ services/
   image_vision.py           CLIP check that a downloaded picture is a figure, not a photo/meme
   line_cache.py             reuse voiced lines that did not change
   subtitles.py              word-pop karaoke (ASS)
-  lipsync.py                word timings -> mouth-shape timeline (visemes)
+  lipsync.py                voice loudness + word letters -> mouth-shape timeline
   sound_fx.py               generated whoosh, music lookup
   dialogue_video.py         FFmpeg graph builder + renderer
 providers/llm/              Groq / Ollama (factory picks one)
