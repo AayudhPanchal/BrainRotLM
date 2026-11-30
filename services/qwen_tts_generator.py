@@ -69,6 +69,13 @@ REFERENCE_SECONDS = 30.0    # clone references are trimmed to ~this length (fast
 NATURAL_PACE = 2.7          # words/s the reference excerpt should have (clones copy its tempo)
 
 
+def _speech_rate(words: List[WordTiming], duration: float) -> float:
+    """Words per second over the spoken span (first word start to last word end), so
+    lead-in and tail silence don't make a rushed take look calm."""
+    span = words[-1].end - words[0].start if len(words) > 1 else duration
+    return len(words) / max(span, 1e-3)
+
+
 def _resolve_model_path(repo_id: str) -> str:
     """Prefer the local HF cache snapshot.
 
@@ -332,7 +339,7 @@ class VoiceGenerator:
         words, heard = word_aligner.best_alignment(text, audio, sr)
         return Take(
             audio=audio, words=words, words_heard=heard,
-            rate=max(1, len(word_aligner.display_words(text))) / max(duration, 1e-3),
+            rate=_speech_rate(words, duration),
             artifact_db=audio_cleanup.artifact_level(audio, sr, words),
         )
 

@@ -91,7 +91,7 @@ def gate_pauses(audio: np.ndarray, sr: int, words: Sequence,
 
 
 def natural_pace(audio: np.ndarray, sr: int, words: list,
-                 max_rate: float = 3.6, max_slowdown: float = 0.85):
+                 max_rate: float = 3.6, max_slowdown: float = 0.78):
     """Slow down a line that's spoken faster than a natural pace.
 
     Clones copy their reference's tempo, and some references are rapid-fire.
