@@ -16,7 +16,7 @@ class SettingValidator(BaseSettings):
     PINECONE_API_KEY: Optional[str] = None
     PINECONE_INDEX_NAME: Optional[str] = None
     GROQ_API_KEY: Optional[str] = None
-    GROQ_MODEL_NAME: str = "llama-3.1-8b-instant"
+    GROQ_MODEL_NAME: str = "openai/gpt-oss-120b"
     GEMINI_API_KEY: Optional[str] = None
     
     # --- LOCAL PROVIDER ---
@@ -39,7 +39,11 @@ class SettingValidator(BaseSettings):
     AVATAR_DIRECTORY: str = "public/media/avatars"
     
     # --- PIPELINE ---
+    # Force a script-writing LLM regardless of ENV ("groq" or "ollama"); None = pick by ENV.
+    LLM_PROVIDER: Optional[Literal["groq", "ollama"]] = None
+    SCRIPT_TEMPERATURE: float = 0.8   # creative writing needs more than the 0.1 RAG default
     TEMP_DIR: str = "temp_files"
+    OUTPUT_DIR: str = "outputs"
     DEFAULT_MAX_SCRIPT_WORDS: int = 250
     DEFAULT_MIN_SCRIPT_WORDS: int = 120
     

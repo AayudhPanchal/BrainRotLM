@@ -11,7 +11,7 @@ class OllamaLLMProvider(LLM):
     Concrete implementation of the LLM abstract class for the Ollama model
     """
     
-    def __init__(self):
+    def __init__(self, temperature: float = 0.1):
         """
         Initializes the ChatOllama model.
         It reads the base URL and model name from the global settings
@@ -24,7 +24,7 @@ class OllamaLLMProvider(LLM):
         self.model = ChatOllama(
             base_url=base_url,
             model=model_name,
-            temperature=0.1
+            temperature=temperature,
         )
         
         print(f"Ollama LLM {model_name} initialised and running on {base_url}...")

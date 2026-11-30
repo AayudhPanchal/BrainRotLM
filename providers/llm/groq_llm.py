@@ -14,7 +14,7 @@ class GroqLLMProvider(LLM):
     ChatGroq model configured via the global settings.
     """
     
-    def __init__(self):
+    def __init__(self, temperature: float = 0.1):
         """
         Initializes the ChatGroq model.
         It reads the API key and (optionally) a model name from the global settings
@@ -26,7 +26,7 @@ class GroqLLMProvider(LLM):
         self.model = ChatGroq(
             groq_api_key=api_key,
             model_name=model_name,
-            temperature=0.1 
+            temperature=temperature,
         )
         
         print(f"Initialized Groq LLM Provider with model: {model_name}")
