@@ -143,6 +143,14 @@ class ReviewTests(unittest.TestCase):
             line.emotion = "annoyed"
         self.assertTrue(any("in a row" in i for i in find_issues(script, self.REQ)))
 
+    def test_unspeakable_code_in_spoken_lines(self):
+        script = make_script()
+        script.lines[3].text = "Just run git merge --no-ff on main"
+        script.lines[5].text = "A fast-forward merge is the client-server default"
+        issues = [i for i in find_issues(script, self.REQ) if "can't say" in i]
+        self.assertEqual(len(issues), 1)
+        self.assertIn("[4]", issues[0])
+
     def test_caption_equal_to_query(self):
         script = make_script()
         script.visuals[0].caption = "Hash map bucket"

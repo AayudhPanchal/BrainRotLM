@@ -122,4 +122,12 @@ def _delivery_issues(script: DialogueScript) -> List[str]:
 
 
 # Hex literals, identifiers with underscores/brackets, operators: fine on a card, awkward when spoken.
-_UNSPEAKABLE = re.compile(r"\b0x[0-9a-f]+\b|\w+_\w+|\w+\[\w*\]|[=<>{}\[\]^/\\]|\b\w+\(\)", re.I)
+_UNSPEAKABLE = re.compile(
+    r"\b0x[0-9a-f]+\b"        # hex literals
+    r"|\w+_\w+"               # snake_case identifiers
+    r"|\w+\[\w*\]"            # indexing: arr[i]
+    r"|[=<>{}\[\]^/\\]"       # operators and brackets
+    r"|\b\w+\(\)"             # calls: foo()
+    r"|(?<![\w-])--?[a-z]",   # command-line flags: -b, --no-ff (not 'fast-forward')
+    re.I,
+)
