@@ -50,18 +50,17 @@ class SettingValidator(BaseSettings):
     # -----------------------------------------------------------------------------
     #                   >>>>>>>>> ESSENTIAL VALIDATION <<<<<<<<<
     # -----------------------------------------------------------------------------
+    @property
+    def llm_provider(self) -> str:
+        """The LLM that will actually be used: LLM_PROVIDER, else CLOUD -> groq, LOCAL -> ollama."""
+        return self.LLM_PROVIDER or ("groq" if self.ENV == "CLOUD" else "ollama")
+
     @model_validator(mode='after')
-    def check_cloud_dependencies(self):
-        if self.ENV == 'CLOUD':
-            if not self.PINECONE_API_KEY or not self.PINECONE_INDEX_NAME:
-                    raise ValueError("ENV is in CLOUD but no PINECONE_INDEX_NAME or PINECONE_API_KEY is specified.")
-            
-            if not self.GROQ_API_KEY:
-                raise ValueError(
-                    "ENVIRONMENT is 'cloud', but GROQ_API_KEY is missing "
-                    "from your .env file."
-                )
-            
+    def check_required_keys(self):
+        # Fail at start-up, not minutes into a render. Pinecone is only needed by the
+        # (optional) RAG vector-store provider, which validates its own config on use.
+        if self.llm_provider == "groq" and not self.GROQ_API_KEY:
+            raise ValueError("The Groq LLM is selected (LLM_PROVIDER/ENV) but GROQ_API_KEY is missing from .env.")
         return self
     
 settings = SettingValidator()

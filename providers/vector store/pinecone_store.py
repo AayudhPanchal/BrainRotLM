@@ -18,7 +18,9 @@ class PineconeProvider(VectorStore):
     
     def __init__(self, embedding_model: Embedding):
         super().__init__()
-        
+        if not settings.PINECONE_API_KEY or not settings.PINECONE_INDEX_NAME:
+            raise ValueError("PINECONE_API_KEY and PINECONE_INDEX_NAME must be set in .env to use Pinecone.")
+
         pinecone.init(settings.PINECONE_API_KEY)
         self.embedding_object = embedding_model.get_embedding()
         self.idx_name = settings.PINECONE_INDEX_NAME
