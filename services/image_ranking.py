@@ -27,6 +27,7 @@ STOP_WORDS = {"a", "an", "the", "of", "and", "or", "in", "on", "for", "to", "wit
               "diagram", "visualization", "flowchart", "infographic", "formula", "architecture"}
 
 MIN_W, MIN_H = 400, 250
+MIN_RELEVANCE = 0.25          # share at least one key word of a typical 3-4 word query
 ASPECT_RANGE = (0.6, 2.6)
 
 
@@ -62,11 +63,17 @@ def rejection_reason(result: Dict) -> Optional[str]:
     return None
 
 
-def score(result: Dict, query: str) -> float:
+def relevance(result: Dict, query: str) -> float:
+    """Fraction of the query's key words found in the result's title, page URL or image URL."""
     keywords = {_stem(t) for t in _tokens(query) if t not in STOP_WORDS}
     haystack = {_stem(t) for t in _tokens(result.get("title", "") + " " + result.get("url", "")
                                           + " " + result.get("image", ""))}
-    relevance = len(keywords & haystack) / len(keywords) if keywords else 0.0
+    return len(keywords & haystack) / len(keywords) if keywords else 0.0
+
+
+def score(result: Dict, query: str) -> float:
+    keywords = {_stem(t) for t in _tokens(query) if t not in STOP_WORDS}
+    match = relevance(result, query)
 
     # Titles packed with other concepts ("Find Minimum in Rotated Sorted Array ...")
     # are usually about something else; focused titles mean focused images.
@@ -79,12 +86,13 @@ def score(result: Dict, query: str) -> float:
     w, h = _size(result)
     size = min(1.0, math.log10(max(w * h, 1)) / 6.3) if w and h else 0.4  # 1400x1400 ~ 1.0
 
-    return 3.0 * relevance - off_topic + 1.0 * diagram + 1.0 * size
+    return 3.0 * match - off_topic + 1.0 * diagram + 1.0 * size
 
 
 def rank(results: List[Dict], query: str) -> List[Dict]:
-    """Usable results, best first."""
-    usable = [r for r in results if rejection_reason(r) is None]
+    """Usable results, best first. A result sharing no key word with the query is
+    rejected: an unrelated picture is worse than the keypoint-card fallback."""
+    usable = [r for r in results if rejection_reason(r) is None and relevance(r, query) >= MIN_RELEVANCE]
     return sorted(usable, key=lambda r: score(r, query), reverse=True)
 
 

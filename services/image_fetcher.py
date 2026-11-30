@@ -1,4 +1,5 @@
 import logging
+import json
 import os
 import re
 import time
@@ -193,6 +194,9 @@ class ImageFetcher:
                     log.info("Skipping a picture already used in this reel")
                     continue
                 self._used_urls.add(image_url)
+                # Remember what this file is, so a cached copy can be re-checked for relevance.
+                with open(filepath + ".json", "w", encoding="utf-8") as meta:
+                    json.dump({k: result.get(k, "") for k in ("title", "url", "image")}, meta)
 
                 log.info(f"Successfully downloaded image to: {filepath}")
                 return filepath
@@ -284,6 +288,16 @@ class ImageFetcher:
 
         return card_image_path
 
+    def _cached_is_usable(self, path: str, query: str) -> bool:
+        """A cached download is reused only if it still passes ranking and isn't a repeat."""
+        if not os.path.isfile(path) or not os.path.isfile(path + ".json"):
+            return False   # no metadata (older cache): fetch again so ranking applies
+        with open(path + ".json", encoding="utf-8") as f:
+            meta = json.load(f)
+        if image_ranking.rank([meta], query) == []:
+            return False
+        return not self._is_duplicate(path)
+
     def _is_duplicate(self, path: str) -> bool:
         """True if this picture looks like one already used; otherwise remember it."""
         from services.image_ranking import average_hash, hamming
@@ -310,7 +324,7 @@ class ImageFetcher:
         for cand in dict.fromkeys(c.strip() for c in candidates if c.strip()):
             safe_name = re.sub(r'[^\w]', '_', " ".join(cand.split()[:6]))[:30]
             cached = [os.path.join(self.cache_dir, f"content_{safe_name}{ext}") for ext in (".jpg", ".png", ".webp")]
-            raw = next((p for p in cached if os.path.isfile(p) and not self._is_duplicate(p)), None)
+            raw = next((p for p in cached if self._cached_is_usable(p, cand)), None)
             raw = raw or self.fetch_image(cand)
             if raw:
                 card = image_card(raw, caption, os.path.join(self.cache_dir, "cards"))

@@ -116,7 +116,9 @@ Mix the types so the viewer always sees what is being said:
   for a SPECIFIC diagram, chart, formula, flowchart, architecture diagram, or
   infographic. It must contain the topic's core technical term and end in
   "diagram", "visualization", "flowchart", "formula", "architecture", or
-  "infographic". Never use character names or vague words.
+  "infographic". Never use character names or vague words. Search for the
+  TECHNICAL concept, never for an analogy: "git branch pointer diagram",
+  not "git branch hallway visualization".
 - type="code" lang="python": a short snippet (max 12 lines, max 44 characters
   per line) — only when code genuinely makes the idea clearer. Pick the
   natural language: python, javascript, java, cpp, c, go, rust, sql, bash...

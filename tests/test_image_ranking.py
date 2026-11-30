@@ -26,6 +26,10 @@ class RankingTests(unittest.TestCase):
         self.assertEqual(image_ranking.rejection_reason(result("x", w=200, h=150)), "too small")
         self.assertEqual(image_ranking.rejection_reason(result("x", w=3000, h=400)), "extreme shape")
 
+    def test_unrelated_results_are_rejected(self):
+        unrelated = result("Aesthetic Drawings by Julie", url="https://art.example.com/drawings")
+        self.assertEqual(image_ranking.rank([unrelated], "git branch hallway visualization"), [])
+
     def test_missing_size_is_allowed(self):
         self.assertIsNone(image_ranking.rejection_reason({"title": "t", "image": "https://a.com/b.png"}))
 
@@ -33,6 +37,28 @@ class RankingTests(unittest.TestCase):
         a = result("Hash tables explained")
         b = result("Linked lists explained")
         self.assertGreater(image_ranking.score(a, "hash table diagram"), image_ranking.score(b, "hash table diagram"))
+
+
+class CachedPickTests(unittest.TestCase):
+    """Cached downloads are re-checked: no metadata or an irrelevant title means re-fetch."""
+
+    def test_cached_image_must_still_pass_ranking(self):
+        import json
+        import os
+        import tempfile
+        from PIL import Image
+        from services.image_fetcher import ImageFetcher
+        with tempfile.TemporaryDirectory() as tmp:
+            fetcher = ImageFetcher(cache_dir=tmp)
+            path = os.path.join(tmp, "content_x.png")
+            Image.new("RGB", (800, 500), "white").save(path)
+            self.assertFalse(fetcher._cached_is_usable(path, "git branch diagram"))   # no metadata
+            with open(path + ".json", "w", encoding="utf-8") as f:
+                json.dump({"title": "Aesthetic Drawings", "url": "https://art.example.com", "image": ""}, f)
+            self.assertFalse(fetcher._cached_is_usable(path, "git branch diagram"))   # irrelevant
+            with open(path + ".json", "w", encoding="utf-8") as f:
+                json.dump({"title": "Git branch diagram", "url": "https://git.example.com", "image": ""}, f)
+            self.assertTrue(fetcher._cached_is_usable(path, "git branch diagram"))
 
 
 class PerceptualHashTests(unittest.TestCase):
