@@ -131,7 +131,7 @@ tests/                      unit + integration tests
 ## Tests
 
 ```bash
-python -m unittest discover -s tests -t .
+python scripts/check.py        # lint + all tests; run before every commit
 ```
 
 No GPU or network needed (one test renders a 5 s reel with FFmpeg). The TTS and LLM stages are
