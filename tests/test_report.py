@@ -40,6 +40,15 @@ class ReportTests(unittest.TestCase):
         self.assertTrue(any("fast delivery" in w for w in warnings))
         self.assertTrue(any("stays on screen" in w for w in warnings))
 
+    def test_report_file_accepts_numpy_values(self):
+        import json
+        import numpy as np
+        from core.reel_report import write_report
+        self.audio.lines[0].qa = {"passed_qa": np.bool_(True), "junk_db": np.float32(-20.5)}
+        path = write_report(os.path.join(self.tmp.name, "reel.mp4"), self.script, self.audio, [], {}, False)
+        with open(path, encoding="utf-8") as f:
+            self.assertIs(json.load(f)["lines"][0]["passed_qa"], True)
+
     def test_stage_timer_records_even_on_error(self):
         timer = StageTimer()
         with self.assertRaises(ValueError):

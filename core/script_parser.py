@@ -33,6 +33,22 @@ _UNICODE_PUNCT = str.maketrans({
 })
 
 
+# Symbols a TTS would read badly (or not at all) -> spoken words.
+_SPOKEN_SYMBOLS = [
+    (re.compile(r"\s*(→|->|=>|⟶)\s*"), ", then "),
+    (re.compile(r"\s*&\s*"), " and "),
+    (re.compile(r"(\d)\s*%"), r"\1 percent"),
+    (re.compile(r"\s*\+\s*"), " plus "),
+    (re.compile(r"\s+=\s+"), " equals "),
+]
+
+
+def _speak_symbols(text: str) -> str:
+    for pattern, spoken in _SPOKEN_SYMBOLS:
+        text = pattern.sub(spoken, text)
+    return text
+
+
 def _normalize(text: str) -> str:
     return text.translate(_UNICODE_PUNCT)
 
@@ -53,8 +69,9 @@ def clean_spoken(text: str) -> str:
     # [laughs] is a stage direction; [2, 7, 11] is spoken content.
     text = re.sub(r"\[([^\]]*)\]", lambda m: m.group(1) if re.search(r"\d", m.group(1)) else " ", text)
     text = re.sub(r"(?<!\*)\*(?!\*)[^*]{1,30}(?<!\*)\*(?!\*)", " ", text)  # *sighs*
+    text = _speak_symbols(text.replace("&amp;", "&"))   # before '<>' are stripped, so '->' survives
     text = re.sub(r"[()*_#`~<>{}|\\]", "", text)
-    text = text.replace("&amp;", "and").replace("&", "and")
+    text = re.sub(r"\s+([,.!?])", r"\1", text)
     return re.sub(r"\s+", " ", text).strip().strip('"').strip()
 
 

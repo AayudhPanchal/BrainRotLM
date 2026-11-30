@@ -114,4 +114,12 @@ def _delivery_issues(script: DialogueScript) -> List[str]:
             break
     if script.lines and re.search(r"\b(hey guys|welcome back|in this video)\b", script.lines[0].text, re.I):
         out.append("Line one is an intro; open with a hook instead.")
+    unspeakable = [i + 1 for i, line in enumerate(script.lines) if _UNSPEAKABLE.search(line.text)]
+    if unspeakable:
+        out.append(f"Lines {unspeakable} contain code, hex or symbols the voice can't say naturally; "
+                   f"write them as spoken words (show the code in a VISUAL instead).")
     return out
+
+
+# Hex literals, identifiers with underscores/brackets, operators: fine on a card, awkward when spoken.
+_UNSPEAKABLE = re.compile(r"\b0x[0-9a-f]+\b|\w+_\w+|\w+\[\w*\]|[=<>{}\[\]^/\\]|\b\w+\(\)", re.I)

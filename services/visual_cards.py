@@ -201,7 +201,8 @@ def keypoint_card(text: str, out_dir: str) -> str:
     if os.path.isfile(path):
         return path
 
-    rows = [r.strip(" -•*") for r in text.strip().splitlines() if r.strip(" -•*")]
+    bullet_chars = " -•*·–>"
+    rows = [r.strip(bullet_chars) for r in text.strip().splitlines() if r.strip(bullet_chars)]
     headline, bullets = (rows[0] if rows else text), rows[1:4]
     pad = 56
     head_font, bullet_font = load_font(74, "heavy"), load_font(46, "text")

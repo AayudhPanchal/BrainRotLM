@@ -83,5 +83,12 @@ def write_report(video_path: str, script, audio, cues, stage_seconds: Dict[str, 
     report = build_report(script, audio, cues, stage_seconds, preview)
     path = os.path.splitext(video_path)[0] + ".report.json"
     with open(path, "w", encoding="utf-8") as f:
-        json.dump(report, f, indent=2, ensure_ascii=False)
+        json.dump(report, f, indent=2, ensure_ascii=False, default=_plain)
     return path
+
+
+def _plain(value):
+    """JSON fallback for numpy scalars (np.bool_, np.float32, ...)."""
+    if hasattr(value, "item"):
+        return value.item()
+    raise TypeError(f"{type(value).__name__} is not JSON serializable")

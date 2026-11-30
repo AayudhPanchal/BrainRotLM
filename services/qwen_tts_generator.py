@@ -174,8 +174,11 @@ class VoiceGenerator:
             return audio, text
 
         _, a, b = best
-        t0 = max(0.0, words[a].start - 0.1)
-        t1 = min(len(audio) / sr, words[b].end + 0.15)
+        # Cut in the middle of the surrounding pauses: Whisper's word edges are early,
+        # and a reference that ends mid-word makes every clone start with that fragment.
+        total = len(audio) / sr
+        t0 = (words[a - 1].end + words[a].start) / 2 if a > 0 else max(0.0, words[a].start - 0.1)
+        t1 = (words[b].end + words[b + 1].start) / 2 if b + 1 < len(words) else total
         return audio[int(t0 * sr): int(t1 * sr)], " ".join(w.word for w in words[a: b + 1])
 
     def _voice_prompt(self, voice: str):
@@ -310,11 +313,11 @@ class VoiceGenerator:
         audio = audio_cleanup.match_loudness(audio, sr, words, SPEECH_LEVEL_DB)
         span = words[-1].end - words[0].start if len(words) > 1 else len(audio) / sr
         qa = {
-            "words_heard": best.words_heard,
-            "takes": takes,
-            "passed_qa": best.ok,
-            "words_per_second": round(len(words) / max(span, 1e-3), 2),
-            "junk_db": round(best.artifact_db, 1),
+            "words_heard": float(best.words_heard),
+            "takes": int(takes),
+            "passed_qa": bool(best.ok),
+            "words_per_second": round(float(len(words) / max(span, 1e-3)), 2),
+            "junk_db": round(float(best.artifact_db), 1),
         }
         return audio, sr, words, qa
 
