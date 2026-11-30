@@ -54,6 +54,20 @@ class AlignTests(unittest.TestCase):
         _, ratio = align("SYN, SYN-ACK, ACK. beet farm.", heard, 1.8)
         self.assertEqual(ratio, 1.0)
 
+    def test_vowel_slip_across_a_span_counts_as_heard(self):
+        heard = [(0.0, 0.2, "get"), (0.2, 0.3, "me"), (0.3, 0.6, "fast"), (0.6, 0.9, "-forward"), (0.9, 1.2, "main.")]
+        _, ratio = align("Git may fast-forward main.", heard, 1.4)
+        self.assertEqual(ratio, 1.0)
+
+    def test_sounds_alike_rejects_real_word_errors(self):
+        from services.word_aligner import spans_sound_alike
+        for a, b in [("line", "lane"), ("stack", "stick"), ("cache", "cat")]:
+            self.assertFalse(spans_sound_alike([a], [b]), (a, b))
+
+    def test_glossary_keeps_only_jargon(self):
+        from services.word_aligner import glossary
+        self.assertEqual(glossary("Server sends SYN-ACK on port 80, a diverging path."), "SYN-ACK, 80, diverging")
+
     def test_different_words_are_still_missed(self):
         _, ratio = align("the cache line", [(0.0, 0.3, "the"), (0.3, 0.6, "cat"), (0.6, 0.9, "line")], 1.0)
         self.assertLess(ratio, 1.0)

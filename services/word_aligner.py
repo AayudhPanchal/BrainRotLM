@@ -84,13 +84,41 @@ def sound_key(word: str) -> str:
     return key[:-1] if len(key) > 3 and key.endswith("e") else key
 
 
+SPAN_SIMILARITY = 0.8   # how alike a mis-transcribed span must sound to count as heard
+
+
+def spans_sound_alike(script_words: List[str], heard_words: List[str]) -> bool:
+    """True if two short word spans sound the same as a whole.
+
+    Handles homophones ('SYN'/'sin', 'beet'/'beat') and vowel slips spread over
+    several words ('Git may fast-forward' heard as 'get me fast -forward'), while
+    single wrong words ('line'/'lane', 'stack'/'stick') stay different.
+    """
+    a = "".join(sound_key(w) for w in script_words)
+    b = "".join(sound_key(w) for w in heard_words)
+    if a == b:
+        return True
+    return min(len(a), len(b)) >= 8 and difflib.SequenceMatcher(None, a, b).ratio() >= SPAN_SIMILARITY
+
+
+def glossary(text: str) -> str:
+    """Jargon in a line (acronyms, terms with digits or hyphens, long words) to prime Whisper.
+
+    Only these terms are passed, never the whole sentence, so Whisper can't simply
+    'hear' words a garbled take never said.
+    """
+    terms = [w.strip(".,!?;:\"'()") for w in text.split()]
+    keep = [t for t in terms if t and (re.search(r"[A-Z]{2,}|\d|-", t) or len(t) >= 9)]
+    return ", ".join(dict.fromkeys(keep))
+
+
 def display_words(text: str) -> List[str]:
     """Script tokens that should appear as subtitle words (drops bare punctuation like '—')."""
     return [w for w in text.split() if normalize(w)]
 
 
-def transcribe_words(audio: np.ndarray, sr: int) -> List[Tuple[float, float, str]]:
-    """Whisper word timestamps for a mono float waveform."""
+def transcribe_words(audio: np.ndarray, sr: int, prompt: str = "") -> List[Tuple[float, float, str]]:
+    """Whisper word timestamps for a mono float waveform. `prompt` primes rare vocabulary."""
     model = _get_whisper()
     if model is None:
         return []
@@ -106,6 +134,7 @@ def transcribe_words(audio: np.ndarray, sr: int) -> List[Tuple[float, float, str
         word_timestamps=True,
         vad_filter=False,
         condition_on_previous_text=False,
+        initial_prompt=prompt or None,
     )
     out = []
     for seg in segments:
@@ -164,12 +193,12 @@ def align(
             seg_start, seg_end = whisper_words[j1][0], whisper_words[j2 - 1][1]
             for k, span in enumerate(_spread(words[i1:i2], seg_start, seg_end)):
                 times[i1 + k] = span
-            # Same text, different tokenisation ("ultra-fast" vs "ultra" + "-fast") is a match.
-            if "".join(sn[i1:i2]) == "".join(wn[j1:j2]):
+            # Same text with different tokenisation ("ultra-fast" vs "ultra" + "-fast"), or the
+            # same sound with different spelling ("SYN" vs "sin"), was heard correctly.
+            if "".join(sn[i1:i2]) == "".join(wn[j1:j2]) or spans_sound_alike(sn[i1:i2], wn[j1:j2]):
                 exact += i2 - i1
-            # Same sound, different spelling ("SYN"/"sin", "beet"/"beat") is heard correctly.
             elif i2 - i1 == j2 - j1:
-                exact += sum(sound_key(a) == sound_key(b) for a, b in zip(sn[i1:i2], wn[j1:j2]))
+                exact += sum(spans_sound_alike([a], [b]) for a, b in zip(sn[i1:i2], wn[j1:j2]))
 
     # Interpolate any words Whisper skipped entirely.
     i = 0
