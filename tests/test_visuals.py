@@ -88,7 +88,8 @@ class TalkMotionTests(unittest.TestCase):
     @staticmethod
     def evaluate(expr: str, t: float) -> float:
         import math
-        env = {"between": lambda x, a, b: 1.0 if a <= x <= b else 0.0, "sin": math.sin, "PI": math.pi, "t": t}
+        env = {"between": lambda x, a, b: 1.0 if a <= x <= b else 0.0, "gt": lambda a, b: 1.0 if a > b else 0.0,
+               "sin": math.sin, "PI": math.pi, "t": t}
         return eval(expr, {"__builtins__": {}}, env)
 
     def test_motion_follows_word_timings(self):
