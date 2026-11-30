@@ -12,21 +12,15 @@ graphics at specific points in the conversation:
     keypoint   big takeaway text ("O(n) time · O(n) space")
 """
 
-import json
-import re
-from dataclasses import asdict, dataclass, field
 from typing import List, Optional
 
-from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from contracts.llm_contract import LLM
+from core.script_model import EMOTIONS, DialogueLine, DialogueScript, Visual  # noqa: F401 (re-exported)
+from core.script_parser import parse_dialogue
+from core.script_review import ScriptRequirements, find_issues
 
-EMOTIONS = [
-    "neutral", "excited", "confused", "annoyed", "sarcastic",
-    "shocked", "proud", "nervous", "deadpan",
-]
-VISUAL_KINDS = ["image", "code", "highlight", "keypoint"]
-MAX_LINES_PER_VISUAL = 3   # retry the script if one visual would stay up longer than this
 
 # How each character behaves in a conversation. The first cast member is the
 # "asker"; everyone else explains. Personas are written so either role works.
@@ -170,283 +164,112 @@ FINAL CHECK before you answer — fix the script if any of these fail:
 
 
 # ---------------------------------------------------------------------------
-# Data model
-# ---------------------------------------------------------------------------
-
-@dataclass
-class DialogueLine:
-    speaker: str
-    emotion: str
-    text: str
-
-
-@dataclass
-class Visual:
-    kind: str           # one of VISUAL_KINDS
-    content: str        # image search query | code | keypoint text | highlight spec ("3-4")
-    line_index: int     # appears when this line starts
-    lang: str = "python"
-    caption: str = ""   # image caption
-
-
-@dataclass
-class DialogueScript:
-    topic: str
-    cast: List[str]
-    title: str = ""
-    lines: List[DialogueLine] = field(default_factory=list)
-    visuals: List[Visual] = field(default_factory=list)
-
-    @property
-    def word_count(self) -> int:
-        return sum(len(line.text.split()) for line in self.lines)
-
-    @property
-    def longest_visual_gap(self) -> int:
-        """Most consecutive lines that play under the same visual (incl. the ending)."""
-        starts = sorted({v.line_index for v in self.visuals} | {0}) + [len(self.lines)]
-        return max(b - a for a, b in zip(starts, starts[1:])) if self.lines else 0
-
-    def to_json(self, path: str) -> None:
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(asdict(self), f, indent=2, ensure_ascii=False)
-
-    @classmethod
-    def from_json(cls, path: str) -> "DialogueScript":
-        with open(path, "r", encoding="utf-8") as f:
-            d = json.load(f)
-        return cls(
-            topic=d["topic"],
-            cast=d["cast"],
-            title=d.get("title", ""),
-            lines=[DialogueLine(**line) for line in d["lines"]],
-            visuals=[Visual(**v) for v in d.get("visuals", [])],
-        )
-
-    def pretty(self) -> str:
-        by_line = {v.line_index: v for v in self.visuals}
-        out = [f"# {self.title or self.topic}"]
-        for i, line in enumerate(self.lines):
-            v = by_line.get(i)
-            if v and v.kind == "code":
-                out.append(f"   [CODE {v.lang}]\n" + "\n".join("      " + c for c in v.content.splitlines()))
-            elif v and v.kind == "image":
-                out.append(f"   [IMAGE] {v.content}" + (f"  — \"{v.caption}\"" if v.caption else ""))
-            elif v:
-                out.append(f"   [{v.kind.upper()}] " + v.content.replace("\n", " | "))
-            out.append(f"{line.speaker.upper():>8} ({line.emotion}): {line.text}")
-        return "\n".join(out)
-
-
-# ---------------------------------------------------------------------------
 # Writer
 # ---------------------------------------------------------------------------
 
+REVISION_REQUEST = """\
+You are now the script editor. An automatic review of your draft found these problems:
+
+{issues}
+
+Rewrite the WHOLE script so every problem is fixed, keeping what already works
+(the hook, the jokes, the analogy). Double-check the facts while you are at it.
+Output ONLY the corrected script in exactly the same TITLE / DIALOGUE format.
+"""
+
+
 class DialogueWriter:
-    """Generates a DialogueScript from a topic with a single LLM call."""
+    """Writes a DialogueScript for a topic: draft, review against hard rules, revise.
 
-    def __init__(self, llm_provider: LLM, max_attempts: int = 3):
+    1. Draft: one LLM call with the full creative brief (SYSTEM_PROMPT).
+    2. Review: core.script_review.find_issues checks length, visual pacing,
+       code validity, highlight ranges and delivery variety.
+    3. Revise: the issues are sent back as an editor's notes; repeat until the
+       script is clean or the revision budget is spent. The best version wins.
+    """
+
+    def __init__(self, llm_provider: LLM, max_drafts: int = 3, max_revisions: int = 2):
         self.llm = llm_provider.get_model()
-        self.max_attempts = max_attempts
+        self.max_drafts = max_drafts
+        self.max_revisions = max_revisions
 
-    def generate(
-        self,
-        topic: str,
-        cast: List[str],
-        min_lines: int = 12,
-        max_lines: int = 18,
-        min_words: int = 140,
-        max_words: int = 230,
-        min_visuals: int = 7,
-        max_visuals: int = 11,
-    ) -> DialogueScript:
+    def generate(self, topic: str, cast: List[str], req: Optional[ScriptRequirements] = None) -> DialogueScript:
+        req = req or ScriptRequirements()
+        cast = self._validate_cast(cast)
+        messages = [SystemMessage(content=self._system_prompt(cast, req)), HumanMessage(content=f"Topic: {topic}")]
+
+        script, raw = self._draft(messages, topic, cast)
+        issues = find_issues(script, req)
+        self._report("Draft", script, issues)
+
+        best, best_issues = script, issues
+        for revision in range(1, self.max_revisions + 1):
+            if not issues:
+                break
+            messages += [AIMessage(content=raw),
+                         HumanMessage(content=REVISION_REQUEST.format(issues="\n".join(f"- {i}" for i in issues)))]
+            raw = self._invoke(messages)
+            if not raw:
+                break
+            script = parse_dialogue(raw, topic, cast)
+            issues = find_issues(script, req)
+            self._report(f"Revision {revision}", script, issues)
+            if script.lines and len(issues) <= len(best_issues):
+                best, best_issues = script, issues
+
+        if best_issues:
+            print(f"  Using the best version with {len(best_issues)} minor issue(s) left.")
+        _ensure_opening_visual(best)
+        return best
+
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _validate_cast(cast: List[str]) -> List[str]:
         cast = [c.lower() for c in cast]
         unknown = [c for c in cast if c not in DIALOGUE_PERSONAS]
         if unknown:
             raise KeyError(f"Unknown cast member(s) {unknown}. Available: {list(DIALOGUE_PERSONAS)}")
         if len(cast) < 2:
             raise ValueError("A dialogue needs at least two cast members.")
+        return cast
 
+    @staticmethod
+    def _system_prompt(cast: List[str], req: ScriptRequirements) -> str:
         asker, explainers = cast[0], cast[1:]
-        system = SYSTEM_PROMPT.format(
+        return SYSTEM_PROMPT.format(
             cast_block="\n".join(f"- {DIALOGUE_PERSONAS[c]}" for c in cast),
             asker=asker,
             explainers=" and ".join(explainers),
             explainer_verb="is" if len(explainers) == 1 else "are",
             first_explainer=explainers[0],
-            min_lines=min_lines, max_lines=max_lines,
-            min_words=min_words, max_words=max_words,
-            min_visuals=min_visuals, max_visuals=max_visuals,
+            min_lines=req.min_lines, max_lines=req.max_lines,
+            min_words=req.min_words, max_words=req.max_words,
+            min_visuals=req.min_visuals, max_visuals=req.max_visuals,
             emotions=", ".join(EMOTIONS),
         )
 
-        def quality(s: DialogueScript) -> float:
-            return len(s.lines) + 0.5 * len(s.visuals) - 2 * max(0, s.longest_visual_gap - MAX_LINES_PER_VISUAL)
+    def _invoke(self, messages) -> str:
+        raw = self.llm.invoke(messages).content
+        return raw.strip() if raw else ""
 
-        best: Optional[DialogueScript] = None
-        for attempt in range(1, self.max_attempts + 1):
-            print(f"  Writing dialogue for '{topic}' (attempt {attempt})...")
-            raw = self.llm.invoke([
-                SystemMessage(content=system),
-                HumanMessage(content=f"Topic: {topic}"),
-            ]).content
-            if not raw or not raw.strip():
-                print("  LLM returned an empty response, retrying...")
-                continue
-            script = parse_dialogue(raw, topic, cast)
-            print(f"  Parsed {len(script.lines)} lines, {script.word_count} words, {len(script.visuals)} visuals "
-                  f"(longest stretch without a new visual: {script.longest_visual_gap} lines).")
-            if best is None or quality(script) > quality(best):
-                best = script
-            good_length = len(script.lines) >= min_lines - 2 and script.word_count >= min_words * 0.8
-            good_visuals = (len(script.visuals) >= min_visuals - 1
-                            and script.longest_visual_gap <= MAX_LINES_PER_VISUAL)
-            if good_length and good_visuals:
-                break
+    def _draft(self, messages, topic: str, cast: List[str]):
+        """First draft; retried only if the model returns nothing usable."""
+        for attempt in range(1, self.max_drafts + 1):
+            print(f"  Writing dialogue for '{topic}' (draft {attempt})...")
+            raw = self._invoke(messages)
+            script = parse_dialogue(raw, topic, cast) if raw else None
+            if script and script.lines:
+                return script, raw
+            print("  LLM returned no usable dialogue, retrying...")
+        raise RuntimeError("LLM did not return a usable dialogue. Try again or use a stronger model.")
 
-        if not best or not best.lines:
-            raise RuntimeError("LLM did not return a usable dialogue. Try again or use a stronger model.")
-        _ensure_opening_visual(best)
-        return best
-
-
-# ---------------------------------------------------------------------------
-# Parsing
-# ---------------------------------------------------------------------------
-
-# Matches <LINE ...>text</LINE>, <VISUAL ...>body</VISUAL> and self-closing <VISUAL .../>.
-_TAG_RE = re.compile(r"<(LINE|VISUAL)\b([^>]*?)(?:/>|>(.*?)</\1\s*>)", re.DOTALL | re.IGNORECASE)
-_ATTR_RE = re.compile(r'(\w+)\s*=\s*["\']([^"\']*)["\']')
-_PLAIN_LINE_RE = re.compile(r"^\s*\**([A-Za-z][A-Za-z .]{1,30}?)\**\s*(?:\(([a-z]+)\))?\s*:\s*(.+)$")
-
-
-def _resolve_speaker(name: str, cast: List[str]) -> Optional[str]:
-    n = name.strip().lower()
-    for c in cast:
-        if c == n or n.startswith(c) or c in n.split():
-            return c
-    return None
-
-
-# Typographic characters LLMs like to emit -> plain equivalents (TTS- and console-safe).
-_UNICODE_PUNCT = str.maketrans({
-    "‐": "-", "‑": "-", "‒": "-", "–": "-", "—": " - ",
-    "‘": "'", "’": "'", "“": '"', "”": '"', "…": "...", " ": " ",
-})
-
-
-def _normalize(text: str) -> str:
-    return text.translate(_UNICODE_PUNCT)
-
-
-def _speak_big_o(text: str) -> str:
-    """'O(n^2)' -> 'O of n squared', 'O(log n)' -> 'O of log n' (before parentheses get stripped)."""
-    def say(m):
-        inner = m.group(1).replace("^2", " squared").replace("^3", " cubed").replace("*", " times ")
-        return "O of " + re.sub(r"\s+", " ", inner).strip()
-    return re.sub(r"\bO\(([^)]{1,20})\)", say, text)
-
-
-def _clean_spoken(text: str) -> str:
-    """Make LINE text safe for TTS: no markup, stage directions or symbols."""
-    text = _normalize(text)
-    text = _speak_big_o(text)
-    text = re.sub(r"```.*?```", " ", text, flags=re.DOTALL)
-    # [laughs] is a stage direction; [2, 7, 11] is spoken content.
-    text = re.sub(r"\[([^\]]*)\]", lambda m: m.group(1) if re.search(r"\d", m.group(1)) else " ", text)
-    text = re.sub(r"(?<!\*)\*(?!\*)[^*]{1,30}(?<!\*)\*(?!\*)", " ", text)  # *sighs*
-    text = re.sub(r"[()*_#`~<>{}|\\]", "", text)
-    text = text.replace("&amp;", "and").replace("&", "and")
-    return re.sub(r"\s+", " ", text).strip().strip('"').strip()
-
-
-def _clean_display(text: str) -> str:
-    """Make on-screen text tidy; unlike spoken text, symbols are kept."""
-    rows = [re.sub(r"[*_#`]", "", row).strip() for row in _normalize(text).strip().splitlines()]
-    return "\n".join(row for row in rows if row)
-
-
-def _clean_code(code: str) -> str:
-    lines = [l for l in code.rstrip().splitlines() if not l.strip().startswith("```")]
-    while lines and not lines[0].strip():
-        lines.pop(0)
-    indents = [len(l) - len(l.lstrip()) for l in lines if l.strip()]
-    pad = min(indents) if indents else 0
-    return "\n".join(l[pad:].rstrip() for l in lines[:16])
-
-
-def _parse_visual(attrs: dict, body: str) -> Optional[Visual]:
-    kind = attrs.get("type", "image").lower()
-    if kind not in VISUAL_KINDS:
-        kind = "image"
-    if kind == "code":
-        code = _clean_code(body)
-        return Visual("code", code, -1, lang=attrs.get("lang", "python").lower()) if code else None
-    if kind == "highlight":
-        spec = attrs.get("lines", "") or body.strip()
-        return Visual("highlight", spec, -1) if re.search(r"\d", spec) else None
-    if kind == "keypoint":
-        text = _clean_display(body)
-        return Visual("keypoint", text, -1) if text else None
-    query = _clean_spoken(body)
-    # Captions often echo the search query; drop a search-only suffix word if a real label remains.
-    caption = _clean_display(attrs.get("caption", ""))
-    trimmed = re.sub(r"\s+(diagram|flowchart|visualization|infographic|architecture|formula)$", "",
-                     caption, flags=re.IGNORECASE)
-    if len(trimmed.split()) >= 2:
-        caption = trimmed
-    return Visual("image", " ".join(query.split()[:7]), -1, caption=caption) if query else None
-
-
-def parse_dialogue(raw: str, topic: str, cast: List[str]) -> DialogueScript:
-    title_m = re.search(r"<TITLE>\s*(.*?)\s*</TITLE>", raw, re.DOTALL | re.IGNORECASE)
-    script = DialogueScript(topic=topic, cast=cast, title=(title_m.group(1).strip() if title_m else topic))
-
-    pending: Optional[Visual] = None  # visual waiting for the next line
-    last_speaker = None
-    for m in _TAG_RE.finditer(raw):
-        tag, attrs_raw, body = m.group(1).upper(), m.group(2), m.group(3) or ""
-        attrs = {k.lower(): v for k, v in _ATTR_RE.findall(attrs_raw)}
-
-        if tag == "VISUAL":
-            pending = _parse_visual(attrs, body) or pending  # if two in a row, the last wins
-            continue
-
-        text = _clean_spoken(body)
-        if not text:
-            continue
-        speaker = _resolve_speaker(attrs.get("speaker", ""), cast)
-        if speaker is None:  # unknown label: alternate
-            speaker = cast[1] if last_speaker == cast[0] else cast[0]
-        emotion = attrs.get("emotion", "neutral").lower()
-        if emotion not in EMOTIONS:
-            emotion = "neutral"
-
-        if pending:
-            pending.line_index = len(script.lines)
-            script.visuals.append(pending)
-            pending = None
-        script.lines.append(DialogueLine(speaker, emotion, text))
-        last_speaker = speaker
-
-    if not script.lines:
-        script.lines = _parse_plain_lines(raw, cast)
-    return script
-
-
-def _parse_plain_lines(raw: str, cast: List[str]) -> List[DialogueLine]:
-    """Fallback for models that ignore the tags: 'NAME: text' / 'NAME (emotion): text'."""
-    lines = []
-    for raw_line in raw.splitlines():
-        m = _PLAIN_LINE_RE.match(raw_line)
-        speaker = _resolve_speaker(m.group(1), cast) if m else None
-        if not speaker:
-            continue
-        emotion = (m.group(2) or "neutral").lower()
-        text = _clean_spoken(m.group(3))
-        if text:
-            lines.append(DialogueLine(speaker, emotion if emotion in EMOTIONS else "neutral", text))
-    return lines
+    @staticmethod
+    def _report(stage: str, script: DialogueScript, issues: List[str]) -> None:
+        print(f"  {stage}: {len(script.lines)} lines, {script.word_count} words, "
+              f"{len(script.visuals)} visuals, {len(issues)} issue(s)")
+        for issue in issues:
+            print(f"    - {issue}")
 
 
 def _ensure_opening_visual(script: DialogueScript) -> None:

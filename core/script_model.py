@@ -1,0 +1,117 @@
+"""
+Data model for a dialogue reel script.
+
+A script is a list of spoken lines plus visuals that appear when a given line
+starts. It round-trips through JSON (so it can be edited and re-rendered) and
+through the LLM's tag markup (so it can be sent back for revision).
+"""
+
+import json
+from dataclasses import asdict, dataclass, field
+from typing import List
+
+EMOTIONS = [
+    "neutral", "excited", "confused", "annoyed", "sarcastic",
+    "shocked", "proud", "nervous", "deadpan",
+]
+VISUAL_KINDS = ["image", "code", "highlight", "keypoint"]
+
+
+@dataclass
+class DialogueLine:
+    speaker: str
+    emotion: str
+    text: str
+
+
+@dataclass
+class Visual:
+    kind: str           # one of VISUAL_KINDS
+    content: str        # image search query | code | keypoint text | highlight spec ("3-4")
+    line_index: int     # appears when this line starts
+    lang: str = "python"
+    caption: str = ""   # image caption
+
+
+@dataclass
+class DialogueScript:
+    topic: str
+    cast: List[str]
+    title: str = ""
+    lines: List[DialogueLine] = field(default_factory=list)
+    visuals: List[Visual] = field(default_factory=list)
+
+    @property
+    def word_count(self) -> int:
+        return sum(len(line.text.split()) for line in self.lines)
+
+    @property
+    def longest_visual_gap(self) -> int:
+        """Most consecutive lines that play under the same visual (incl. the ending)."""
+        starts = sorted({v.line_index for v in self.visuals} | {0}) + [len(self.lines)]
+        return max(b - a for a, b in zip(starts, starts[1:])) if self.lines else 0
+
+    # --- persistence --------------------------------------------------------
+
+    def to_json(self, path: str) -> None:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(asdict(self), f, indent=2, ensure_ascii=False)
+
+    @classmethod
+    def from_json(cls, path: str) -> "DialogueScript":
+        with open(path, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        return cls(
+            topic=d["topic"],
+            cast=d["cast"],
+            title=d.get("title", ""),
+            lines=[DialogueLine(**line) for line in d["lines"]],
+            visuals=[Visual(**v) for v in d.get("visuals", [])],
+        )
+
+    # --- presentation -----------------------------------------------------------
+
+    def to_markup(self) -> str:
+        """The script in the LLM's own tag format (used to ask for revisions)."""
+        by_line = {v.line_index: v for v in self.visuals}
+        out = [f"<TITLE>{self.title}</TITLE>", "<DIALOGUE>"]
+        for i, line in enumerate(self.lines):
+            v = by_line.get(i)
+            if v and v.kind == "image":
+                out.append(f'<VISUAL type="image" caption="{v.caption}">{v.content}</VISUAL>')
+            elif v and v.kind == "code":
+                out.append(f'<VISUAL type="code" lang="{v.lang}">\n{v.content}\n</VISUAL>')
+            elif v and v.kind == "highlight":
+                out.append(f'<VISUAL type="highlight" lines="{v.content}"></VISUAL>')
+            elif v:
+                out.append(f'<VISUAL type="keypoint">{v.content}</VISUAL>')
+            out.append(f'<LINE speaker="{line.speaker}" emotion="{line.emotion}">{line.text}</LINE>')
+        out.append("</DIALOGUE>")
+        return "\n".join(out)
+
+    def pretty(self) -> str:
+        by_line = {v.line_index: v for v in self.visuals}
+        out = [f"# {self.title or self.topic}"]
+        for i, line in enumerate(self.lines):
+            v = by_line.get(i)
+            if v and v.kind == "code":
+                out.append(f"   [CODE {v.lang}]\n" + "\n".join("      " + c for c in v.content.splitlines()))
+            elif v and v.kind == "image":
+                out.append(f"   [IMAGE] {v.content}" + (f"  — \"{v.caption}\"" if v.caption else ""))
+            elif v:
+                out.append(f"   [{v.kind.upper()}] " + v.content.replace("\n", " | "))
+            out.append(f"{line.speaker.upper():>8} ({line.emotion}): {line.text}")
+        return "\n".join(out)
+
+
+def parse_line_numbers(spec: str) -> List[int]:
+    """'2-4, 7' -> [2, 3, 4, 7]."""
+    out: List[int] = []
+    for part in spec.replace(" ", "").split(","):
+        if "-" in part:
+            a, _, b = part.partition("-")
+            if a.isdigit() and b.isdigit():
+                out.extend(range(int(a), int(b) + 1))
+        elif part.isdigit():
+            out.append(int(part))
+    return [n for n in out if n > 0]

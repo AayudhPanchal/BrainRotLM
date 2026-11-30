@@ -80,7 +80,7 @@ def main():
 
 def run_dialogue(args, parser):
     from core.dialogue_pipeline import DialogueReelPipeline
-    from core.dialogue_writer import DialogueScript
+    from core.script_model import DialogueScript
 
     pipeline = DialogueReelPipeline()
     script = None

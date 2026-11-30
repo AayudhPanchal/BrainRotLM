@@ -13,7 +13,9 @@ import time
 from typing import List, Optional
 
 from config.settings import settings
-from core.dialogue_writer import DialogueScript, DialogueWriter
+from core.dialogue_writer import DialogueWriter
+from core.script_model import DialogueScript, parse_line_numbers
+from core.script_review import ScriptRequirements
 
 
 def slugify(text: str, max_len: int = 40) -> str:
@@ -54,13 +56,17 @@ class DialogueReelPipeline:
 
     # ------------------------------------------------------------------
 
-    def write_script(self, topic: str, cast: List[str], lines: int = 14) -> DialogueScript:
-        script = self.writer.generate(
-            topic, cast,
-            min_lines=max(6, lines - 3), max_lines=lines + 2,
-            min_words=max(60, lines * 9), max_words=lines * 15,
-            min_visuals=max(4, lines // 2 - 1), max_visuals=lines // 2 + 3,  # ~one per two lines
+    @staticmethod
+    def requirements_for(lines: int) -> ScriptRequirements:
+        """Script targets for a reel of about `lines` lines (~one visual per two lines)."""
+        return ScriptRequirements(
+            min_lines=max(6, lines - 2), max_lines=lines + 3,
+            min_words=max(60, lines * 10), max_words=lines * 16,
+            min_visuals=max(4, lines // 2), max_visuals=lines // 2 + 4,
         )
+
+    def write_script(self, topic: str, cast: List[str], lines: int = 14) -> DialogueScript:
+        script = self.writer.generate(topic, cast, self.requirements_for(lines))
         path = os.path.join(settings.OUTPUT_DIR, f"{slugify(topic)}_script.json")
         script.to_json(path)
         print(f"  Script saved to {path} (edit it and re-run with --script-file)")
@@ -104,7 +110,7 @@ class DialogueReelPipeline:
             if not last_code:
                 return None
             code, lang = last_code
-            return visual_cards.code_card(code, lang, out_dir, visual_cards.parse_line_numbers(v.content))
+            return visual_cards.code_card(code, lang, out_dir, parse_line_numbers(v.content))
         if v.kind == "keypoint":
             return visual_cards.keypoint_card(v.content, out_dir)
 

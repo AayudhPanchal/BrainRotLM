@@ -8,7 +8,7 @@ looks like one consistent design system:
     code_card      editor-style window, optional highlighted lines
     keypoint_card  big takeaway headline with optional bullet lines
     title_pill     persistent header with the reel title
-    speaker_sprite character avatar with a coloured name tag
+    speaker_sprite character avatar (mirrored on the right side)
 
 Results are cached by content hash, so re-rendering a script is cheap.
 """
@@ -240,9 +240,9 @@ def title_pill(title: str, out_dir: str) -> str:
     return path
 
 
-def speaker_sprite(avatar_path: str, name: str, color_hex: str, flip: bool, out_dir: str) -> Optional[str]:
-    """Avatar with a coloured name tag above the head (only the avatar is mirrored)."""
-    path = _cache_path(out_dir, "sprite", os.path.abspath(avatar_path), name, color_hex, flip)
+def speaker_sprite(avatar_path: str, flip: bool, out_dir: str) -> Optional[str]:
+    """Character avatar trimmed to its visible pixels, mirrored when on the right side."""
+    path = _cache_path(out_dir, "sprite", os.path.abspath(avatar_path), flip, style.SPRITE_AVATAR_SIZE)
     if os.path.isfile(path):
         return path
     try:
@@ -254,31 +254,5 @@ def speaker_sprite(avatar_path: str, name: str, color_hex: str, flip: bool, out_
     avatar = _fit(avatar, style.SPRITE_AVATAR_SIZE, style.SPRITE_AVATAR_SIZE)
     if flip:
         avatar = avatar.transpose(Image.FLIP_LEFT_RIGHT)
-
-    font = load_font(40, "heavy")
-    label = name.upper()
-    tag_w = int(ImageDraw.Draw(Image.new("L", (1, 1))).textlength(label, font=font)) + 56
-    tag_h, gap = 66, 10
-    width = max(avatar.width, tag_w)
-    sprite = Image.new("RGBA", (width, tag_h + gap + avatar.height), (0, 0, 0, 0))
-    d = ImageDraw.Draw(sprite)
-    tx = (width - tag_w) // 2
-    d.rounded_rectangle([tx, 0, tx + tag_w, tag_h], radius=tag_h // 2, fill=_hex(color_hex) + (255,),
-                        outline=(0, 0, 0), width=4)
-    d.text((tx + tag_w // 2, tag_h // 2 + 1), label, font=font, fill=(15, 15, 15), anchor="mm")
-    sprite.alpha_composite(avatar, ((width - avatar.width) // 2, tag_h + gap))
-    sprite.save(path)
+    avatar.save(path)
     return path
-
-
-def parse_line_numbers(spec: str) -> List[int]:
-    """'2-4, 7' -> [2, 3, 4, 7]."""
-    out: List[int] = []
-    for part in spec.replace(" ", "").split(","):
-        if "-" in part:
-            a, _, b = part.partition("-")
-            if a.isdigit() and b.isdigit():
-                out.extend(range(int(a), int(b) + 1))
-        elif part.isdigit():
-            out.append(int(part))
-    return [n for n in out if n > 0]
