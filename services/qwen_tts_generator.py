@@ -1,7 +1,6 @@
 import os
 import re
-from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
+from typing import Dict
 
 import numpy as np
 import torch
@@ -11,6 +10,7 @@ from config.voice_data import ref_audio_base, ref_texts, voices
 from config.settings import settings
 from services import word_aligner
 from services.word_aligner import WordTiming
+from services.dialogue_audio import DialogueAudio, LineAudio
 
 
 # Qwen3-TTS Base (voice clone) has no instruction input, so emotion is shaped
@@ -44,26 +44,6 @@ def _resolve_model_path(repo_id: str) -> str:
         return snapshot_download(repo_id, local_files_only=True)
     except Exception:
         return repo_id
-
-
-@dataclass
-class LineAudio:
-    index: int
-    speaker: str
-    emotion: str
-    text: str
-    start: float
-    end: float
-    words: List[WordTiming] = field(default_factory=list)
-    match_ratio: float = 0.0
-
-
-@dataclass
-class DialogueAudio:
-    path: str
-    duration: float
-    sample_rate: int
-    lines: List[LineAudio]
 
 
 class VoiceGenerator():

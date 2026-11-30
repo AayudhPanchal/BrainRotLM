@@ -23,10 +23,17 @@ class GroqLLMProvider(LLM):
         api_key = settings.GROQ_API_KEY
         model_name = settings.GROQ_MODEL_NAME 
 
+        extra = {}
+        if "gpt-oss" in model_name:
+            # Reasoning model: keep thinking short so the answer isn't cut off,
+            # and leave plenty of room for a full script.
+            extra = {"reasoning_effort": "low", "max_tokens": 8000}
+
         self.model = ChatGroq(
             groq_api_key=api_key,
             model_name=model_name,
             temperature=temperature,
+            **extra,
         )
         
         print(f"Initialized Groq LLM Provider with model: {model_name}")

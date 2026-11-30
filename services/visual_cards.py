@@ -1,123 +1,284 @@
 """
-On-screen visual cards for reels.
+On-screen graphics for dialogue reels, rendered as transparent PNGs.
 
-- render_code_card: syntax-highlighted code in an editor-style window.
-- contain_card:     fit a fetched image *inside* a white rounded card
-                    (no cropping, so diagrams keep their labels).
+Every card shares the same width, corner radius and drop shadow so the reel
+looks like one consistent design system:
+
+    image_card     web image fitted (never cropped) into a white card + caption bar
+    code_card      editor-style window, optional highlighted lines
+    keypoint_card  big takeaway headline with optional bullet lines
+    title_pill     persistent header with the reel title
+    speaker_sprite character avatar with a coloured name tag
+
+Results are cached by content hash, so re-rendering a script is cheap.
 """
 
 import hashlib
 import io
 import os
-from typing import Optional
+from typing import List, Optional, Sequence
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-CARD_MAX_W = 940
-CARD_MAX_H = 720
+from config import reel_style as style
+
+SHADOW_BLUR = 14
+SHADOW_PAD = SHADOW_BLUR * 2
+INNER_W = style.CARD_W - SHADOW_PAD * 2       # card width without its shadow
+INNER_MAX_H = style.CARD_MAX_H - SHADOW_PAD * 2
+RADIUS = 26
+
+_BOLD_FONTS = ["ariblk.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf"]
+_TEXT_FONTS = ["arialbd.ttf", "segoeuib.ttf", "DejaVuSans-Bold.ttf"]
+_MONO_FONTS = ["consola.ttf", "CascadiaMono.ttf", "DejaVuSansMono.ttf", "cour.ttf"]
 
 
-def _rounded_mask(size, radius):
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def load_font(size: int, kind: str = "text") -> ImageFont.FreeTypeFont:
+    """kind: 'heavy' (headlines), 'text' (bold body) or 'mono' (code labels)."""
+    names = {"heavy": _BOLD_FONTS, "text": _TEXT_FONTS, "mono": _MONO_FONTS}[kind]
+    for name in names:
+        try:
+            return ImageFont.truetype(name, size)
+        except OSError:
+            continue
+    return ImageFont.load_default(size=size)
+
+
+def _cache_path(out_dir: str, prefix: str, *parts) -> str:
+    os.makedirs(out_dir, exist_ok=True)
+    key = hashlib.md5(repr(parts).encode("utf-8")).hexdigest()[:12]
+    return os.path.join(out_dir, f"{prefix}_{key}.png")
+
+
+def _rounded_mask(size, radius: int) -> Image.Image:
     mask = Image.new("L", size, 0)
     ImageDraw.Draw(mask).rounded_rectangle([0, 0, size[0] - 1, size[1] - 1], radius=radius, fill=255)
     return mask
 
 
-def _with_shadow(card: Image.Image, radius: int, blur: int = 14, offset: int = 8) -> Image.Image:
-    """Return card on a transparent canvas with a soft drop shadow."""
-    pad = blur * 2
+def _fit(img: Image.Image, max_w: int, max_h: int) -> Image.Image:
+    """Scale (up or down) to fit inside max_w x max_h, keeping aspect ratio."""
+    scale = min(max_w / img.width, max_h / img.height)
+    size = (max(1, round(img.width * scale)), max(1, round(img.height * scale)))
+    return img if size == img.size else img.resize(size, Image.LANCZOS)
+
+
+def _wrap(text: str, font, max_w: int) -> List[str]:
+    measure = ImageDraw.Draw(Image.new("L", (1, 1)))
+    lines, cur = [], ""
+    for word in text.split():
+        trial = f"{cur} {word}".strip()
+        if measure.textlength(trial, font=font) <= max_w or not cur:
+            cur = trial
+        else:
+            lines.append(cur)
+            cur = word
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def _save_card(card: Image.Image, path: str) -> str:
+    """Round the corners, add a soft drop shadow and save."""
+    card = card.convert("RGBA")
+    card.putalpha(_rounded_mask(card.size, RADIUS))
     w, h = card.size
-    canvas = Image.new("RGBA", (w + pad * 2, h + pad * 2), (0, 0, 0, 0))
+    canvas = Image.new("RGBA", (w + SHADOW_PAD * 2, h + SHADOW_PAD * 2), (0, 0, 0, 0))
     shadow = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     ImageDraw.Draw(shadow).rounded_rectangle(
-        [pad, pad + offset, pad + w, pad + h + offset], radius=radius, fill=(0, 0, 0, 150)
+        [SHADOW_PAD, SHADOW_PAD + 8, SHADOW_PAD + w, SHADOW_PAD + h + 8], radius=RADIUS, fill=(0, 0, 0, 150)
     )
-    shadow = shadow.filter(ImageFilter.GaussianBlur(blur))
-    canvas.alpha_composite(shadow)
-    canvas.alpha_composite(card, (pad, pad))
-    return canvas
+    canvas.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(SHADOW_BLUR)))
+    canvas.alpha_composite(card, (SHADOW_PAD, SHADOW_PAD))
+    canvas.save(path)
+    return path
 
 
-def _fit(img: Image.Image, max_w: int, max_h: int) -> Image.Image:
-    scale = min(max_w / img.width, max_h / img.height)
-    if abs(scale - 1) < 1e-3:
-        return img
-    return img.resize((max(1, int(img.width * scale)), max(1, int(img.height * scale))), Image.LANCZOS)
+def _hex(rgb_hex: str):
+    return tuple(int(rgb_hex[i:i + 2], 16) for i in (0, 2, 4))
 
 
-def render_code_card(code: str, lang: str, out_dir: str,
-                     max_w: int = CARD_MAX_W, max_h: int = CARD_MAX_H) -> Optional[str]:
-    """Render code to an editor-window PNG. Returns path, or None on failure."""
-    from pygments import highlight
+# ---------------------------------------------------------------------------
+# Cards
+# ---------------------------------------------------------------------------
+
+def image_card(image_path: str, caption: str, out_dir: str) -> Optional[str]:
+    """Web image fitted inside a white card, with an optional caption bar."""
+    path = _cache_path(out_dir, "img", os.path.abspath(image_path), caption)
+    if os.path.isfile(path):
+        return path
+    try:
+        img = Image.open(image_path).convert("RGBA")
+    except Exception as e:
+        print(f"  [Card] Could not open {image_path}: {e}")
+        return None
+
+    pad = 22
+    font = load_font(46, "heavy")
+    caption_lines = _wrap(caption.upper(), font, INNER_W - pad * 2)[:2] if caption else []
+    caption_h = (len(caption_lines) * 58 + 34) if caption_lines else 0
+
+    pic = _fit(img, INNER_W - pad * 2, INNER_MAX_H - pad * 2 - caption_h)
+    card = Image.new("RGBA", (INNER_W, pic.height + pad * 2 + caption_h), style.CARD_LIGHT + (255,))
+    card.alpha_composite(pic, ((INNER_W - pic.width) // 2, pad))
+
+    if caption_lines:
+        d = ImageDraw.Draw(card)
+        top = pic.height + pad * 2
+        d.rectangle([0, top, INNER_W, card.height], fill=style.CARD_DARK)
+        for i, line in enumerate(caption_lines):
+            d.text((INNER_W // 2, top + 17 + 29 + i * 58), line, font=font, fill=_hex(style.ACCENT), anchor="mm")
+    return _save_card(card, path)
+
+
+def code_card(code: str, lang: str, out_dir: str, highlight: Sequence[int] = ()) -> Optional[str]:
+    """Syntax-highlighted code in an editor window; `highlight` = 1-based line numbers."""
+    from pygments import highlight as pyg_highlight
     from pygments.formatters import ImageFormatter
     from pygments.lexers import TextLexer, get_lexer_by_name
 
-    os.makedirs(out_dir, exist_ok=True)
-    key = hashlib.md5(f"{lang}\n{code}".encode()).hexdigest()[:12]
-    out_path = os.path.join(out_dir, f"code_{key}.png")
-    if os.path.isfile(out_path):
-        return out_path
+    highlight = sorted(set(highlight))
+    path = _cache_path(out_dir, "code", code, lang, tuple(highlight))
+    if os.path.isfile(path):
+        return path
 
     try:
         lexer = get_lexer_by_name(lang)
     except Exception:
         lexer = TextLexer()
 
-    png = None
-    for font in ("Consolas", "Cascadia Mono", "DejaVu Sans Mono", "Courier New"):
-        try:
-            png = highlight(code, lexer, ImageFormatter(
-                style="monokai", font_name=font, font_size=34, line_numbers=False,
-                line_pad=10, image_pad=34,
-            ))
-            break
-        except Exception:
-            continue
-    if png is None:
-        print("  [Code card] Pygments could not find a monospace font.")
+    def render(source: str) -> Optional[Image.Image]:
+        for font_name in ("Consolas", "Cascadia Mono", "DejaVu Sans Mono", "Courier New"):
+            try:
+                png = pyg_highlight(source, lexer, ImageFormatter(
+                    style=style.CODE_STYLE, font_name=font_name, font_size=34, line_pad=12,
+                    image_pad=34, line_numbers=False, hl_lines=highlight, hl_color=style.CODE_HIGHLIGHT,
+                ))
+                return Image.open(io.BytesIO(png)).convert("RGBA")
+            except Exception:
+                continue
         return None
 
-    body = Image.open(io.BytesIO(png)).convert("RGBA")
+    body = render(code)
+    if body is None:
+        print("  [Card] Pygments could not find a monospace font.")
+        return None
+    # Pygments sizes the image to the longest line; pad it to the full card width
+    # so highlighted-line bars span the whole window.
+    longest = max((len(l) for l in code.splitlines()), default=1)
+    char_w = (body.width - 68) / max(1, longest)
+    missing = int((INNER_W - body.width) // char_w) if char_w else 0
+    if missing > 0:
+        lines = code.splitlines() or [""]
+        lines[0] = lines[0] + " " * (longest - len(lines[0]) + missing)
+        body = render("\n".join(lines)) or body
     bg = body.getpixel((2, 2))
+    bar_h = 56
+    body = _fit(body, INNER_W, INNER_MAX_H - bar_h) if body.width > INNER_W else body
 
-    # Editor chrome: title bar with traffic-light dots.
-    bar_h = 54
-    win = Image.new("RGBA", (max(body.width, 520), body.height + bar_h), bg)
-    d = ImageDraw.Draw(win)
-    d.rectangle([0, 0, win.width, bar_h], fill=(30, 31, 26, 255))
+    window = Image.new("RGBA", (INNER_W, body.height + bar_h), bg)
+    d = ImageDraw.Draw(window)
+    d.rectangle([0, 0, INNER_W, bar_h], fill=(30, 31, 26, 255))
     for i, col in enumerate([(255, 95, 86), (255, 189, 46), (39, 201, 63)]):
-        cx = 30 + i * 32
+        cx = 32 + i * 32
         d.ellipse([cx - 9, bar_h // 2 - 9, cx + 9, bar_h // 2 + 9], fill=col)
+    ext = {"python": "py", "javascript": "js", "typescript": "ts", "cpp": "cpp", "c++": "cpp"}.get(lang, lang)
+    d.text((INNER_W // 2, bar_h // 2), f"solution.{ext}", fill=(200, 200, 190), font=load_font(26, "mono"), anchor="mm")
+    window.alpha_composite(body, (0, bar_h))
+    return _save_card(window, path)
+
+
+def keypoint_card(text: str, out_dir: str) -> str:
+    """First line = big accent headline; following lines = bullet points."""
+    path = _cache_path(out_dir, "key", text)
+    if os.path.isfile(path):
+        return path
+
+    rows = [r.strip(" -•*") for r in text.strip().splitlines() if r.strip(" -•*")]
+    headline, bullets = (rows[0] if rows else text), rows[1:4]
+    pad = 56
+    head_font, bullet_font = load_font(74, "heavy"), load_font(46, "text")
+    head_lines = _wrap(headline, head_font, INNER_W - pad * 2)[:3]
+    bullet_lines = [_wrap(b, bullet_font, INNER_W - pad * 2 - 50) for b in bullets]
+
+    height = pad * 2 + len(head_lines) * 88 + (30 if bullets else 0) + sum(len(b) * 60 + 14 for b in bullet_lines)
+    card = Image.new("RGBA", (INNER_W, height), style.CARD_DARK + (255,))
+    d = ImageDraw.Draw(card)
+    d.rectangle([0, 0, 12, height], fill=_hex(style.ACCENT))  # accent stripe
+
+    y = pad
+    for line in head_lines:
+        d.text((INNER_W // 2, y + 44), line, font=head_font, fill=_hex(style.ACCENT), anchor="mm")
+        y += 88
+    y += 30 if bullets else 0
+    for wrapped in bullet_lines:
+        d.ellipse([pad + 4, y + 20, pad + 22, y + 38], fill=(255, 255, 255))
+        for line in wrapped:
+            d.text((pad + 50, y + 30), line, font=bullet_font, fill=(240, 240, 240), anchor="lm")
+            y += 60
+        y += 14
+    return _save_card(card, path)
+
+
+def title_pill(title: str, out_dir: str) -> str:
+    """Rounded header pill with the reel title."""
+    path = _cache_path(out_dir, "title", title)
+    if os.path.isfile(path):
+        return path
+    font = load_font(48, "heavy")
+    text = _wrap(title.upper(), font, style.FRAME_W - 260)[0]
+    width = int(ImageDraw.Draw(Image.new("L", (1, 1))).textlength(text, font=font)) + 90
+    pill = Image.new("RGBA", (width, 92), (0, 0, 0, 0))
+    d = ImageDraw.Draw(pill)
+    d.rounded_rectangle([0, 0, width - 1, 91], radius=46, fill=(12, 12, 16, 215), outline=_hex(style.ACCENT), width=4)
+    d.text((width // 2, 46), text, font=font, fill=(255, 255, 255), anchor="mm")
+    pill.save(path)
+    return path
+
+
+def speaker_sprite(avatar_path: str, name: str, color_hex: str, flip: bool, out_dir: str) -> Optional[str]:
+    """Avatar with a coloured name tag above the head (only the avatar is mirrored)."""
+    path = _cache_path(out_dir, "sprite", os.path.abspath(avatar_path), name, color_hex, flip)
+    if os.path.isfile(path):
+        return path
     try:
-        label_font = ImageFont.truetype("consola.ttf", 24)
-    except Exception:
-        label_font = ImageFont.load_default()
-    ext = {"python": "py", "javascript": "js", "java": "java", "cpp": "cpp", "c++": "cpp", "go": "go"}.get(lang, lang)
-    d.text((win.width // 2, bar_h // 2), f"solution.{ext}", fill=(200, 200, 190), font=label_font, anchor="mm")
-    win.alpha_composite(body, (0, bar_h))
-
-    radius = 22
-    win = _fit(win, max_w - 60, max_h - 60)
-    win.putalpha(_rounded_mask(win.size, radius))
-    _with_shadow(win, radius).save(out_path)
-    return out_path
-
-
-def contain_card(image_path: str, out_dir: str,
-                 max_w: int = CARD_MAX_W, max_h: int = CARD_MAX_H) -> Optional[str]:
-    """Fit an image inside a white rounded card without cropping."""
-    try:
-        img = Image.open(image_path).convert("RGBA")
+        avatar = Image.open(avatar_path).convert("RGBA")
     except Exception as e:
-        print(f"  [Image card] Could not open {image_path}: {e}")
+        print(f"  [Sprite] Could not open {avatar_path}: {e}")
         return None
-    pad, radius = 22, 26
-    # _fit scales up as well as down, so small images stay readable on a phone.
-    inner = _fit(img, max_w - 60 - pad * 2, max_h - 60 - pad * 2)
-    card = Image.new("RGBA", (inner.width + pad * 2, inner.height + pad * 2), (255, 255, 255, 255))
-    card.alpha_composite(inner, (pad, pad))
-    card.putalpha(_rounded_mask(card.size, radius))
-    base = os.path.splitext(os.path.basename(image_path))[0]
-    out_path = os.path.join(out_dir, f"{base}_card.png")
-    _with_shadow(card, radius).save(out_path)
-    return out_path
+    avatar = avatar.crop(avatar.getbbox() or (0, 0, *avatar.size))
+    avatar = _fit(avatar, style.SPRITE_AVATAR_SIZE, style.SPRITE_AVATAR_SIZE)
+    if flip:
+        avatar = avatar.transpose(Image.FLIP_LEFT_RIGHT)
+
+    font = load_font(40, "heavy")
+    label = name.upper()
+    tag_w = int(ImageDraw.Draw(Image.new("L", (1, 1))).textlength(label, font=font)) + 56
+    tag_h, gap = 66, 10
+    width = max(avatar.width, tag_w)
+    sprite = Image.new("RGBA", (width, tag_h + gap + avatar.height), (0, 0, 0, 0))
+    d = ImageDraw.Draw(sprite)
+    tx = (width - tag_w) // 2
+    d.rounded_rectangle([tx, 0, tx + tag_w, tag_h], radius=tag_h // 2, fill=_hex(color_hex) + (255,),
+                        outline=(0, 0, 0), width=4)
+    d.text((tx + tag_w // 2, tag_h // 2 + 1), label, font=font, fill=(15, 15, 15), anchor="mm")
+    sprite.alpha_composite(avatar, ((width - avatar.width) // 2, tag_h + gap))
+    sprite.save(path)
+    return path
+
+
+def parse_line_numbers(spec: str) -> List[int]:
+    """'2-4, 7' -> [2, 3, 4, 7]."""
+    out: List[int] = []
+    for part in spec.replace(" ", "").split(","):
+        if "-" in part:
+            a, _, b = part.partition("-")
+            if a.isdigit() and b.isdigit():
+                out.extend(range(int(a), int(b) + 1))
+        elif part.isdigit():
+            out.append(int(part))
+    return [n for n in out if n > 0]

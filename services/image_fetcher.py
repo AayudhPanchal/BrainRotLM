@@ -39,6 +39,7 @@ class ImageFetcher:
         """
         self.cache_dir = cache_dir
         os.makedirs(self.cache_dir, exist_ok=True)
+        self._used_urls: set = set()  # never show the same picture twice in one reel
         
         # YAKE keyword extractor — lightweight, unsupervised, no GPU needed
         self.kw_extractor = yake.KeywordExtractor(
@@ -119,12 +120,11 @@ class ImageFetcher:
         for retry in range(max_retries + 1):
             try:
                 with DDGS() as ddgs:
-                    results = list(ddgs.images(
+                    results = self._rank_results(list(ddgs.images(
                         query,
-                        max_results=3,
+                        max_results=10,
                         safesearch="moderate",
-                        size="Medium",
-                    ))
+                    )))
                 if results:
                     break  # success
             except Exception as e:
@@ -141,9 +141,9 @@ class ImageFetcher:
             return None
 
         # Try downloading from the results (skip failures)
-        for attempt, result in enumerate(results):
+        for attempt, result in enumerate(results[:5]):
             image_url = result.get("image", "")
-            if not image_url:
+            if not image_url or image_url in self._used_urls:
                 continue
 
             try:
@@ -182,7 +182,8 @@ class ImageFetcher:
                 # Validate it's actually an image
                 img = Image.open(filepath)
                 img.verify()
-                
+                self._used_urls.add(image_url)
+
                 print(f"Successfully downloaded image to: {filepath}")
                 return filepath
 
@@ -273,28 +274,40 @@ class ImageFetcher:
 
         return card_image_path
 
-    def get_visual_card(self, query: str, topic: str = "") -> Optional[str]:
-        """Fetch an image for *query* (with fallbacks) and fit it inside a card.
+    @staticmethod
+    def _rank_results(results: List[dict]) -> List[dict]:
+        """Prefer big, roughly landscape images; drop tiny thumbnails and extreme shapes."""
+        def size(r):
+            try:
+                return int(r.get("width") or 0), int(r.get("height") or 0)
+            except (TypeError, ValueError):
+                return 0, 0
+
+        usable = []
+        for r in results:
+            w, h = size(r)
+            if w and h and (w < 400 or h < 250 or not 0.6 <= w / h <= 2.6):
+                continue
+            usable.append(r)
+        return sorted(usable, key=lambda r: size(r)[0] * size(r)[1], reverse=True)
+
+    def get_visual_card(self, query: str, caption: str = "", topic: str = "") -> Optional[str]:
+        """Fetch an image for *query* (with fallbacks) and fit it into a captioned card.
 
         Reuses a previously downloaded image for the same query, which saves
         DuckDuckGo requests (they rate-limit aggressively) on re-renders.
         """
-        from services.visual_cards import contain_card
+        from services.visual_cards import image_card
 
         topic_short = " ".join(topic.split()[:4])
-        candidates = [query, f"{query} diagram"]
-        if topic_short:
-            candidates += [f"{topic_short} diagram", topic_short]
+        candidates = [query, f"{query} diagram"] + ([f"{topic_short} diagram"] if topic_short else [])
 
         for cand in dict.fromkeys(c.strip() for c in candidates if c.strip()):
             safe_name = re.sub(r'[^\w]', '_', " ".join(cand.split()[:6]))[:30]
-            cached = [
-                os.path.join(self.cache_dir, f"content_{safe_name}{ext}")
-                for ext in (".jpg", ".png", ".webp")
-            ]
+            cached = [os.path.join(self.cache_dir, f"content_{safe_name}{ext}") for ext in (".jpg", ".png", ".webp")]
             raw = next((p for p in cached if os.path.isfile(p)), None) or self.fetch_image(cand)
             if raw:
-                card = contain_card(raw, self.cache_dir)
+                card = image_card(raw, caption, os.path.join(self.cache_dir, "cards"))
                 if card:
                     return card
             time.sleep(1)

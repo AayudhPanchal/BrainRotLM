@@ -59,6 +59,7 @@ class DialogueReelPipeline:
             topic, cast,
             min_lines=max(6, lines - 3), max_lines=lines + 2,
             min_words=max(60, lines * 9), max_words=lines * 15,
+            min_visuals=max(4, lines // 2 - 1), max_visuals=lines // 2 + 3,  # ~one per two lines
         )
         path = os.path.join(settings.OUTPUT_DIR, f"{slugify(topic)}_script.json")
         script.to_json(path)
@@ -66,31 +67,56 @@ class DialogueReelPipeline:
         return script
 
     def build_visuals(self, script: DialogueScript, line_audio, duration: float):
-        from services.dialogue_video import VisualCue
-        from services.visual_cards import render_code_card
+        """Render every visual to a PNG card and time it to its line.
 
-        resolved = []  # (line_index, path)
+        A card stays up until the next one starts. Highlights reuse the most
+        recent code snippet and swap in place (no slide), so it reads as the
+        highlight moving down the code.
+        """
+        from services.dialogue_video import VisualCue
+
+        cards = []          # (line_index, path, animate)
+        last_code = None    # (code, lang) for highlight visuals
         for v in script.visuals:
             if v.line_index >= len(line_audio):
                 continue
             if v.kind == "code":
-                path = render_code_card(v.content, v.lang, os.path.join(settings.TEMP_DIR, "cards"))
-            elif settings.IMAGE_OVERLAY_ENABLED:
-                print(f"  Image: '{v.content}'")
-                path = self.images.get_visual_card(v.content, script.topic)
-            else:
-                path = None
+                last_code = (v.content, v.lang)
+            path = self._render_visual(v, last_code, script.topic)
             if path:
-                resolved.append((v.line_index, path))
-            else:
-                print(f"  (no visual for '{v.content[:40]}', previous card stays up)")
+                cards.append((v.line_index, path, v.kind != "highlight"))
 
         cues = []
-        for k, (li, path) in enumerate(resolved):
+        for k, (li, path, animate) in enumerate(cards):
             start = line_audio[li].start
-            end = line_audio[resolved[k + 1][0]].start if k + 1 < len(resolved) else duration
-            cues.append(VisualCue(start, end, path))
+            end = line_audio[cards[k + 1][0]].start if k + 1 < len(cards) else duration
+            cues.append(VisualCue(start, end, path, animate))
+        print(f"  {len(cues)} visual cards ready.")
         return cues
+
+    def _render_visual(self, v, last_code, topic: str) -> Optional[str]:
+        from services import visual_cards
+
+        out_dir = os.path.join(settings.TEMP_DIR, "cards")
+        if v.kind == "code":
+            return visual_cards.code_card(v.content, v.lang, out_dir)
+        if v.kind == "highlight":
+            if not last_code:
+                return None
+            code, lang = last_code
+            return visual_cards.code_card(code, lang, out_dir, visual_cards.parse_line_numbers(v.content))
+        if v.kind == "keypoint":
+            return visual_cards.keypoint_card(v.content, out_dir)
+
+        # image: fall back to a keypoint card so the screen never goes stale
+        if settings.IMAGE_OVERLAY_ENABLED:
+            print(f"  Image: '{v.content}'")
+            path = self.images.get_visual_card(v.content, v.caption, topic)
+            if path:
+                return path
+        fallback = v.caption or v.content.title()
+        print(f"  (no image for '{v.content}', showing keypoint '{fallback}')")
+        return visual_cards.keypoint_card(fallback, out_dir)
 
     def generate_reel(
         self,
@@ -100,7 +126,10 @@ class DialogueReelPipeline:
         output_path: Optional[str] = None,
         lines: int = 16,
         script: Optional[DialogueScript] = None,
+        preview: bool = False,
     ) -> str:
+        """Run the whole pipeline. preview=True skips TTS (silent audio, estimated
+        timings) so layout and visuals can be checked in seconds."""
         from services.dialogue_video import DialogueVideoRenderer
 
         t0 = time.time()
@@ -113,19 +142,24 @@ class DialogueReelPipeline:
             print("\n> Step 1: Using provided script")
         print(script.pretty())
 
-        print("\n> Step 2: Voicing the dialogue")
-        audio = self.voice.generate_dialogue(
-            script.lines, os.path.join(settings.TEMP_DIR, "dialogue.wav")
-        )
+        audio_path = os.path.join(settings.TEMP_DIR, "dialogue.wav")
+        if preview:
+            from services.dialogue_audio import silent_preview
+            print("\n> Step 2: PREVIEW - skipping TTS, estimating timings")
+            audio = silent_preview(script.lines, audio_path)
+        else:
+            print("\n> Step 2: Voicing the dialogue")
+            audio = self.voice.generate_dialogue(script.lines, audio_path)
 
         print("\n> Step 3: Preparing visuals")
         cues = self.build_visuals(script, audio.lines, audio.duration)
 
         print("\n> Step 4: Rendering")
         if output_path is None:
-            output_path = os.path.join(settings.OUTPUT_DIR, f"{slugify(script.topic)}.mp4")
+            suffix = "_preview" if preview else ""
+            output_path = os.path.join(settings.OUTPUT_DIR, f"{slugify(script.topic)}{suffix}.mp4")
         renderer = DialogueVideoRenderer(theme=theme, work_dir=settings.TEMP_DIR)
-        final = renderer.render(audio.path, audio.duration, audio.lines, cues, output_path, script.cast)
+        final = renderer.render(audio, cues, script.title, script.cast, output_path)
 
         print(f"\n[OK] Reel ready in {time.time() - t0:.0f}s: {final}")
         return final

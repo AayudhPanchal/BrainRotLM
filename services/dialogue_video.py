@@ -1,45 +1,31 @@
 """
-Dialogue reel renderer — one FFmpeg pass.
+Dialogue reel renderer — composes everything in a single FFmpeg pass.
 
-Layout (1080x1920):
-  ┌──────────────────────┐
-  │   visual card (top)  │  image / code, drops in when its line starts
-  │                      │
-  │   karaoke subtitles  │  active word pops in the speaker's colour
-  │                      │
-  │ [speaker]  [speaker] │  only the current speaker is shown, alternating
-  └──────────────────────┘  sides, sliding up and bobbing while they talk
+Video layers (bottom -> top):
+    gameplay background  ->  visual cards  ->  title header  ->  speaker sprite  ->  subtitles
+Audio:
+    dialogue voice  +  whoosh on each card  +  optional music (ducked under speech)
+
+Layout, colours and motion constants live in config/reel_style.py.
 """
 
 import os
 import random
 import subprocess
 from dataclasses import dataclass
-from typing import Dict, List, Optional
+from typing import List
 
+from config import reel_style as style
+from services import sound_fx, visual_cards
 from services.ffmpeg_utils import ffmpeg_exe, media_duration
-
-FRAME_W, FRAME_H, FPS = 1080, 1920, 30
+from services.subtitles import write_karaoke_ass
 
 VIDEO_DIR = os.path.join("public", "media", "videos")
+AVATAR_DIR = os.path.join("public", "media", "avatars")
 THEME_FILES = {
     "minecraft": ["minecraft.mp4"],
     "subway_surfers": ["subway_surfers.mp4", "surfers.mp4"],
 }
-AVATAR_DIR = os.path.join("public", "media", "avatars")
-
-# Subtitle highlight colour per character (RGB hex).
-SPEAKER_COLORS = {
-    "michael": "4FC3F7",
-    "dwight": "FFD54F",
-    "jim": "81C784",
-    "creed": "FF8A80",
-}
-
-CARD_TOP = 110          # y of the visual card
-SUB_Y = 1110            # subtitle centre line
-AVATAR_W = 560          # on-screen avatar width
-WORDS_PER_CHUNK = 3
 
 
 @dataclass
@@ -47,24 +33,7 @@ class VisualCue:
     start: float
     end: float
     path: str
-
-
-def _ass_color(rgb_hex: str, alpha: str = "00") -> str:
-    r, g, b = rgb_hex[0:2], rgb_hex[2:4], rgb_hex[4:6]
-    return f"&H{alpha}{b}{g}{r}".upper()
-
-
-def _ass_ts(t: float) -> str:
-    t = max(0.0, t)
-    cs = int(round(t * 100))
-    h, cs = divmod(cs, 360000)
-    m, cs = divmod(cs, 6000)
-    s, cs = divmod(cs, 100)
-    return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
-
-
-def _ass_escape(word: str) -> str:
-    return word.replace("\\", "").replace("{", "(").replace("}", ")")
+    animate: bool = True   # False = swap in place (e.g. moving a code highlight)
 
 
 def resolve_theme(theme: str) -> str:
@@ -75,162 +44,178 @@ def resolve_theme(theme: str) -> str:
     raise FileNotFoundError(f"No background video for theme '{theme}' in {VIDEO_DIR}")
 
 
+def _ease_out(progress: str) -> str:
+    """FFmpeg expression: remaining-distance factor of a cubic ease-out (1 -> 0)."""
+    return f"pow(1-min(1,{progress}),3)"
+
+
+class _FilterGraph:
+    """Collects FFmpeg inputs and filter_complex statements."""
+
+    def __init__(self):
+        self.input_args: List[str] = []
+        self.statements: List[str] = []
+        self._count = 0
+
+    def add_input(self, path: str, *options: str) -> int:
+        self.input_args += [*options, "-i", os.path.abspath(path)]
+        self._count += 1
+        return self._count - 1
+
+    def add(self, statement: str) -> None:
+        self.statements.append(statement)
+
+
 class DialogueVideoRenderer:
 
     def __init__(self, theme: str = "minecraft", work_dir: str = "temp_files"):
         self.background = resolve_theme(theme)
         self.work_dir = os.path.abspath(work_dir)
-        os.makedirs(self.work_dir, exist_ok=True)
+        self.asset_dir = os.path.join(self.work_dir, "cards")
+        os.makedirs(self.asset_dir, exist_ok=True)
+
+    def render(self, audio, visuals: List[VisualCue], title: str, cast: List[str], output_path: str) -> str:
+        """audio: DialogueAudio (path, duration, lines with word timings)."""
+        g = _FilterGraph()
+        duration = audio.duration
+
+        # Input 0: random slice of gameplay. Input 1: dialogue voice.
+        start = random.uniform(0, max(0.0, media_duration(self.background) - duration - 2))
+        g.add_input(self.background, "-ss", f"{start:.2f}", "-t", f"{duration + 0.5:.2f}")
+        g.add_input(audio.path)
+
+        video = self._background(g)
+        video = self._cards(g, video, visuals)
+        video = self._title(g, video, title)
+        video = self._speakers(g, video, audio.lines, cast, duration)
+        write_karaoke_ass(audio.lines, os.path.join(self.work_dir, "subs.ass"))
+        g.add(f"{video}ass=subs.ass[vout]")
+        self._audio(g, visuals)
+
+        return self._run(g, duration, output_path, len(visuals), len(audio.lines))
 
     # ------------------------------------------------------------------
-    # Subtitles
+    # Video layers
     # ------------------------------------------------------------------
 
-    def write_subtitles(self, lines, path: str) -> None:
-        """Word-pop karaoke: chunks of ~3 words, the spoken word highlighted."""
-        header = [
-            "[Script Info]",
-            "ScriptType: v4.00+",
-            "WrapStyle: 1",
-            "ScaledBorderAndShadow: yes",
-            f"PlayResX: {FRAME_W}",
-            f"PlayResY: {FRAME_H}",
-            "",
-            "[V4+ Styles]",
-            "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, "
-            "BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, "
-            "BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-            "Style: Sub,Arial Black,80,&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,"
-            "-1,0,0,0,100,100,1,0,1,7,3,5,60,60,0,1",
-            "",
-            "[Events]",
-            "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
-        ]
-        events = []
-        for li, line in enumerate(lines):
-            words = line.words
-            if not words:
-                continue
-            color = _ass_color(SPEAKER_COLORS.get(line.speaker, "FFE14D"))
-            next_line_start = lines[li + 1].start if li + 1 < len(lines) else line.end + 0.5
+    def _background(self, g: _FilterGraph) -> str:
+        g.add(
+            f"[0:v]crop=ih*9/16:ih,scale={style.FRAME_W}:{style.FRAME_H}:flags=lanczos,setsar=1,"
+            f"fps={style.FPS},eq=brightness=-0.05:saturation=1.15[bg]"
+        )
+        return "[bg]"
 
-            # Chunk, breaking early after punctuation so phrases read naturally.
-            chunks, cur = [], []
-            for w in words:
-                cur.append(w)
-                if len(cur) >= WORDS_PER_CHUNK or w.word[-1:] in ".?!,":
-                    chunks.append(cur)
-                    cur = []
-            if cur:
-                chunks.append(cur)
+    def _cards(self, g: _FilterGraph, video: str, visuals: List[VisualCue]) -> str:
+        """Cards swipe in from the right (or swap in place) and stay until the next one."""
+        for i, cue in enumerate(visuals):
+            idx = g.add_input(cue.path)
+            s, e = f"{cue.start:.3f}", f"{cue.end:.3f}"
+            x = "(W-w)/2"
+            if cue.animate:
+                x += f"+{_ease_out(f'(t-{s})/{style.CARD_SLIDE_SECONDS}')}*W"
+            g.add(f"{video}[{idx}:v]overlay=x='{x}':y={style.CARD_TOP}:enable='between(t,{s},{e})'[card{i}]")
+            video = f"[card{i}]"
+        return video
 
-            for ci, chunk in enumerate(chunks):
-                chunk_end = chunks[ci + 1][0].start if ci + 1 < len(chunks) else min(line.end + 0.15, next_line_start)
-                for wi, w in enumerate(chunk):
-                    start = w.start
-                    end = chunk[wi + 1].start if wi + 1 < len(chunk) else chunk_end
-                    if end - start < 0.02:
-                        continue
-                    parts = []
-                    for k, other in enumerate(chunk):
-                        txt = _ass_escape(other.word.upper())
-                        if k == wi:
-                            pop = r"\fscx118\fscy118\t(0,90,\fscx108\fscy108)"
-                            parts.append(f"{{\\1c{color}{pop}}}{txt}{{\\r}}")
-                        else:
-                            parts.append(txt)
-                    pos = f"{{\\pos({FRAME_W // 2},{SUB_Y})}}"
-                    events.append(
-                        f"Dialogue: 0,{_ass_ts(start)},{_ass_ts(end)},Sub,,0,0,0,,{pos}{' '.join(parts)}"
-                    )
-        with open(path, "w", encoding="utf-8") as f:
-            f.write("\n".join(header + events) + "\n")
+    def _title(self, g: _FilterGraph, video: str, title: str) -> str:
+        """Header pill drops in during the first 0.4s and stays for the whole reel."""
+        if not title:
+            return video
+        idx = g.add_input(visual_cards.title_pill(title, self.asset_dir))
+        rest = f"{style.HEADER_CENTER_Y}-h/2"
+        y = f"{rest}-{_ease_out('t/0.4')}*({rest}+h)"
+        g.add(f"{video}[{idx}:v]overlay=x='(W-w)/2':y='{y}'[titled]")
+        return "[titled]"
 
-    # ------------------------------------------------------------------
-    # Render
-    # ------------------------------------------------------------------
+    def _speakers(self, g: _FilterGraph, video: str, lines, cast: List[str], duration: float) -> str:
+        """Only the current speaker is on screen; cast members alternate sides."""
+        side = {name: ("left" if k % 2 == 0 else "right") for k, name in enumerate(cast)}
 
-    def render(self, audio_path: str, duration: float, lines, visuals: List[VisualCue],
-               output_path: str, cast: List[str]) -> str:
-        """Compose background + visual cards + speaker avatars + subtitles + audio."""
-        bg_len = media_duration(self.background)
-        clip_len = duration + 0.5
-        start = random.uniform(0, max(0.0, bg_len - clip_len - 1))
-
-        sub_path = os.path.join(self.work_dir, "dialogue_subs.ass")
-        self.write_subtitles(lines, sub_path)
-
-        inputs = ["-ss", f"{start:.2f}", "-t", f"{clip_len:.2f}", "-i", os.path.abspath(self.background),
-                  "-i", os.path.abspath(audio_path)]
-        n_in = 2
-        f: List[str] = [
-            f"[0:v]crop=ih*9/16:ih,scale={FRAME_W}:{FRAME_H}:flags=lanczos,setsar=1,fps={FPS},"
-            f"eq=brightness=-0.04:saturation=1.1[bg]"
-        ]
-        chain = "[bg]"
-        ov = 0
-
-        # --- visual cards: drop in from above with ease-out ---
-        for vc in visuals:
-            inputs += ["-i", os.path.abspath(vc.path)]
-            s, e = f"{vc.start:.3f}", f"{vc.end:.3f}"
-            d = "0.35"
-            y = f"if(lt(t-{s},{d}),{CARD_TOP}-pow(1-(t-{s})/{d},3)*(h+{CARD_TOP}),{CARD_TOP})"
-            f.append(
-                f"{chain}[{n_in}:v]overlay=x='(W-w)/2':y='{y}':enable='between(t,{s},{e})'[o{ov}]"
+        for name in dict.fromkeys(line.speaker for line in lines):
+            my_side = side.get(name, "left")
+            sprite = visual_cards.speaker_sprite(
+                os.path.join(AVATAR_DIR, f"{name}.png"), name,
+                style.SPEAKER_COLORS.get(name, style.DEFAULT_SPEAKER_COLOR),
+                flip=my_side == "right", out_dir=self.asset_dir,
             )
-            chain = f"[o{ov}]"
-            ov += 1
-            n_in += 1
-
-        # --- avatars: one input per speaker, split per line ---
-        speaking: Dict[str, List[int]] = {}
-        for i, line in enumerate(lines):
-            speaking.setdefault(line.speaker, []).append(i)
-        side = {c: ("left" if k % 2 == 0 else "right") for k, c in enumerate(cast)}
-        for speaker, idxs in speaking.items():
-            avatar = os.path.join(AVATAR_DIR, f"{speaker}.png")
-            if not os.path.isfile(avatar):
-                print(f"  [Render] No avatar for {speaker}, skipping")
+            if not sprite:
                 continue
-            inputs += ["-i", os.path.abspath(avatar)]
-            flip = ",hflip" if side.get(speaker) == "right" else ""
-            outs = "".join(f"[a_{speaker}_{j}]" for j in range(len(idxs)))
-            f.append(f"[{n_in}:v]scale={AVATAR_W}:-1{flip},split={len(idxs)}{outs}")
-            n_in += 1
-            for j, li in enumerate(idxs):
+            my_lines = [i for i, line in enumerate(lines) if line.speaker == name]
+            idx = g.add_input(sprite)
+            labels = [f"[{name}{j}]" for j in range(len(my_lines))]
+            g.add(f"[{idx}:v]split={len(labels)}{''.join(labels)}")
+
+            margin = style.SPRITE_SIDE_MARGIN[my_side]
+            for label, li in zip(labels, my_lines):
                 line = lines[li]
                 s = f"{line.start:.3f}"
                 e = f"{(lines[li + 1].start if li + 1 < len(lines) else duration):.3f}"
-                x = "40" if side.get(speaker) == "left" else "W-w-40"
-                # slide up over 0.18s, then a gentle "talking" bob until the line ends
-                y = (f"if(lt(t-{s},0.18),H-h+(1-(t-{s})/0.18)*h*0.7,"
-                     f"H-h+if(lt(t,{line.end:.3f}),10*abs(sin((t-{s})*6.5)),0))")
-                f.append(
-                    f"{chain}[a_{speaker}_{j}]overlay=x='{x}':y='{y}':enable='between(t,{s},{e})'[o{ov}]"
-                )
-                chain = f"[o{ov}]"
-                ov += 1
 
-        f.append(f"{chain}ass=dialogue_subs.ass[vout]")
+                x = str(margin) if my_side == "left" else f"W-w-{margin}"
+                if line.emotion in style.SHAKE_EMOTIONS:
+                    x += f"+if(lt(t-{s},0.4),14*sin((t-{s})*55)*(1-(t-{s})/0.4),0)"
 
-        graph_path = os.path.join(self.work_dir, "dialogue_graph.txt")
-        with open(graph_path, "w", encoding="utf-8") as fh:
-            fh.write(";\n".join(f))
+                slide_up = f"{_ease_out(f'(t-{s})/{style.SPRITE_SLIDE_SECONDS}')}*h*0.6"
+                talk_bob = f"if(lt(t,{line.end:.3f}),{style.TALK_BOB_PX}*abs(sin((t-{s})*6.5)),0)"
+                y = f"{style.SPRITE_BOTTOM}-h+{slide_up}+{talk_bob}"
 
-        out_abs = os.path.abspath(output_path)
-        os.makedirs(os.path.dirname(out_abs), exist_ok=True)
+                g.add(f"{video}{label}overlay=x='{x}':y='{y}':enable='between(t,{s},{e})'[sp{li}]")
+                video = f"[sp{li}]"
+        return video
+
+    # ------------------------------------------------------------------
+    # Audio
+    # ------------------------------------------------------------------
+
+    def _audio(self, g: _FilterGraph, visuals: List[VisualCue]) -> None:
+        stereo = "aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo"
+        music = sound_fx.pick_music()
+        mix = ["[voice]"]
+
+        g.add(f"[1:a]{stereo},asplit=2[voice][voicekey]" if music else f"[1:a]{stereo}[voice]")
+
+        swipes = [c for c in visuals if c.animate]
+        if swipes:
+            idx = g.add_input(sound_fx.whoosh(os.path.join(self.asset_dir, "whoosh.wav")))
+            copies = [f"[wh{i}]" for i in range(len(swipes))]
+            g.add(f"[{idx}:a]{stereo},volume={style.SFX_VOLUME},asplit={len(copies)}{''.join(copies)}")
+            for i, cue in enumerate(swipes):
+                ms = max(0, int((cue.start - 0.08) * 1000))
+                g.add(f"[wh{i}]adelay={ms}:all=1[whd{i}]")
+            g.add(f"{''.join(f'[whd{i}]' for i in range(len(swipes)))}amix=inputs={len(swipes)}:normalize=0[sfx]")
+            mix.append("[sfx]")
+
+        if music:
+            print(f"  Music: {os.path.basename(music)}")
+            idx = g.add_input(music, "-stream_loop", "-1")
+            g.add(f"[{idx}:a]{stereo},volume={style.MUSIC_VOLUME}[musicraw]")
+            # Duck the music whenever someone is talking.
+            g.add("[musicraw][voicekey]sidechaincompress=threshold=0.02:ratio=8:attack=15:release=350[music]")
+            mix.append("[music]")
+
+        g.add(f"{''.join(mix)}amix=inputs={len(mix)}:normalize=0:duration=first,alimiter=limit=0.95[aout]")
+
+    # ------------------------------------------------------------------
+
+    def _run(self, g: _FilterGraph, duration: float, output_path: str, n_visuals: int, n_lines: int) -> str:
+        graph_path = os.path.join(self.work_dir, "filter_graph.txt")
+        with open(graph_path, "w", encoding="utf-8") as f:
+            f.write(";\n".join(g.statements))
+
+        out = os.path.abspath(output_path)
+        os.makedirs(os.path.dirname(out), exist_ok=True)
         cmd = [
             ffmpeg_exe(), "-y", "-hide_banner", "-loglevel", "error", "-stats",
-            *inputs,
+            *g.input_args,
             "-filter_complex_script", graph_path,
-            "-map", "[vout]", "-map", "1:a",
-            "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p",
-            "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2",
+            "-map", "[vout]", "-map", "[aout]",
+            "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p",
+            "-profile:v", "high", "-r", str(style.FPS),
+            "-c:a", "aac", "-b:a", "192k",
             "-t", f"{duration:.3f}", "-movflags", "+faststart",
-            out_abs,
+            out,
         ]
-        print(f"  Rendering {duration:.1f}s reel ({len(visuals)} visuals, {len(lines)} lines)...")
-        # cwd=work_dir so the ass filter can use a relative path (no Windows drive-letter escaping).
+        print(f"  Rendering {duration:.1f}s reel ({n_visuals} visuals, {n_lines} lines)...")
+        # cwd=work_dir lets the ass filter use a relative path (avoids Windows drive-letter escaping).
         subprocess.run(cmd, check=True, cwd=self.work_dir)
-        return out_abs
+        return out

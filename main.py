@@ -2,20 +2,24 @@
 """
 BrainRotLM — Automated Short-Form Video Generator
 
-Turns any topic into a "brain rot" explainer reel: two characters from The
-Office talk through the topic (LLM-written), voiced with cloned TTS, over
-gameplay footage with images/code cards and karaoke subtitles.
+Turns any computer-science topic into a "brain rot" explainer reel: two
+characters from The Office talk through it (LLM-written), voiced with cloned
+TTS, over gameplay footage with diagrams/code cards and karaoke subtitles.
 
 Usage:
+    python main.py --topic "How DNS works"
     python main.py --topic "Two Sum LeetCode problem"
+    python main.py --topic "Virtual memory and paging" --cast jim,creed
     python main.py --topic "Sliding window technique" --cast jim,dwight --theme subway_surfers
     python main.py --topic "Binary search" --dry-run              # script only
     python main.py --script-file outputs/binary_search_script.json  # re-render an edited script
+    python main.py --script-file outputs/binary_search_script.json --preview  # fast visual check, no TTS
     python main.py --mode monologue --topic "Backpropagation" --voice dwight
     python main.py --list
 """
 
 import argparse
+import sys
 
 AVAILABLE_VOICES = ["michael", "dwight", "jim", "creed"]
 AVAILABLE_THEMES = ["minecraft", "subway_surfers"]
@@ -38,13 +42,16 @@ def parse_cast(value: str):
 
 
 def main():
+    # Windows consoles default to cp1252; LLM output may contain any Unicode.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(
         prog="BrainRotLM",
-        description="Generate brain-rot explainer reels from any topic.",
+        description="Generate brain-rot explainer reels about any computer-science topic.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__.split("Usage:")[1],
     )
-    parser.add_argument("--topic", "-t", help="Topic to explain")
+    parser.add_argument("--topic", "-t", help='CS topic to explain, e.g. "How TCP handshakes work"')
     parser.add_argument("--mode", choices=["dialogue", "monologue"], default="dialogue")
     parser.add_argument("--cast", type=parse_cast, default=["michael", "dwight"],
                         help="Comma-separated characters; the FIRST asks, the rest explain (default: michael,dwight)")
@@ -56,6 +63,8 @@ def main():
     parser.add_argument("--max-words", type=int, default=250, help="Monologue max words")
     parser.add_argument("--min-words", type=int, default=120, help="Monologue min words")
     parser.add_argument("--dry-run", action="store_true", help="Write the script only; no audio/video")
+    parser.add_argument("--preview", action="store_true",
+                        help="Render with silent audio + estimated timings (seconds, not minutes) to check visuals")
     parser.add_argument("--list", "-l", action="store_true", help="List voices and themes")
     args = parser.parse_args()
 
@@ -88,7 +97,7 @@ def run_dialogue(args, parser):
 
     final = pipeline.generate_reel(
         topic=args.topic, cast=args.cast, theme=args.theme,
-        output_path=args.output, lines=args.lines, script=script,
+        output_path=args.output, lines=args.lines, script=script, preview=args.preview,
     )
     print(f"\nDone! Your reel is at: {final}")
 
