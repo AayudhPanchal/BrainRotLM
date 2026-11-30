@@ -1,181 +1,132 @@
-# BrainRotLM: Document-to-Reel Pipeline
+# BrainRotLM
 
-BrainRotLM is a sophisticated pipeline designed to transform documents (PDFs, PPTXs) or raw text into "BrainRot" style short-form videos (Reels/TikToks). It combines Retrieval-Augmented Generation (RAG), high-quality Voice Cloning (TTS), and automated video editing to create engaging content with background gameplay and karaoke-style subtitles.
-
-## 🚀 Overview
-
-The project is structured as a modular framework, allowing for flexible implementations of LLMs, Vector Stores, and Embedding models. The core objective is to take a source document, process its content, and generate a video featuring a cloned voice narrating the content over popular background footage (e.g., Minecraft, Subway Surfers).
-
-## 📁 Project Structure
-
-```text
-BrainRotLM/
-├── config/             # Configuration and static data
-│   ├── settings.py     # Pydantic-based environment settings & validation
-│   ├── reel_style.py   # Look & feel of dialogue reels (layout, colours, motion)
-│   └── voice_data.py   # Reference texts and audio mappings for voices
-├── contracts/          # Abstract Base Classes (Interfaces)
-│   ├── llm_contract.py
-│   ├── vector_store_contract.py
-│   └── embedding_contract.py
-├── core/               # Business logic / RAG Pipeline (Placeholder)
-├── providers/          # Concrete implementations of contracts
-│   ├── llm/            # Groq, Ollama
-│   ├── vector store/   # Pinecone, ChromaDB
-│   └── embedding/      # Gemini, HuggingFace
-├── services/           # Core processing services
-│   ├── document_processor.py # PDF/PPTX ingestion and chunking
-│   ├── image_fetcher.py      # Keyword extraction, image search & preprocessing
-│   ├── qwen_tts_generator.py # Qwen3-TTS voice cloning logic
-│   └── video_generator.py    # MoviePy & FFmpeg video assembly + image overlays
-├── public/             # Static media assets
-│   └── media/
-│       ├── avatars/    # Character avatar images (michael, dwight, jim, creed)
-│       ├── images/     # Cached content images fetched from the internet
-│       ├── videos/     # Background footage (minecraft.mp4, subway_surfers.mp4)
-│       └── voices/     # Reference audio for voice cloning
-├── clones/             # Output directory for generated audio clones
-├── requirements.txt    # Python dependencies
-└── voice_cloning_tester.py # Utility to test TTS capabilities
-```
-
-## 🛠️ Key Components
-
-### 1. Document Processing (`services/document_processor.py`)
-Uses LangChain to load and split documents. Supported formats include:
-- **PDF**: via `PyPDFLoader`
-- **PPTX**: via `UnstructuredPowerPointLoader`
-- **Chunking**: Implements `RecursiveCharacterTextSplitter` for optimal context retention.
-
-### 2. Voice Generation (`services/qwen_tts_generator.py`)
-Utilizes the **Qwen3-TTS-12Hz-1.7B-Base** model for state-of-the-art voice cloning.
-- **Reference-Based**: Clones voices based on a short sample audio and corresponding reference text.
-- **Pre-configured Voices**: Includes profiles for "Michael", "Jim", "Dwight", and "Creed" from *The Office*.
-
-### 3. Image Overlay (`services/image_fetcher.py`)
-Adds visual context to the video by overlaying relevant images alongside karaoke subtitles.
-- **Keyword Extraction**: Uses **YAKE** (Yet Another Keyword Extractor) to identify key phrases from the narration text.
-- **Image Search**: Fetches relevant images from the internet via **DuckDuckGo** (no API key required).
-- **Card Preprocessing**: Uses **Pillow** to style images into white rounded-corner cards with drop shadows.
-- **Character Avatars**: Pre-generated cartoon avatars for each Office character (Michael, Dwight, Jim, Creed).
-
-### 4. Video Assembly (`services/video_generator.py`)
-The engine behind the visual output, using `MoviePy` and `FFmpeg`.
-- **Dynamic Backgrounds**: Randomly selects segments from background videos to match audio duration.
-- **Subtitles**: 
-    - Generates standard **SRT** files.
-    - Generates **ASS** files for **Karaoke-style** word-by-word highlighting (bright yellow on white).
-- **Image Compositing**: Overlays content images (top-center) and character avatars (bottom-left) using FFmpeg filter graphs.
-- **Hardcoding Subtitles**: Uses FFmpeg filters to burn subtitles directly into the video stream.
-
-### 4. Modular Providers (`providers/`)
-The system is designed to be provider-agnostic:
-- **LLM**: Support for Groq (Cloud) and Ollama (Local).
-- **Vector Store**: Support for Pinecone (Cloud) and ChromaDB (Local).
-- **Embedding**: Support for Google Gemini and HuggingFace models.
-
-## ⚙️ Setup & Configuration
-
-1. **Environment Variables**: Create a `.env` file based on the validation logic in `config/settings.py`.
-   ```env
-   ENV=LOCAL # or CLOUD
-   GROQ_API_KEY=your_key
-   PINECONE_API_KEY=your_key
-   PINECONE_INDEX_NAME=your_index
-   IMAGE_OVERLAY_ENABLED=true
-   IMAGE_CACHE_DIR="public/media/images"
-   # ... see settings.py for all options
-   ```
-
-2. **Dependencies**:
-   ```bash
-   pip install -r requirements.txt
-   ```
-   *Note: Requires FFmpeg installed on the system PATH for video/subtitle processing.*
-
-3. **Media Assets**:
-   Place background videos in `public/media/videos/` and voice samples in `public/media/voices/`.
-
-## 🔄 Workflow Summary
-
-1. **Ingest**: `DocumentProcessor` breaks down a file into searchable chunks.
-2. **Retrieve/Generate**: (Planned in `core`) LLM identifies key points or summarizes content.
-3. **Narrate**: `VoiceGenerator` produces a `.wav` file using a selected voice clone.
-4. **Fetch Visuals**: `ImageFetcher` extracts keywords, fetches a relevant image, and preprocesses it into a styled card.
-5. **Render**: `VideoGenerator` cuts a background clip, generates karaoke subtitles, burns them onto the video, composites the content image and character avatar, and merges the audio.
-
-## 🎬 Dialogue Reels (default mode)
-
-Give it **any computer-science topic** — algorithms, coding problems, operating systems,
-networking, databases, system design, ML, security — and the LLM decides everything else.
-Two Office characters talk it through: the **first** cast member asks / gets it wrong,
-the rest explain.
+Type in a computer-science topic, get back a finished short-form explainer reel (9:16,
+Instagram/TikTok ready): two characters from *The Office* talk the topic through in
+cloned voices, over gameplay footage, with diagrams, code walkthroughs, key takeaways and
+word-by-word karaoke subtitles.
 
 ```bash
-python main.py --topic "How DNS works"                                  # michael asks, dwight explains
-python main.py --topic "Virtual memory and paging" --cast jim,dwight
+python main.py --topic "How DNS works"
+```
+
+## Quick start
+
+1. **Install** (Python 3.11, NVIDIA GPU with ~6 GB VRAM for the TTS model):
+   ```bash
+   pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu126
+   pip install -r requirements.txt
+   ```
+   FFmpeg is used from `PATH` if present, otherwise the binary bundled with `imageio-ffmpeg`.
+2. **Configure** `.env`:
+   ```env
+   ENV=LOCAL
+   LLM_PROVIDER=groq          # recommended: openai/gpt-oss-120b on Groq writes the best scripts
+   GROQ_API_KEY=your_key
+   ```
+3. **Media** (not in git): gameplay in `public/media/videos/` (`minecraft.mp4`, `surfers.mp4`),
+   reference voices + avatars in `public/media/voices/` and `public/media/avatars/`.
+
+## Usage
+
+```bash
+python main.py --topic "Virtual memory and paging" --cast jim,dwight   # first cast member asks, the rest explain
 python main.py --topic "Two Sum LeetCode problem" --theme subway_surfers
-python main.py --topic "Binary search" --dry-run                        # just write + print the script
-python main.py --script-file outputs/binary_search_script.json --preview # visuals check in ~30s, no TTS
+python main.py --topic "Binary search" --dry-run                        # write + print the script only
+python main.py --script-file outputs/binary_search_script.json --preview # check visuals in ~30 s (no TTS)
 python main.py --script-file outputs/binary_search_script.json          # full render of an edited script
-python main.py --mode monologue --topic "Backpropagation" --voice dwight # old single-narrator mode
+python main.py --list                                                   # voices, themes, modes
 ```
 
-### Pipeline (`core/dialogue_pipeline.py`)
+Every run writes, to `outputs/`:
 
-1. **Write** — `core/dialogue_writer.py`: one LLM call returns speaker- and emotion-tagged
-   `<LINE>`s plus a `<VISUAL>` roughly every two lines. Saved to `outputs/<topic>_script.json`
-   so you can edit and re-render. Visual types:
-   | type | on screen |
-   |---|---|
-   | `image` | web diagram fitted into a card with a caption bar |
-   | `code` | syntax-highlighted editor window |
-   | `highlight` | the last code snippet again, with the lines being discussed lit up |
-   | `keypoint` | big takeaway headline + bullets (falls back here if an image search fails) |
-2. **Voice** — `VoiceGenerator.generate_dialogue`: each line is cloned in its speaker's voice.
-   Qwen3-TTS Base takes no style instructions, so emotion comes from the words the LLM writes,
-   per-emotion sampling (`EMOTION_PROFILES`) and pauses. Every take is transcribed by Whisper and
-   regenerated (up to 3x) if words are missing or the speaking rate is implausible.
-3. **Visuals** — `services/visual_cards.py` renders every card as a PNG with one shared style.
-4. **Render** — `services/dialogue_video.py`: one FFmpeg pass composes gameplay, cards (swipe-in
-   + whoosh), the title header, the active speaker (name tag, alternating sides, pop-up, talking
-   bob, shake on shocked lines), word-pop karaoke subtitles (`services/subtitles.py`) and audio.
+| file | what |
+|---|---|
+| `<topic>_script.json` | the script — edit it and re-render with `--script-file` |
+| `<topic>.mp4` | the reel (1080x1920, 30 fps, AAC stereo, -14 LUFS) |
+| `<topic>.report.json` | QA report: per-line takes, words heard, pace, noise; visual schedule; warnings |
 
-### Customising the look
+Logging: `-V` for debug output, `-q` for warnings only.
 
-Everything visual lives in **`config/reel_style.py`**: Instagram safe-zone layout, speaker
-colours, fonts, animation timings, music/SFX volume. Drop `.mp3`/`.wav` files into
-`public/media/music/` to get background music that automatically ducks under speech.
+## How it works
 
-### Tips
-- Script quality depends heavily on the LLM. `openai/gpt-oss-120b` on Groq works well; set
-  `LLM_PROVIDER=groq` in `.env` to use it even with `ENV=LOCAL`.
-- Use `--preview` while iterating on a script; run without it for the final reel.
-- Higher-resolution gameplay in `public/media/videos/` makes the biggest visual difference
-  (the current clips are 640x360 and get upscaled).
-- If Hugging Face downloads fail with an expired token, run `hf auth login` (cached models load
-  from the local snapshot regardless).
-
-## 📝 Usage Example (TTS + Image Overlay)
-
-```python
-from services.qwen_tts_generator import VoiceGenerator
-from services.image_fetcher import ImageFetcher
-from services.video_generator import VideoGenerator
-
-# 1. Generate audio
-vg = VoiceGenerator()
-vg.generate_audio("Identity theft is not a joke, Jim!", "dwight")
-
-# 2. Fetch and preprocess a content image
-fetcher = ImageFetcher()
-content_image = fetcher.get_content_image("Identity theft is not a joke, Jim!")
-
-# 3. Generate video with image overlay and character avatar
-video_gen = VideoGenerator('minecraft', 'temp_files/audio.wav',
-                           'Identity theft is not a joke, Jim!', voice='dwight')
-video_gen.generate_video(content_image_path=content_image)
+```text
+topic ─▶ write ─▶ review ⟲ revise ─▶ voice ─▶ visuals ─▶ render ─▶ reel + QA report
 ```
 
----
-*Created for BrainRotLM - Automating the future of short-form content.*
+1. **Write** (`core/dialogue_writer.py`) — one LLM call produces speaker/emotion-tagged lines and a
+   visual roughly every two lines. Any CS topic works: algorithms, systems, networking, databases, ML…
+2. **Review & revise** (`core/script_review.py`) — deterministic checks for length, visual pacing,
+   stub or invalid code (Python is syntax-checked), highlight ranges that don't exist and monotone
+   delivery. Problems go back to the LLM as editor's notes; the best version wins.
+3. **Voice** (`services/qwen_tts_generator.py`, `services/audio_cleanup.py`) — Qwen3-TTS voice clones.
+   References are trimmed to their most natural-paced 30 s, denoised and padded; every take is
+   denoised, checked by Whisper (all words? natural pace? nothing loud in the pauses?) and retaken
+   up to 4×; then pauses are softened, over-fast lines gently slowed and loudness matched.
+4. **Visuals** (`services/visual_cards.py`, `services/image_ranking.py`) — image search results
+   are ranked by relevance (watermarked stock sites rejected) and fitted uncropped into captioned
+   cards; code becomes an editor window whose highlighted lines walk through the solution;
+   keypoints become takeaway cards (also the fallback when an image search fails).
+5. **Render** (`services/dialogue_video.py`) — one FFmpeg pass: gameplay, cards swiping in (soft
+   whoosh), title header, the active speaker (alternating sides, pop-up, talking bob, shake on
+   shocked lines), karaoke subtitles in the speaker's colour, optional ducked music, loudness
+   normalisation.
+
+Visual types the LLM can use:
+
+| type | on screen |
+|---|---|
+| `image` | web diagram in a card with a caption bar |
+| `code` | syntax-highlighted editor window |
+| `highlight` | the last code again, with the lines being discussed lit up |
+| `keypoint` | big takeaway headline + bullets |
+
+## Project layout
+
+```text
+main.py                     CLI
+config/
+  settings.py               .env settings (pydantic)
+  reel_style.py             all look & feel: layout (Instagram safe zones), colours, motion, volumes
+  voice_data.py             reference transcripts for the voice clones
+core/
+  dialogue_pipeline.py      orchestrates write → voice → visuals → render
+  dialogue_writer.py        prompts + draft/review/revise loop
+  script_model.py           DialogueScript data model (JSON + markup round-trip)
+  script_parser.py          LLM output → DialogueScript (TTS-safe text cleaning)
+  script_review.py          quality checks that drive revisions
+  reel_report.py            QA report + stage timer
+services/
+  qwen_tts_generator.py     voice cloning with per-take QA
+  audio_cleanup.py          denoise, pause gating, pace, loudness, artifact metric
+  word_aligner.py           Whisper word timings aligned to the script
+  dialogue_audio.py         timing data + silent preview track
+  visual_cards.py           PNG cards (image, code, keypoint, title, speaker)
+  image_fetcher.py          DuckDuckGo image search + caching
+  image_ranking.py          picks the most relevant, usable search result
+  subtitles.py              word-pop karaoke (ASS)
+  sound_fx.py               generated whoosh, music lookup
+  dialogue_video.py         FFmpeg graph builder + renderer
+providers/llm/              Groq / Ollama (factory picks one)
+tests/                      unit + integration tests
+```
+
+## Customising
+
+- **Look:** everything visual is in `config/reel_style.py`.
+- **Music:** drop `.mp3`/`.wav` files into `public/media/music/`; they're ducked under speech.
+- **Voices:** quality depends on the reference clip — clean speech, natural pace, 20–60 s, with an
+  exact transcript in `config/voice_data.py`. A noisy or rapid-fire reference shows up in every line.
+
+## Tests
+
+```bash
+python -m unittest discover -s tests -t .
+```
+
+No GPU or network needed (one test renders a 5 s reel with FFmpeg). The TTS and LLM stages are
+exercised end to end by a real run; check the `.report.json` for regressions.
+
+## Legacy single-narrator mode
+
+`python main.py --mode monologue --topic "Backpropagation" --voice dwight` uses the original
+narration pipeline (`core/pipeline.py`, `services/video_generator.py`).
