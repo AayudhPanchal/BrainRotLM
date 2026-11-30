@@ -62,7 +62,8 @@ class DialogueReelPipeline:
                 judge = ImageJudge(get_llm_provider(temperature=0.0).get_model())
             except Exception as e:  # no LLM configured: keyword ranking only
                 log.warning(f"Image judge disabled ({e})")
-            self._images = ImageFetcher(cache_dir=settings.IMAGE_CACHE_DIR, judge=judge)
+            from services.image_vision import ImageVerifier
+            self._images = ImageFetcher(cache_dir=settings.IMAGE_CACHE_DIR, judge=judge, vision=ImageVerifier())
         return self._images
 
     # ------------------------------------------------------------------

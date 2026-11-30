@@ -33,3 +33,6 @@ imageio-ffmpeg==0.6.0           # bundled FFmpeg fallback when ffmpeg isn't on P
 
 # --- Optional: RAG document providers (not used by the reel pipeline) ---
 # langchain langchain-pinecone langchain-google-genai pinecone
+
+# --- Optional: visual image check (CLIP weights, ~600 MB, downloaded once) ---
+#   python -c "from huggingface_hub import hf_hub_download as d; [d('openai/clip-vit-base-patch32', f) for f in ('config.json','pytorch_model.bin','preprocessor_config.json','tokenizer.json','tokenizer_config.json','vocab.json','merges.txt','special_tokens_map.json')]"

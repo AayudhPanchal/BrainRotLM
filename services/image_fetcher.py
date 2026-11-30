@@ -25,13 +25,14 @@ class ImageFetcher:
     Character avatars are handled separately by the VideoGenerator.
     """
 
-    def __init__(self, cache_dir: str = "public/media/images", judge=None):
+    def __init__(self, cache_dir: str = "public/media/images", judge=None, vision=None):
         """
         Args:
             cache_dir: Directory to store downloaded and processed images
         """
         self.cache_dir = cache_dir
-        self.judge = judge  # optional services.image_judge.ImageJudge
+        self.judge = judge    # optional services.image_judge.ImageJudge (title check)
+        self.vision = vision  # optional services.image_vision.ImageVerifier (picture check)
         os.makedirs(self.cache_dir, exist_ok=True)
         # Never show the same picture twice in one reel: by URL and by perceptual hash
         # (many sites host identical diagrams under different URLs).
@@ -40,13 +41,14 @@ class ImageFetcher:
         
         log.info("Initialised ImageFetcher...")
 
-    def fetch_image(self, query: str, max_retries: int = 3, choose=None) -> Optional[str]:
+    def fetch_image(self, query: str, max_retries: int = 3, choose=None, concept: str = "") -> Optional[str]:
         """Fetch one relevant image from the internet using DuckDuckGo image search.
 
         Args:
             query:       Search query string.
             max_retries: Total retry attempts on rate-limit (default 3).
             choose:      Optional callable that filters/re-orders the ranked results.
+            concept:     What the picture must show (for the visual check).
 
         Returns:
             Path to the downloaded image file, or None if all attempts failed.
@@ -130,6 +132,8 @@ class ImageFetcher:
                 # Validate it's actually an image
                 with Image.open(filepath) as img:
                     img.verify()
+                if self.vision and not self.vision.accepts(filepath, concept or query):
+                    continue
                 if self._is_duplicate(filepath):
                     log.info("Skipping a picture already used in this reel")
                     continue
@@ -158,6 +162,8 @@ class ImageFetcher:
         if image_ranking.rank([meta], query) == []:
             return False
         if choose and choose([meta]) == []:
+            return False
+        if self.vision and not self.vision.accepts(path, query):
             return False
         return not self._is_duplicate(path)
 
@@ -189,7 +195,7 @@ class ImageFetcher:
             cached = [os.path.join(self.cache_dir, f"content_{safe_name}{ext}") for ext in (".jpg", ".png", ".webp")]
             choose = (lambda rs: self.judge.choose(rs, caption or query, context)) if self.judge else None
             raw = next((p for p in cached if self._cached_is_usable(p, cand, choose)), None)
-            raw = raw or self.fetch_image(cand, choose=choose)
+            raw = raw or self.fetch_image(cand, choose=choose, concept=caption or query)
             if raw:
                 card = image_card(raw, caption, os.path.join(self.cache_dir, "cards"))
                 if card:

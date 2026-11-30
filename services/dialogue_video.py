@@ -126,7 +126,8 @@ class DialogueVideoRenderer:
 
     def _background(self, g: _FilterGraph) -> str:
         g.add(
-            f"[0:v]crop=ih*9/16:ih,scale={style.FRAME_W}:{style.FRAME_H}:flags=lanczos,setsar=1,"
+            f"[0:v]crop=ih*9/16:ih,{style.BACKGROUND_CLEANUP},"
+            f"scale={style.FRAME_W}:{style.FRAME_H}:flags=lanczos,{style.BACKGROUND_SHARPEN},setsar=1,"
             f"fps={style.FPS},eq=brightness=-0.05:saturation=1.15[bg]"
         )
         return "[bg]"

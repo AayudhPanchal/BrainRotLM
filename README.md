@@ -71,7 +71,9 @@ topic ─▶ write ─▶ review ⟲ revise ─▶ voice ─▶ visuals ─▶ r
    lines gently slowed and loudness matched.
 4. **Visuals** (`services/visual_cards.py`, `services/image_ranking.py`) — image search results
    are ranked by relevance; watermarked stock sites, unrelated pictures and near-duplicates of an
-   image already in the reel are rejected. Images are fitted uncropped into captioned cards; code
+   image already in the reel are rejected. An LLM judge checks titles against the card's concept,
+   and CLIP (if its weights are cached, see requirements.txt) rejects pictures that aren't
+   explanatory figures — photos, covers, memes, ads. Images are fitted uncropped into captioned cards; code
    becomes an editor window whose highlighted lines walk through the solution; keypoints become
    takeaway cards (also the fallback when no good image exists).
 5. **Render** (`services/dialogue_video.py`) — one FFmpeg pass: gameplay, cards swiping in (soft
@@ -112,6 +114,7 @@ services/
   image_fetcher.py          DuckDuckGo image search + caching
   image_ranking.py          picks the most relevant, usable search result (+ duplicate detection)
   image_judge.py            LLM check that a result shows the card's exact concept
+  image_vision.py           CLIP check that a downloaded picture is a figure, not a photo/meme
   line_cache.py             reuse voiced lines that did not change
   subtitles.py              word-pop karaoke (ASS)
   sound_fx.py               generated whoosh, music lookup

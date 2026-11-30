@@ -29,6 +29,13 @@ SPRITE_BOTTOM = 1840    # feet sit under Instagram's caption; faces stay clear
 SPRITE_AVATAR_SIZE = 580   # avatar fits in this square
 SPRITE_SIDE_MARGIN = {"left": 30, "right": 110}  # right side clears IG's action icons
 
+# --- Background footage ---------------------------------------------------------
+# The 9:16 crop of 640x360 gameplay is only 202 px wide, so it's upscaled ~5x.
+# Denoise compression blocks before upscaling, then contrast-adaptive sharpen.
+# (Higher-resolution footage in public/media/videos is the real fix.)
+BACKGROUND_CLEANUP = "hqdn3d=2:1.5:4:3"
+BACKGROUND_SHARPEN = "cas=0.6"
+
 # --- Motion -----------------------------------------------------------------
 CARD_SLIDE_SECONDS = 0.30     # cards swipe in from the right
 SPRITE_SLIDE_SECONDS = 0.18   # speakers pop up from below
