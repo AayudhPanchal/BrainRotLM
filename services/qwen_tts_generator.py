@@ -28,6 +28,7 @@ from config.settings import settings
 from config.voice_data import ref_audio_base, ref_texts, voices
 from services import audio_cleanup, word_aligner
 from services.dialogue_audio import DialogueAudio, LineAudio
+from services.line_cache import LineCache
 from services.word_aligner import WordTiming
 
 log = logging.getLogger(__name__)
@@ -102,17 +103,32 @@ class Take:
 class VoiceGenerator:
     """Qwen3-TTS voice cloning for the Office cast."""
 
-    def __init__(self):
+    def __init__(self, use_cache: bool = True):
         self.reference_texts = ref_texts
         self.voices = voices
-        self.model = Qwen3TTSModel.from_pretrained(
-            _resolve_model_path(MODEL_ID),
-            device_map="cuda:0",
-            dtype=torch.bfloat16,
-            attn_implementation="sdpa",
-        )
+        self._model = None
         self._prompt_cache: Dict[str, list] = {}
-        log.info("Initialised VoiceGenerator (Qwen3-TTS) on cuda:0...")
+        self.cache = LineCache(os.path.join(settings.TEMP_DIR, "line_cache"), enabled=use_cache)
+
+    @property
+    def model(self) -> Qwen3TTSModel:
+        """Loaded on first use, so a fully cached re-render never touches the GPU."""
+        if self._model is None:
+            self._model = Qwen3TTSModel.from_pretrained(
+                _resolve_model_path(MODEL_ID),
+                device_map="cuda:0",
+                dtype=torch.bfloat16,
+                attn_implementation="sdpa",
+            )
+            log.info("Loaded Qwen3-TTS on cuda:0")
+        return self._model
+
+    @staticmethod
+    def _reference_id(voice: str) -> str:
+        """Changes whenever the source clip or the excerpt-selection settings change."""
+        src = ref_audio_base + voice + ".wav"
+        stat = os.stat(src)
+        return f"{voice}:{stat.st_size}:{int(stat.st_mtime)}:{REFERENCE_SECONDS}:{NATURAL_PACE}"
 
     # ------------------------------------------------------------------
     # Reference voices
@@ -340,7 +356,15 @@ class VoiceGenerator:
 
         for i, line in enumerate(lines):
             log.info(f"[{i + 1}/{len(lines)}] {line.speaker} ({line.emotion}): {line.text[:60]}")
-            audio, sr, words, qa = self.generate_line(line.text, line.speaker, line.emotion)
+            key = self.cache.key(line.text, line.speaker, line.emotion, self._reference_id(line.speaker))
+            cached = self.cache.get(key)
+            if cached:
+                audio, sr, words, qa = cached
+                qa = dict(qa, cached=True)
+                log.info("  (reused from cache)")
+            else:
+                audio, sr, words, qa = self.generate_line(line.text, line.speaker, line.emotion)
+                self.cache.put(key, audio, sr, words, qa)
             if sr_out is None:
                 sr_out = sr
                 chunks.append(np.zeros(int(sr * lead_in), dtype=np.float32))

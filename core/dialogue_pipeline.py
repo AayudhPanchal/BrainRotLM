@@ -30,7 +30,8 @@ class DialogueReelPipeline:
     """Heavy models (LLM client, TTS) are created lazily so a saved script can
     be rendered without an LLM, and a dry run never loads the TTS model."""
 
-    def __init__(self):
+    def __init__(self, reuse_voices: bool = True):
+        self.reuse_voices = reuse_voices   # reuse cached line audio when text/voice/emotion are unchanged
         self._writer: Optional[DialogueWriter] = None
         self._voice = None
         self._images = None
@@ -48,7 +49,7 @@ class DialogueReelPipeline:
     def voice(self):
         if self._voice is None:
             from services.qwen_tts_generator import VoiceGenerator
-            self._voice = VoiceGenerator()
+            self._voice = VoiceGenerator(use_cache=self.reuse_voices)
         return self._voice
 
     @property

@@ -74,6 +74,8 @@ def main():
     parser.add_argument("--max-words", type=int, default=250, help="Monologue max words")
     parser.add_argument("--min-words", type=int, default=120, help="Monologue min words")
     parser.add_argument("--dry-run", action="store_true", help="Write the script only; no audio/video")
+    parser.add_argument("--fresh-voices", action="store_true",
+                        help="Re-voice every line instead of reusing cached takes of unchanged lines")
     parser.add_argument("--preview", action="store_true",
                         help="Render with silent audio + estimated timings (seconds, not minutes) to check visuals")
     parser.add_argument("--list", "-l", action="store_true", help="List voices and themes")
@@ -88,17 +90,28 @@ def main():
         list_options()
         return
 
-    if args.mode == "dialogue":
-        run_dialogue(args, parser)
-    else:
-        run_monologue(args, parser)
+    try:
+        if args.mode == "dialogue":
+            run_dialogue(args, parser)
+        else:
+            run_monologue(args, parser)
+    except KeyboardInterrupt:
+        logging.getLogger("brainrotlm").warning("Interrupted. Finished lines are cached; re-run to continue.")
+        sys.exit(130)
+    except Exception as e:  # one clear message for users; full traceback with -V
+        log = logging.getLogger("brainrotlm")
+        log.debug("Traceback:", exc_info=True)
+        log.error(f"{type(e).__name__}: {e}")
+        if args.verbosity < 1:
+            log.error("Re-run with -V for the full traceback.")
+        sys.exit(1)
 
 
 def run_dialogue(args, parser):
     from core.dialogue_pipeline import DialogueReelPipeline
     from core.script_model import DialogueScript
 
-    pipeline = DialogueReelPipeline()
+    pipeline = DialogueReelPipeline(reuse_voices=not args.fresh_voices)
     script = None
     if args.script_file:
         script = DialogueScript.from_json(args.script_file)
