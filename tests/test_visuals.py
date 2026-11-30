@@ -82,6 +82,29 @@ class SubtitleTests(unittest.TestCase):
         self.assertIn("BEARS", events[0])
 
 
+class TalkMotionTests(unittest.TestCase):
+    """The speaker's head lifts during words and is still in pauses."""
+
+    @staticmethod
+    def evaluate(expr: str, t: float) -> float:
+        import math
+        env = {"between": lambda x, a, b: 1.0 if a <= x <= b else 0.0, "sin": math.sin, "PI": math.pi, "t": t}
+        return eval(expr, {"__builtins__": {}}, env)
+
+    def test_motion_follows_word_timings(self):
+        from services.dialogue_video import _talk_motion
+        from services.word_aligner import WordTiming
+        expr = _talk_motion([WordTiming("hello", 1.0, 1.4), WordTiming("world", 2.0, 2.5)])
+        self.assertAlmostEqual(self.evaluate(expr, 1.2), style.TALK_BOB_PX, places=3)   # mid-word peak
+        self.assertEqual(self.evaluate(expr, 1.7), 0.0)                                 # pause: still
+        self.assertGreater(self.evaluate(expr, 2.1), 0.0)
+        self.assertEqual(self.evaluate(expr, 3.0), 0.0)                                 # after the line
+
+    def test_no_words_means_no_motion(self):
+        from services.dialogue_video import _talk_motion
+        self.assertEqual(_talk_motion([]), "0")
+
+
 class RenderTests(unittest.TestCase):
     """Builds and runs the real FFmpeg graph on a 3-line preview (a few seconds)."""
 

@@ -37,12 +37,13 @@ class ImageFetcher:
     Character avatars are handled separately by the VideoGenerator.
     """
 
-    def __init__(self, cache_dir: str = "public/media/images"):
+    def __init__(self, cache_dir: str = "public/media/images", judge=None):
         """
         Args:
             cache_dir: Directory to store downloaded and processed images
         """
         self.cache_dir = cache_dir
+        self.judge = judge  # optional services.image_judge.ImageJudge
         os.makedirs(self.cache_dir, exist_ok=True)
         # Never show the same picture twice in one reel: by URL and by perceptual hash
         # (many sites host identical diagrams under different URLs).
@@ -103,12 +104,13 @@ class ImageFetcher:
         log.info(f"Extracted search query: '{query}' from text ({len(cleaned)} chars)")
         return query
 
-    def fetch_image(self, query: str, max_retries: int = 3) -> Optional[str]:
+    def fetch_image(self, query: str, max_retries: int = 3, choose=None) -> Optional[str]:
         """Fetch one relevant image from the internet using DuckDuckGo image search.
 
         Args:
             query:       Search query string.
             max_retries: Total retry attempts on rate-limit (default 3).
+            choose:      Optional callable that filters/re-orders the ranked results.
 
         Returns:
             Path to the downloaded image file, or None if all attempts failed.
@@ -144,8 +146,10 @@ class ImageFetcher:
                 else:
                     return None
 
+        if results and choose:
+            results = choose(results)
         if not results:
-            log.warning(f"No image results found for: '{query}'")
+            log.warning(f"No suitable image results for: '{query}'")
             return None
 
         # Try downloading from the results (skip failures)
@@ -288,13 +292,16 @@ class ImageFetcher:
 
         return card_image_path
 
-    def _cached_is_usable(self, path: str, query: str) -> bool:
-        """A cached download is reused only if it still passes ranking and isn't a repeat."""
+    def _cached_is_usable(self, path: str, query: str, choose=None) -> bool:
+        """A cached download is reused only if it still passes ranking (and the judge,
+        for this card) and isn't a repeat."""
         if not os.path.isfile(path) or not os.path.isfile(path + ".json"):
             return False   # no metadata (older cache): fetch again so ranking applies
         with open(path + ".json", encoding="utf-8") as f:
             meta = json.load(f)
         if image_ranking.rank([meta], query) == []:
+            return False
+        if choose and choose([meta]) == []:
             return False
         return not self._is_duplicate(path)
 
@@ -310,7 +317,7 @@ class ImageFetcher:
         self._used_hashes.append(h)
         return False
 
-    def get_visual_card(self, query: str, caption: str = "", topic: str = "") -> Optional[str]:
+    def get_visual_card(self, query: str, caption: str = "", topic: str = "", context: str = "") -> Optional[str]:
         """Fetch an image for *query* (with fallbacks) and fit it into a captioned card.
 
         Reuses a previously downloaded image for the same query, which saves
@@ -324,8 +331,9 @@ class ImageFetcher:
         for cand in dict.fromkeys(c.strip() for c in candidates if c.strip()):
             safe_name = re.sub(r'[^\w]', '_', " ".join(cand.split()[:6]))[:30]
             cached = [os.path.join(self.cache_dir, f"content_{safe_name}{ext}") for ext in (".jpg", ".png", ".webp")]
-            raw = next((p for p in cached if self._cached_is_usable(p, cand)), None)
-            raw = raw or self.fetch_image(cand)
+            choose = (lambda rs: self.judge.choose(rs, caption or query, context)) if self.judge else None
+            raw = next((p for p in cached if self._cached_is_usable(p, cand, choose)), None)
+            raw = raw or self.fetch_image(cand, choose=choose)
             if raw:
                 card = image_card(raw, caption, os.path.join(self.cache_dir, "cards"))
                 if card:

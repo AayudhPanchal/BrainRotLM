@@ -52,6 +52,21 @@ def _ease_out(progress: str) -> str:
     return f"pow(1-min(1,{progress}),3)"
 
 
+def _talk_motion(words) -> str:
+    """Head motion synced to speech: one small hop per spoken word, still in the pauses.
+
+    For each word [a, b]: lift = TALK_BOB_PX * sin(pi * (t - a) / (b - a)) while t is
+    inside the word, else 0. Summed over the line's words (they don't overlap).
+    """
+    terms = []
+    for w in words:
+        a, b = w.start, max(w.end, w.start + 0.08)
+        terms.append(f"between(t,{a:.3f},{b:.3f})*sin(PI*(t-{a:.3f})/{b - a:.3f})")
+    if not terms:
+        return "0"
+    return f"{style.TALK_BOB_PX}*({'+'.join(terms)})"
+
+
 class _FilterGraph:
     """Collects FFmpeg inputs and filter_complex statements."""
 
@@ -157,8 +172,7 @@ class DialogueVideoRenderer:
                     x += f"+if(lt(t-{s},0.4),14*sin((t-{s})*55)*(1-(t-{s})/0.4),0)"
 
                 slide_up = f"{_ease_out(f'(t-{s})/{style.SPRITE_SLIDE_SECONDS}')}*h*0.6"
-                talk_bob = f"if(lt(t,{line.end:.3f}),{style.TALK_BOB_PX}*abs(sin((t-{s})*6.5)),0)"
-                y = f"{style.SPRITE_BOTTOM}-h+{slide_up}+{talk_bob}"
+                y = f"{style.SPRITE_BOTTOM}-h+{slide_up}-({_talk_motion(line.words)})"
 
                 g.add(f"{video}{label}overlay=x='{x}':y='{y}':enable='between(t,{s},{e})'[sp{li}]")
                 video = f"[sp{li}]"

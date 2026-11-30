@@ -32,7 +32,7 @@ SPRITE_SIDE_MARGIN = {"left": 30, "right": 110}  # right side clears IG's action
 # --- Motion -----------------------------------------------------------------
 CARD_SLIDE_SECONDS = 0.30     # cards swipe in from the right
 SPRITE_SLIDE_SECONDS = 0.18   # speakers pop up from below
-TALK_BOB_PX = 9               # gentle bounce while a character talks
+TALK_BOB_PX = 10              # head lift per spoken word (motion follows the voice)
 SHAKE_EMOTIONS = {"shocked", "excited", "annoyed"}
 
 # --- Colours (RGB hex) --------------------------------------------------------

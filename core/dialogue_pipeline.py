@@ -55,7 +55,14 @@ class DialogueReelPipeline:
     def images(self):
         if self._images is None:
             from services.image_fetcher import ImageFetcher
-            self._images = ImageFetcher(cache_dir=settings.IMAGE_CACHE_DIR)
+            from services.image_judge import ImageJudge
+            judge = None
+            try:
+                from providers.llm.factory import get_llm_provider
+                judge = ImageJudge(get_llm_provider(temperature=0.0).get_model())
+            except Exception as e:  # no LLM configured: keyword ranking only
+                log.warning(f"Image judge disabled ({e})")
+            self._images = ImageFetcher(cache_dir=settings.IMAGE_CACHE_DIR, judge=judge)
         return self._images
 
     # ------------------------------------------------------------------
@@ -92,7 +99,7 @@ class DialogueReelPipeline:
                 continue
             if v.kind == "code":
                 last_code = (v.content, v.lang)
-            path = self._render_visual(v, last_code, script.topic)
+            path = self._render_visual(v, last_code, script.topic, script.lines[v.line_index].text)
             if path:
                 cards.append((v.line_index, path, v.kind != "highlight"))
 
@@ -104,7 +111,7 @@ class DialogueReelPipeline:
         log.info(f"{len(cues)} visual cards ready.")
         return cues
 
-    def _render_visual(self, v, last_code, topic: str) -> Optional[str]:
+    def _render_visual(self, v, last_code, topic: str, context: str = "") -> Optional[str]:
         from services import visual_cards
 
         out_dir = os.path.join(settings.TEMP_DIR, "cards")
@@ -121,7 +128,7 @@ class DialogueReelPipeline:
         # image: fall back to a keypoint card so the screen never goes stale
         if settings.IMAGE_OVERLAY_ENABLED:
             log.info(f"Image: '{v.content}'")
-            path = self.images.get_visual_card(v.content, v.caption, topic)
+            path = self.images.get_visual_card(v.content, v.caption, topic, context)
             if path:
                 return path
         fallback = v.caption or v.content.title()
