@@ -125,6 +125,8 @@ class DialogueReelPipeline:
             return visual_cards.code_card(code, lang, out_dir, parse_line_numbers(v.content))
         if v.kind == "keypoint":
             return visual_cards.keypoint_card(v.content, out_dir)
+        if v.kind == "flow":
+            return visual_cards.flow_card(v.content.splitlines(), v.caption, out_dir)
 
         # image: fall back to a keypoint card so the screen never goes stale
         if settings.IMAGE_OVERLAY_ENABLED:

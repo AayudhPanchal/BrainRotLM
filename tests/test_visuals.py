@@ -41,6 +41,10 @@ class CardTests(unittest.TestCase):
     def test_keypoint_card(self):
         self.assert_card(visual_cards.keypoint_card("O(n) time\nOne pass\nNo extra space", self.out))
 
+    def test_flow_card_fits_six_steps(self):
+        steps = [f"Step number {i} does a thing" for i in range(1, 7)]
+        self.assert_card(visual_cards.flow_card(steps, "Pipeline", self.out))
+
     def test_image_card_never_crops_tall_images(self):
         src = os.path.join(self.out, "tall.png")
         Image.new("RGB", (300, 1200), (200, 30, 30)).save(src)

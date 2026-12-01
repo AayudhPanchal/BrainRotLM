@@ -103,6 +103,13 @@ def _parse_visual(attrs: dict, body: str) -> Optional[Visual]:
     if kind == "keypoint":
         text = _clean_display(body)
         return Visual("keypoint", text, -1) if text else None
+    if kind == "flow":
+        # one step per line, or a single line using arrows: "A -> B -> C"
+        raw_steps = re.split(r"\s*(?:->|→|=>|⟶)\s*|\n", _clean_display(body))
+        steps = [re.sub(r"^\s*\d+[.)]\s*", "", s).strip() for s in raw_steps]
+        steps = [s for s in steps if s][:6]
+        caption = _clean_display(attrs.get("caption", ""))
+        return Visual("flow", "\n".join(steps), -1, caption=caption) if len(steps) >= 2 else None
     query = clean_spoken(body)
     # Captions often echo the search query; drop a search-only suffix word if a real label remains.
     caption = _clean_display(attrs.get("caption", ""))

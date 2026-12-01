@@ -7,6 +7,7 @@ looks like one consistent design system:
     image_card     web image fitted (never cropped) into a white card + caption bar
     code_card      editor-style window, optional highlighted lines
     keypoint_card  big takeaway headline with optional bullet lines
+    flow_card      process diagram drawn from its steps (correct by construction)
     title_pill     persistent header with the reel title
     speaker_sprite character avatar (mirrored on the right side)
 
@@ -225,6 +226,42 @@ def keypoint_card(text: str, out_dir: str) -> str:
             d.text((pad + 50, y + 30), line, font=bullet_font, fill=(240, 240, 240), anchor="lm")
             y += 60
         y += 14
+    return _save_card(card, path)
+
+
+def flow_card(steps: List[str], caption: str, out_dir: str) -> str:
+    """A process diagram drawn from its steps: numbered boxes joined by arrows, top to bottom."""
+    path = _cache_path(out_dir, "flow", tuple(steps), caption)
+    if os.path.isfile(path):
+        return path
+    steps = steps[:6]
+    pad, gap, header = 40, 34, (92 if caption else 0)
+    avail = INNER_MAX_H - pad * 2 - header
+    box_h = int(min(96, (avail - gap * (len(steps) - 1)) / len(steps)))
+    font = load_font(max(30, min(44, box_h // 2)), "text")
+    num_font = load_font(max(26, min(38, box_h // 2)), "heavy")
+    height = pad * 2 + header + len(steps) * box_h + (len(steps) - 1) * gap
+
+    card = Image.new("RGBA", (INNER_W, height), style.CARD_DARK + (255,))
+    d = ImageDraw.Draw(card)
+    accent = _hex(style.ACCENT)
+    if caption:
+        d.text((INNER_W // 2, pad + 30), caption.upper(), font=load_font(46, "heavy"), fill=accent, anchor="mm")
+
+    left, right = pad + 10, INNER_W - pad - 10
+    y = pad + header
+    for i, step in enumerate(steps):
+        d.rounded_rectangle([left, y, right, y + box_h], radius=18, fill=(40, 42, 54), outline=accent, width=3)
+        cx = left + box_h // 2 + 6
+        d.ellipse([cx - box_h * 0.3, y + box_h * 0.2, cx + box_h * 0.3, y + box_h * 0.8], fill=accent)
+        d.text((cx, y + box_h // 2), str(i + 1), font=num_font, fill=style.CARD_DARK, anchor="mm")
+        text = _wrap(step, font, right - (cx + box_h // 2) - 24)[0]
+        d.text((cx + box_h // 2 + 10, y + box_h // 2), text, font=font, fill=(240, 240, 240), anchor="lm")
+        if i < len(steps) - 1:   # arrow to the next step
+            ax, top, bottom = INNER_W // 2, y + box_h + 4, y + box_h + gap - 4
+            d.line([ax, top, ax, bottom - 10], fill=accent, width=5)
+            d.polygon([(ax - 12, bottom - 12), (ax + 12, bottom - 12), (ax, bottom)], fill=accent)
+        y += box_h + gap
     return _save_card(card, path)
 
 

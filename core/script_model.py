@@ -14,7 +14,7 @@ EMOTIONS = [
     "neutral", "excited", "confused", "annoyed", "sarcastic",
     "shocked", "proud", "nervous", "deadpan",
 ]
-VISUAL_KINDS = ["image", "code", "highlight", "keypoint"]
+VISUAL_KINDS = ["image", "code", "highlight", "keypoint", "flow"]
 
 
 @dataclass
@@ -27,7 +27,7 @@ class DialogueLine:
 @dataclass
 class Visual:
     kind: str           # one of VISUAL_KINDS
-    content: str        # image search query | code | keypoint text | highlight spec ("3-4")
+    content: str        # image query | code | keypoint text | highlight spec ("3-4") | flow steps (one per line)
     line_index: int     # appears when this line starts
     lang: str = "python"
     caption: str = ""   # image caption
@@ -83,6 +83,8 @@ class DialogueScript:
                 out.append(f'<VISUAL type="code" lang="{v.lang}">\n{v.content}\n</VISUAL>')
             elif v and v.kind == "highlight":
                 out.append(f'<VISUAL type="highlight" lines="{v.content}"></VISUAL>')
+            elif v and v.kind == "flow":
+                out.append(f'<VISUAL type="flow" caption="{v.caption}">\n{v.content}\n</VISUAL>')
             elif v:
                 out.append(f'<VISUAL type="keypoint">{v.content}</VISUAL>')
             out.append(f'<LINE speaker="{line.speaker}" emotion="{line.emotion}">{line.text}</LINE>')

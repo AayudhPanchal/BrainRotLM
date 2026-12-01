@@ -92,6 +92,7 @@ Visual types the LLM can use:
 | `code` | syntax-highlighted editor window |
 | `highlight` | the last code again, with the lines being discussed lit up |
 | `keypoint` | big takeaway headline + bullets |
+| `flow` | process diagram drawn from its steps — correct by construction |
 
 ## Project layout
 

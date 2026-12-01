@@ -54,7 +54,10 @@ def _numbered(script: DialogueScript) -> str:
     rows = ["SPOKEN LINES:"] + [f"LINE {i + 1} {line.speaker}: {line.text}" for i, line in enumerate(script.lines)]
     rows += ["", "ON-SCREEN TEXT (cards, captions, code):"]
     for k, v in enumerate(script.visuals, 1):
-        text = v.content if v.kind in ("code", "keypoint") else f"{v.caption} (image)"
+        if v.kind == "flow":
+            text = f"{v.caption}: " + " -> ".join(v.content.splitlines())
+        else:
+            text = v.content if v.kind in ("code", "keypoint") else f"{v.caption} (image)"
         if v.kind == "highlight":
             continue
         rows.append(f"VISUAL {k} [{v.kind}, shown at line {v.line_index + 1}]: " + text.replace("\n", " | "))

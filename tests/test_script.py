@@ -97,6 +97,22 @@ class MonologueTests(unittest.TestCase):
         self.assertEqual(parse_cast("Dwight"), ["dwight"])
 
 
+class FlowVisualTests(unittest.TestCase):
+
+    def test_flow_steps_parse_from_arrows_or_lines_and_round_trip(self):
+        raw = ('<VISUAL type="flow" caption="DNS lookup">1. Browser asks resolver -> Resolver asks root\n'
+               'Root names the TLD</VISUAL><LINE speaker="dwight">x</LINE>')
+        script = parse_dialogue(raw, "DNS", CAST)
+        v = script.visuals[0]
+        self.assertEqual(v.kind, "flow")
+        self.assertEqual(v.content.splitlines(), ["Browser asks resolver", "Resolver asks root", "Root names the TLD"])
+        self.assertEqual(parse_dialogue(script.to_markup(), "DNS", CAST).visuals, script.visuals)
+
+    def test_single_step_flow_is_dropped(self):
+        script = parse_dialogue('<VISUAL type="flow">Only one</VISUAL><LINE speaker="dwight">x</LINE>', "t", CAST)
+        self.assertEqual(script.visuals, [])
+
+
 class CleanSpokenTests(unittest.TestCase):
 
     def test_big_o_is_spoken(self):
