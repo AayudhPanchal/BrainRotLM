@@ -108,6 +108,12 @@ class FlowVisualTests(unittest.TestCase):
         self.assertEqual(v.content.splitlines(), ["Browser asks resolver", "Resolver asks root", "Root names the TLD"])
         self.assertEqual(parse_dialogue(script.to_markup(), "DNS", CAST).visuals, script.visuals)
 
+    def test_invented_step_tags_become_separators(self):
+        raw = ('<VISUAL type="flow"><STEP>Browser cache</STEP><STEP>OS cache</STEP><STEP>Resolver</STEP></VISUAL>'
+               '<LINE speaker="dwight">x</LINE>')
+        self.assertEqual(parse_dialogue(raw, "t", CAST).visuals[0].content.splitlines(),
+                         ["Browser cache", "OS cache", "Resolver"])
+
     def test_single_step_flow_is_dropped(self):
         script = parse_dialogue('<VISUAL type="flow">Only one</VISUAL><LINE speaker="dwight">x</LINE>', "t", CAST)
         self.assertEqual(script.visuals, [])

@@ -240,9 +240,33 @@ class DialogueWriter:
             if script.lines and len(issues) <= len(best_issues):
                 best, best_issues = script, issues
 
-        if best_issues:
-            log.warning(f"Using the best version with {len(best_issues)} minor issue(s) left.")
+        best = self._ensure_fact_checked(best, best_issues, messages, topic, cast, req)
         _ensure_opening_visual(best)
+        return best
+
+    def _ensure_fact_checked(self, best, best_issues, messages, topic, cast, req):
+        """Facts are checked even when minor structural issues remained (the loop only
+        reaches the fact check once the structure is clean). A factual fix is accepted
+        unless it makes the structure worse."""
+        if not self.fact_checker or any(i.startswith("Fact check") for i in best_issues) or not best_issues:
+            if best_issues:
+                log.warning(f"Using the best version with {len(best_issues)} issue(s) left.")
+            return best
+        findings = self.fact_checker.review(best)
+        if not findings:
+            log.warning(f"Facts check out; using the best version with {len(best_issues)} minor issue(s) left.")
+            return best
+        messages = messages + [AIMessage(content=best.to_markup()),
+                               HumanMessage(content=REVISION_REQUEST.format(
+                                   issues="\n".join(f"- {i}" for i in findings)))]
+        raw = self._invoke(messages)
+        fixed = parse_dialogue(raw, topic, cast) if raw else None
+        if fixed and fixed.lines and len(find_issues(fixed, req)) <= len(best_issues):
+            log.info("Applied fact-check corrections")
+            return fixed
+        log.warning("Fact-check corrections would have broken the structure; "
+                    "kept the previous version — review the script before publishing:\n  "
+                    + "\n  ".join(findings))
         return best
 
     # ------------------------------------------------------------------

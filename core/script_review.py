@@ -50,12 +50,15 @@ def _length_issues(script: DialogueScript, req: ScriptRequirements) -> List[str]
     out = []
     n, words = len(script.lines), script.word_count
     if n < req.min_lines:
-        out.append(f"Only {n} LINE tags; write {req.min_lines}-{req.max_lines}. Add depth "
-                   f"(a concrete example or a common mistake), not filler.")
+        add = req.min_lines - n + 1
+        out.append(f"Only {n} LINE tags: ADD {add} NEW LINE tags (so {n + add} in total). Insert them before "
+                   f"the punchline as a concrete example exchange (asker asks, explainer walks through a "
+                   f"tiny real case) and a common-mistake exchange. Keep every existing line.")
     elif n > req.max_lines:
         out.append(f"{n} LINE tags is too long; cut to at most {req.max_lines}.")
     if words < req.min_words:
-        out.append(f"Only {words} spoken words; the reel needs {req.min_words}-{req.max_words}.")
+        out.append(f"Only {words} spoken words; the reel needs {req.min_words}-{req.max_words} "
+                   f"(about {req.min_words - words} more), mostly in the explainer's lines.")
     elif words > req.max_words:
         out.append(f"{words} spoken words is too long; cut to at most {req.max_words}.")
     long_lines = [i + 1 for i, line in enumerate(script.lines) if len(line.text.split()) > 32]

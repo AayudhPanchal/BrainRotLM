@@ -105,6 +105,8 @@ def _parse_visual(attrs: dict, body: str) -> Optional[Visual]:
         return Visual("keypoint", text, -1) if text else None
     if kind == "flow":
         # one step per line, or a single line using arrows: "A -> B -> C"
+        # Models sometimes wrap steps in invented tags (<STEP>...</STEP>): treat any tag as a separator.
+        body = re.sub(r"<\s*/?\s*[A-Za-z][^>]*>", "\n", body)
         raw_steps = re.split(r"\s*(?:->|→|=>|⟶)\s*|\n", _clean_display(body))
         steps = [re.sub(r"^\s*\d+[.)]\s*", "", s).strip() for s in raw_steps]
         steps = [s for s in steps if s][:6]

@@ -60,5 +60,18 @@ class FactCheckTests(unittest.TestCase):
         self.assertTrue(issues and issues[0].startswith("Fact check"))
 
 
+class FinalFactCheckTests(unittest.TestCase):
+
+    def test_facts_are_checked_even_when_structure_issues_remain(self):
+        from core.dialogue_writer import DialogueWriter
+        from core.script_review import ScriptRequirements
+        writer = DialogueWriter.__new__(DialogueWriter)
+        writer.fact_checker = FactChecker(StubLLM("NONE"))
+        result = writer._ensure_fact_checked(SCRIPT, ["Only 2 LINE tags: ADD 11 NEW LINE tags"], [],
+                                             "t", ["michael", "dwight"], ScriptRequirements())
+        self.assertIs(result, SCRIPT)
+        self.assertEqual(writer.fact_checker.llm.calls, 1)
+
+
 if __name__ == "__main__":
     unittest.main()
