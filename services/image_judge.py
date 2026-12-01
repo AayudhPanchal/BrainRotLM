@@ -17,6 +17,8 @@ from urllib.parse import urlparse
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from providers.llm.retry import invoke_with_retry
+
 log = logging.getLogger(__name__)
 
 MAX_CANDIDATES = 6
@@ -50,7 +52,7 @@ class ImageJudge:
         listing = "\n".join(f"{i + 1}. {r.get('title', '').strip()[:120]} | {urlparse(r.get('url', '')).netloc}"
                             for i, r in enumerate(shortlist))
         try:
-            answer = self.llm.invoke([
+            answer = invoke_with_retry(self.llm, [
                 SystemMessage(content=SYSTEM),
                 HumanMessage(content=REQUEST.format(caption=caption, context=context, candidates=listing)),
             ]).content or ""

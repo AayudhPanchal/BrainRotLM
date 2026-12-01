@@ -20,6 +20,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 from contracts.llm_contract import LLM
 from core.script_model import EMOTIONS, DialogueLine, DialogueScript, Visual  # noqa: F401 (re-exported)
 from core.fact_check import FactChecker
+from providers.llm.retry import invoke_with_retry
 from core.script_parser import parse_dialogue
 from core.script_review import ScriptRequirements, find_issues
 
@@ -324,7 +325,7 @@ class DialogueWriter:
         )
 
     def _invoke(self, messages) -> str:
-        raw = self.llm.invoke(messages).content
+        raw = invoke_with_retry(self.llm, messages).content
         return raw.strip() if raw else ""
 
     def _draft(self, messages, topic: str, cast: List[str]):

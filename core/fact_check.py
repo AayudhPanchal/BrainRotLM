@@ -16,6 +16,7 @@ from typing import List
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from core.script_model import DialogueScript
+from providers.llm.retry import invoke_with_retry
 
 log = logging.getLogger(__name__)
 
@@ -82,7 +83,7 @@ class FactChecker:
 
     def review(self, script: DialogueScript) -> List[str]:
         try:
-            answer = self.llm.invoke([
+            answer = invoke_with_retry(self.llm, [
                 SystemMessage(content=SYSTEM.format(asker=script.cast[0] if len(script.cast) > 1 else "nobody")),
                 HumanMessage(content=REQUEST.format(topic=script.topic, script=_numbered(script))),
             ]).content or ""
