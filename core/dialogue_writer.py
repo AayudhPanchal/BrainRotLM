@@ -126,6 +126,11 @@ Mix the types so the viewer always sees what is being said:
   2-6 steps, one per line (max 5 words each), e.g. "Browser asks resolver",
   "Resolver asks root server", ... Use it for any process, request path,
   pipeline or sequence: it is always correct, unlike a searched image.
+- type="layers" caption="2-5 word title": a stacked diagram the video draws
+  itself, 2-6 levels top to bottom, one per line, each "Name: short detail"
+  (max 6 words), e.g. "L1 cache: ~1 ns, tiny". Use it for any hierarchy or
+  stack (memory hierarchy, OSI layers, DNS root/TLD/authoritative, cache
+  levels): always correct, unlike a searched image.
 - type="keypoint": a big on-screen takeaway. First line is a headline of at
   most 6 words; up to 3 more short bullet lines may follow. Write it like a
   slide, not speech: use digits and symbols ("O(n) time · O(n) space",
@@ -134,8 +139,10 @@ Choose the mix that best explains THIS topic:
 - Algorithms, data structures, coding problems, language features:
   1-2 images, 1 code, 2-3 highlights, 1 flow, 1-2 keypoints.
 - Systems, networking, hardware, theory, ML concepts, system design:
-  1-2 flows for the processes, 2-3 images for structures, plus 2 keypoints
-  for trade-offs or numbers. Only show code if it is REAL and useful (a real command like
+  1-2 flows for processes, 1 layers for any hierarchy, 1-2 images for
+  architectures, plus 2 keypoints for trade-offs or numbers.
+Prefer flow / layers / keypoint over a searched image whenever they can
+show the idea: they can never show the wrong thing. Only show code if it is REAL and useful (a real command like
   "dig example.com", a real SQL query, a real config) — otherwise no code.
 Never invent placeholder or toy code that doesn't actually do the thing.
 

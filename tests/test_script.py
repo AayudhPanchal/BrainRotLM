@@ -114,6 +114,15 @@ class FlowVisualTests(unittest.TestCase):
         self.assertEqual(parse_dialogue(raw, "t", CAST).visuals[0].content.splitlines(),
                          ["Browser cache", "OS cache", "Resolver"])
 
+    def test_layers_visual_parses_and_round_trips(self):
+        raw = ('<VISUAL type="layers" caption="Memory hierarchy">L1 cache: ~1 ns\nRAM: ~100 ns\nSSD: ~100 us</VISUAL>'
+               '<LINE speaker="dwight">x</LINE>')
+        script = parse_dialogue(raw, "Memory", CAST)
+        v = script.visuals[0]
+        self.assertEqual((v.kind, v.caption), ("layers", "Memory hierarchy"))
+        self.assertEqual(v.content.splitlines(), ["L1 cache: ~1 ns", "RAM: ~100 ns", "SSD: ~100 us"])
+        self.assertEqual(parse_dialogue(script.to_markup(), "Memory", CAST).visuals, script.visuals)
+
     def test_single_step_flow_is_dropped(self):
         script = parse_dialogue('<VISUAL type="flow">Only one</VISUAL><LINE speaker="dwight">x</LINE>', "t", CAST)
         self.assertEqual(script.visuals, [])

@@ -56,6 +56,8 @@ def _numbered(script: DialogueScript) -> str:
     for k, v in enumerate(script.visuals, 1):
         if v.kind == "flow":
             text = f"{v.caption}: " + " -> ".join(v.content.splitlines())
+        elif v.kind == "layers":
+            text = f"{v.caption} (top to bottom): " + " / ".join(v.content.splitlines())
         else:
             text = v.content if v.kind in ("code", "keypoint") else f"{v.caption} (image)"
         if v.kind == "highlight":

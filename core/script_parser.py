@@ -103,7 +103,7 @@ def _parse_visual(attrs: dict, body: str) -> Optional[Visual]:
     if kind == "keypoint":
         text = _clean_display(body)
         return Visual("keypoint", text, -1) if text else None
-    if kind == "flow":
+    if kind in ("flow", "layers"):
         # one step per line, or a single line using arrows: "A -> B -> C"
         # Models sometimes wrap steps in invented tags (<STEP>...</STEP>): treat any tag as a separator.
         body = re.sub(r"<\s*/?\s*[A-Za-z][^>]*>", "\n", body)
@@ -111,7 +111,7 @@ def _parse_visual(attrs: dict, body: str) -> Optional[Visual]:
         steps = [re.sub(r"^\s*\d+[.)]\s*", "", s).strip() for s in raw_steps]
         steps = [s for s in steps if s][:6]
         caption = _clean_display(attrs.get("caption", ""))
-        return Visual("flow", "\n".join(steps), -1, caption=caption) if len(steps) >= 2 else None
+        return Visual(kind, "\n".join(steps), -1, caption=caption) if len(steps) >= 2 else None
     query = clean_spoken(body)
     # Captions often echo the search query; drop a search-only suffix word if a real label remains.
     caption = _clean_display(attrs.get("caption", ""))

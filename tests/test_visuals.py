@@ -45,6 +45,10 @@ class CardTests(unittest.TestCase):
         steps = [f"Step number {i} does a thing" for i in range(1, 7)]
         self.assert_card(visual_cards.flow_card(steps, "Pipeline", self.out))
 
+    def test_layers_card_fits_six_levels(self):
+        levels = [f"Level {i}: detail number {i}" for i in range(1, 7)]
+        self.assert_card(visual_cards.layers_card(levels, "Hierarchy", self.out))
+
     def test_image_card_never_crops_tall_images(self):
         src = os.path.join(self.out, "tall.png")
         Image.new("RGB", (300, 1200), (200, 30, 30)).save(src)

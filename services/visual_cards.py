@@ -8,6 +8,7 @@ looks like one consistent design system:
     code_card      editor-style window, optional highlighted lines
     keypoint_card  big takeaway headline with optional bullet lines
     flow_card      process diagram drawn from its steps (correct by construction)
+    layers_card    hierarchy / stack drawn from its levels (correct by construction)
     title_pill     persistent header with the reel title
     speaker_sprite character avatar (mirrored on the right side)
 
@@ -262,6 +263,50 @@ def flow_card(steps: List[str], caption: str, out_dir: str) -> str:
             d.line([ax, top, ax, bottom - 10], fill=accent, width=5)
             d.polygon([(ax - 12, bottom - 12), (ax + 12, bottom - 12), (ax, bottom)], fill=accent)
         y += box_h + gap
+    return _save_card(card, path)
+
+
+def layers_card(levels: List[str], caption: str, out_dir: str) -> str:
+    """A hierarchy / stack drawn from its levels, top to bottom; 'Name: detail' splits into two columns.
+
+    Levels get progressively wider (a pyramid), the common way hierarchies are taught.
+    """
+    path = _cache_path(out_dir, "layers", tuple(levels), caption)
+    if os.path.isfile(path):
+        return path
+    levels = levels[:6]
+    pad, gap, header = 40, 14, (92 if caption else 0)
+    avail = INNER_MAX_H - pad * 2 - header
+    row_h = int(min(100, (avail - gap * (len(levels) - 1)) / len(levels)))
+    name_font = load_font(max(30, min(42, row_h // 2)), "heavy")
+    detail_font = load_font(max(26, min(34, row_h // 2 - 6)), "text")
+    height = pad * 2 + header + len(levels) * row_h + (len(levels) - 1) * gap
+
+    card = Image.new("RGBA", (INNER_W, height), style.CARD_DARK + (255,))
+    d = ImageDraw.Draw(card)
+    accent = _hex(style.ACCENT)
+    if caption:
+        d.text((INNER_W // 2, pad + 30), caption.upper(), font=load_font(46, "heavy"), fill=accent, anchor="mm")
+
+    full_w = INNER_W - pad * 2
+    y = pad + header
+    for i, level in enumerate(levels):
+        name, _, detail = level.partition(":")
+        width = int(full_w * (0.55 + 0.45 * i / max(1, len(levels) - 1))) if len(levels) > 1 else full_w
+        left = (INNER_W - width) // 2
+        shade = 46 + i * 8
+        d.rounded_rectangle([left, y, left + width, y + row_h], radius=16,
+                            fill=(shade, shade + 2, shade + 12), outline=accent, width=3)
+        text_w = width - 40
+        if detail.strip():
+            d.text((left + 20, y + row_h // 2), _wrap(name.strip(), name_font, text_w // 2)[0],
+                   font=name_font, fill=accent, anchor="lm")
+            d.text((left + width - 20, y + row_h // 2), _wrap(detail.strip(), detail_font, text_w // 2)[0],
+                   font=detail_font, fill=(235, 235, 235), anchor="rm")
+        else:
+            d.text((INNER_W // 2, y + row_h // 2), _wrap(name.strip(), name_font, text_w)[0],
+                   font=name_font, fill=accent, anchor="mm")
+        y += row_h + gap
     return _save_card(card, path)
 
 

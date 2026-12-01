@@ -14,7 +14,7 @@ EMOTIONS = [
     "neutral", "excited", "confused", "annoyed", "sarcastic",
     "shocked", "proud", "nervous", "deadpan",
 ]
-VISUAL_KINDS = ["image", "code", "highlight", "keypoint", "flow"]
+VISUAL_KINDS = ["image", "code", "highlight", "keypoint", "flow", "layers"]
 
 
 @dataclass
@@ -83,8 +83,8 @@ class DialogueScript:
                 out.append(f'<VISUAL type="code" lang="{v.lang}">\n{v.content}\n</VISUAL>')
             elif v and v.kind == "highlight":
                 out.append(f'<VISUAL type="highlight" lines="{v.content}"></VISUAL>')
-            elif v and v.kind == "flow":
-                out.append(f'<VISUAL type="flow" caption="{v.caption}">\n{v.content}\n</VISUAL>')
+            elif v and v.kind in ("flow", "layers"):
+                out.append(f'<VISUAL type="{v.kind}" caption="{v.caption}">\n{v.content}\n</VISUAL>')
             elif v:
                 out.append(f'<VISUAL type="keypoint">{v.content}</VISUAL>')
             out.append(f'<LINE speaker="{line.speaker}" emotion="{line.emotion}">{line.text}</LINE>')

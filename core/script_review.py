@@ -19,7 +19,7 @@ _SYNTAX_CHECKERS = {
 }
 
 MAX_LINES_PER_VISUAL = 3
-MAX_WORDS_PER_VISUAL = 34     # ~12 s at a natural ~2.8 words/s
+MAX_WORDS_PER_VISUAL = 30     # ~11 s at a natural ~2.8 words/s (34 still let a 13 s card through)
 MAX_SAME_EMOTION_RUN = 2
 MAX_ASKER_SHARE = 0.42        # the asker reacts and questions; explainers carry the content
 MAX_ASKER_STATEMENTS = 1      # long non-question asker lines allowed (e.g. the final recap)
