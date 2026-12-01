@@ -123,11 +123,11 @@ Mix the types so the viewer always sees what is being said:
   numbers highlighted, while those lines are being explained. Use two or three
   of these after a code visual to walk through it. Body is empty.
 - type="flow" caption="2-5 word title": a diagram the video draws itself from
-  2-6 steps, one per line (max 5 words each), e.g. "Browser asks resolver",
+  2-8 steps, one per line (max 5 words each), ALL of them, e.g. "Browser asks resolver",
   "Resolver asks root server", ... Use it for any process, request path,
   pipeline or sequence: it is always correct, unlike a searched image.
 - type="layers" caption="2-5 word title": a stacked diagram the video draws
-  itself, 2-6 levels top to bottom, one per line, each "Name: short detail"
+  itself, 2-8 levels top to bottom (every level — never skip one), one per line, each "Name: short detail"
   (max 6 words), e.g. "L1 cache: ~1 ns, tiny". Use it for any hierarchy or
   stack (memory hierarchy, OSI layers, DNS root/TLD/authoritative, cache
   levels): always correct, unlike a searched image.

@@ -15,6 +15,7 @@ EMOTIONS = [
     "shocked", "proud", "nervous", "deadpan",
 ]
 VISUAL_KINDS = ["image", "code", "highlight", "keypoint", "flow", "layers"]
+MAX_DIAGRAM_STEPS = 8   # flow/layers cards fit up to 8 rows (OSI has 7)
 
 
 @dataclass

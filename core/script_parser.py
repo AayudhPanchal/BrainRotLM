@@ -109,7 +109,7 @@ def _parse_visual(attrs: dict, body: str) -> Optional[Visual]:
         body = re.sub(r"<\s*/?\s*[A-Za-z][^>]*>", "\n", body)
         raw_steps = re.split(r"\s*(?:->|→|=>|⟶)\s*|\n", _clean_display(body))
         steps = [re.sub(r"^\s*\d+[.)]\s*", "", s).strip() for s in raw_steps]
-        steps = [s for s in steps if s][:6]
+        steps = [s for s in steps if s]
         caption = _clean_display(attrs.get("caption", ""))
         return Visual(kind, "\n".join(steps), -1, caption=caption) if len(steps) >= 2 else None
     query = clean_spoken(body)

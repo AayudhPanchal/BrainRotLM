@@ -123,6 +123,16 @@ class FlowVisualTests(unittest.TestCase):
         self.assertEqual(v.content.splitlines(), ["L1 cache: ~1 ns", "RAM: ~100 ns", "SSD: ~100 us"])
         self.assertEqual(parse_dialogue(script.to_markup(), "Memory", CAST).visuals, script.visuals)
 
+    def test_seven_layer_stack_keeps_every_layer(self):
+        layers = ["Application", "Presentation", "Session", "Transport", "Network", "Data Link", "Physical"]
+        raw = '<VISUAL type="layers">' + " -> ".join(layers) + '</VISUAL><LINE speaker="dwight">x</LINE>'
+        self.assertEqual(parse_dialogue(raw, "OSI", CAST).visuals[0].content.splitlines(), layers)
+
+    def test_too_many_steps_go_back_for_revision_instead_of_being_cut(self):
+        script = make_script()
+        script.visuals[1] = Visual("flow", "\n".join(f"step {i}" for i in range(10)), script.visuals[1].line_index)
+        self.assertTrue(any("never drop one" in i for i in find_issues(script, ReviewTests.REQ)))
+
     def test_single_step_flow_is_dropped(self):
         script = parse_dialogue('<VISUAL type="flow">Only one</VISUAL><LINE speaker="dwight">x</LINE>', "t", CAST)
         self.assertEqual(script.visuals, [])

@@ -24,6 +24,7 @@ from typing import List, Optional, Sequence
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from config import reel_style as style
+from core.script_model import MAX_DIAGRAM_STEPS
 
 log = logging.getLogger(__name__)
 
@@ -235,7 +236,7 @@ def flow_card(steps: List[str], caption: str, out_dir: str) -> str:
     path = _cache_path(out_dir, "flow", tuple(steps), caption)
     if os.path.isfile(path):
         return path
-    steps = steps[:6]
+    steps = steps[:MAX_DIAGRAM_STEPS]   # review rejects longer; never reached in practice
     pad, gap, header = 40, 34, (92 if caption else 0)
     avail = INNER_MAX_H - pad * 2 - header
     box_h = int(min(96, (avail - gap * (len(steps) - 1)) / len(steps)))
@@ -274,7 +275,7 @@ def layers_card(levels: List[str], caption: str, out_dir: str) -> str:
     path = _cache_path(out_dir, "layers", tuple(levels), caption)
     if os.path.isfile(path):
         return path
-    levels = levels[:6]
+    levels = levels[:MAX_DIAGRAM_STEPS]
     pad, gap, header = 40, 14, (92 if caption else 0)
     avail = INNER_MAX_H - pad * 2 - header
     row_h = int(min(100, (avail - gap * (len(levels) - 1)) / len(levels)))

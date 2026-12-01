@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 from typing import List
 
-from core.script_model import DialogueScript, parse_line_numbers
+from core.script_model import MAX_DIAGRAM_STEPS, DialogueScript, parse_line_numbers
 
 # Languages whose syntax we can verify locally.
 _SYNTAX_CHECKERS = {
@@ -80,6 +80,9 @@ def _visual_issues(script: DialogueScript, req: ScriptRequirements) -> List[str]
             out.append(f"One VISUAL stays on screen for about {stale} spoken words (~{stale / 2.8:.0f} s); "
                        f"add another VISUAL inside that stretch.")
     for v in script.visuals:
+        if v.kind in ("flow", "layers") and len(v.content.splitlines()) > MAX_DIAGRAM_STEPS:
+            out.append(f"A {v.kind} VISUAL has {len(v.content.splitlines())} steps; the card fits "
+                       f"{MAX_DIAGRAM_STEPS}. Merge steps or split it into two VISUALs (never drop one).")
         query = re.sub(r"\s+(diagram|flowchart|visualization|infographic|architecture|formula)$", "",
                        v.content.strip(), flags=re.I)
         if v.kind == "image" and v.caption and v.caption.strip().lower() == query.lower():
