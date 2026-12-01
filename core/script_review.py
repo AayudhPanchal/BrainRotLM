@@ -34,6 +34,7 @@ class ScriptRequirements:
     max_words: int = 230
     min_visuals: int = 7
     max_visuals: int = 11
+    allow_images: bool = True     # False = drawn visuals only (flow/layers/code/keypoint)
 
 
 def find_issues(script: DialogueScript, req: ScriptRequirements) -> List[str]:
@@ -69,6 +70,10 @@ def _length_issues(script: DialogueScript, req: ScriptRequirements) -> List[str]
 
 def _visual_issues(script: DialogueScript, req: ScriptRequirements) -> List[str]:
     out = []
+    images = [v for v in script.visuals if v.kind == "image"]
+    if images and not req.allow_images:
+        out.append(f"{len(images)} image VISUAL(s) used, but this reel allows only drawn visuals: replace each "
+                   f"with a flow, layers or keypoint VISUAL that shows the same idea.")
     if len(script.visuals) < req.min_visuals:
         out.append(f"Only {len(script.visuals)} VISUAL tags; add more so there are {req.min_visuals}-{req.max_visuals}.")
     if script.longest_visual_gap > MAX_LINES_PER_VISUAL:

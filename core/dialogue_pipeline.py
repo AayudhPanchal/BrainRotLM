@@ -29,7 +29,8 @@ class DialogueReelPipeline:
     """Heavy models (LLM client, TTS) are created lazily so a saved script can
     be rendered without an LLM, and a dry run never loads the TTS model."""
 
-    def __init__(self, reuse_voices: bool = True):
+    def __init__(self, reuse_voices: bool = True, drawn_visuals_only: bool = False):
+        self.drawn_visuals_only = drawn_visuals_only   # no web image search at all
         self.reuse_voices = reuse_voices   # reuse cached line audio when text/voice/emotion are unchanged
         self._writer: Optional[DialogueWriter] = None
         self._voice = None
@@ -68,10 +69,10 @@ class DialogueReelPipeline:
 
     # ------------------------------------------------------------------
 
-    @staticmethod
-    def requirements_for(lines: int) -> ScriptRequirements:
+    def requirements_for(self, lines: int) -> ScriptRequirements:
         """Script targets for a reel of about `lines` lines (~one visual per two lines)."""
         return ScriptRequirements(
+            allow_images=not self.drawn_visuals_only,
             min_lines=max(6, lines - 2), max_lines=lines + 3,
             min_words=max(60, lines * 10), max_words=lines * 16,
             min_visuals=max(4, lines // 2), max_visuals=lines // 2 + 4,
@@ -131,7 +132,7 @@ class DialogueReelPipeline:
             return visual_cards.layers_card(v.content.splitlines(), v.caption, out_dir)
 
         # image: fall back to a keypoint card so the screen never goes stale
-        if settings.IMAGE_OVERLAY_ENABLED:
+        if settings.IMAGE_OVERLAY_ENABLED and not self.drawn_visuals_only:
             log.info(f"Image: '{v.content}'")
             path = self.images.get_visual_card(v.content, v.caption, topic, context)
             if path:

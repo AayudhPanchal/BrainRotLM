@@ -74,6 +74,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--theme", default="minecraft", choices=AVAILABLE_THEMES)
     parser.add_argument("--output", "-o", help="Output MP4 path (default: outputs/<topic>.mp4)")
     parser.add_argument("--dry-run", action="store_true", help="Write the script only; no audio/video")
+    parser.add_argument("--drawn-visuals-only", action="store_true",
+                        help="Never use searched images: every card is drawn (flow/layers/code/keypoint), "
+                             "so no picture can show the wrong thing")
     parser.add_argument("--fresh-voices", action="store_true",
                         help="Re-voice every line instead of reusing cached takes of unchanged lines")
     parser.add_argument("--preview", action="store_true",
@@ -91,7 +94,8 @@ def run(args, parser) -> None:
     from core.script_model import DialogueScript
 
     cast = [args.voice] if args.mode == "monologue" else args.cast
-    pipeline = DialogueReelPipeline(reuse_voices=not args.fresh_voices)
+    pipeline = DialogueReelPipeline(reuse_voices=not args.fresh_voices,
+                                    drawn_visuals_only=args.drawn_visuals_only)
     script = None
     if args.script_file:
         script = DialogueScript.from_json(args.script_file)

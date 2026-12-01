@@ -37,6 +37,7 @@ python main.py --topic "Binary search" --dry-run                        # write 
 python main.py --script-file outputs/binary_search_script.json --preview # check visuals in ~30 s (no TTS)
 python main.py --script-file outputs/binary_search_script.json          # full render of an edited script
 python main.py --topic "Garbage collection" --cast dwight             # one narrator (monologue)
+python main.py --topic "Virtual memory" --drawn-visuals-only             # no web images: every card is drawn
 python main.py --list                                                   # voices, themes, cast
 ```
 

@@ -196,6 +196,13 @@ MONOLOGUE_ROLES = """\
   analogy and a concrete example. Every LINE uses speaker="{narrator}"."""
 
 
+DRAWN_ONLY_RULE = """
+DRAWN VISUALS ONLY: do NOT use type="image" at all. Show every idea with
+type="flow", "layers", "code", "highlight" or "keypoint" — the video draws
+those itself, so they are always correct.
+"""
+
+
 REVISION_REQUEST = """\
 You are now the script editor. An automatic review of your draft found these problems:
 
@@ -227,7 +234,10 @@ class DialogueWriter:
     def generate(self, topic: str, cast: List[str], req: Optional[ScriptRequirements] = None) -> DialogueScript:
         req = req or ScriptRequirements()
         cast = self._validate_cast(cast)
-        messages = [SystemMessage(content=self._system_prompt(cast, req)), HumanMessage(content=f"Topic: {topic}")]
+        system = self._system_prompt(cast, req)
+        if not req.allow_images:
+            system += DRAWN_ONLY_RULE
+        messages = [SystemMessage(content=system), HumanMessage(content=f"Topic: {topic}")]
 
         script, raw = self._draft(messages, topic, cast)
         issues = self._review(script, req)

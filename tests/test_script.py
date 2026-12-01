@@ -233,6 +233,19 @@ class ReviewTests(unittest.TestCase):
         self.assertTrue(any("speaks" in i and "asker" in i for i in issues))
         self.assertTrue(any("explains things" in i for i in issues))
 
+    def test_drawn_only_reels_reject_searched_images(self):
+        from dataclasses import replace
+        drawn_only = replace(self.REQ, allow_images=False)
+        issues = find_issues(make_script(), drawn_only)
+        self.assertTrue(any("only drawn visuals" in i for i in issues))
+        self.assertFalse(any("only drawn visuals" in i for i in find_issues(make_script(), self.REQ)))
+
+    def test_drawn_only_prompt_and_pipeline_requirements(self):
+        from core.dialogue_pipeline import DialogueReelPipeline
+        pipeline = DialogueReelPipeline(drawn_visuals_only=True)
+        self.assertFalse(pipeline.requirements_for(14).allow_images)
+        self.assertTrue(DialogueReelPipeline().requirements_for(14).allow_images)
+
     def test_caption_equal_to_query(self):
         script = make_script()
         script.visuals[0].caption = "Hash map bucket"
