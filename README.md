@@ -143,5 +143,19 @@ tests/                      unit + integration tests
 python scripts/check.py        # lint + all tests; run before every commit
 ```
 
+End-to-end quality over many topics (renders each with a rotating cast, summarises the QA
+reports into `outputs/evaluation.json`, exits non-zero if any reel fails or has an
+unshippable line):
+
+```bash
+python scripts/evaluate.py "How DNS works" "Binary search" "How a mutex works"
+python scripts/evaluate.py --file topics.txt --preview   # fast visual-only pass
+```
+
+LLM budget: each reel makes ~5-10 calls (draft, revisions, fact check, image judge), roughly
+15-20k tokens with `gpt-oss-120b`. Groq's free tier allows 200k tokens/day, i.e. about 10
+reels; rate limits are waited out automatically when short, otherwise the run stops with a
+clear message (voice lines stay cached).
+
 No GPU or network needed (one test renders a 5 s reel with FFmpeg). The TTS and LLM stages are
 exercised end to end by a real run; check the `.report.json` for regressions.
