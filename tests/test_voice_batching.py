@@ -80,6 +80,12 @@ class VoiceLinesTests(unittest.TestCase):
         self.assertIsNone(self.vg.cache.get(self.vg._cache_key(lines[0])))
         self.assertIsNotNone(self.vg.cache.get(self.vg._cache_key(lines[1])))   # good lines kept
 
+    def test_pace_only_failures_never_switch_to_rescue_mode(self):
+        lines = [Line("dwight", "neutral", "fast line here")]
+        self.run_with(lines, lambda n, items: [take(rate=6.0) for _ in items])
+        self.assertEqual(len(self.calls), 4)
+        self.assertFalse(any(rescue for *_, rescue in self.calls))
+
     def test_unchanged_lines_come_from_cache(self):
         lines = [Line("jim", "neutral", "hello there")]
         self.run_with(lines, lambda n, items: [take() for _ in items])

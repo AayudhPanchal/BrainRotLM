@@ -61,7 +61,7 @@ _EXCLAIM = {"excited", "shocked", "annoyed", "proud"}
 
 # Take QA thresholds
 MIN_WORDS_HEARD = 0.85      # fraction of script words Whisper must hear
-RATE_RANGE = (1.6, 4.6)     # words/s of the raw take; phrase pauses are added afterwards
+RATE_RANGE = (1.6, 5.0)     # raw words/s; natural_pace slows up to 22%, so 5.0 ends at <=3.9
 MAX_ARTIFACT_DB = -7.0      # loudest sound inside pauses vs speech (breaths ~-10, stray words ~0)
 SPEECH_LEVEL_DB = -20.0     # every line is matched to this speech RMS
 MAX_ATTEMPTS = 4
@@ -114,6 +114,13 @@ class Take:
         rate_penalty = 0.0 if RATE_RANGE[0] <= self.rate <= RATE_RANGE[1] else 0.5
         artifact_penalty = max(0.0, self.artifact_db - MAX_ARTIFACT_DB) / 20
         return self.words_heard - rate_penalty - artifact_penalty
+
+    @property
+    def only_misses_pace(self) -> bool:
+        """Every word was heard and the pauses are clean; only the speed was off."""
+        n = max(1, len(self.words))
+        return (self.words_heard >= min(MIN_WORDS_HEARD, 1 - 2 / n)
+                and self.artifact_db <= MAX_ARTIFACT_DB)
 
     @property
     def only_misses_words(self) -> bool:
@@ -415,7 +422,9 @@ class VoiceGenerator:
                 break
             groups: Dict[Tuple[str, str, bool], List[int]] = {}
             for i in pending:
-                if attempt >= RESCUE_FROM_ROUND:
+                # Rescue mode trades some character fidelity for robustness, so it is only
+                # for intelligibility problems (missing words / junk), never for pace alone.
+                if attempt >= RESCUE_FROM_ROUND and i in best and not best[i].only_misses_pace:
                     rescue[i] = True
                 key = (lines[i].speaker, self._profile(lines[i].emotion)[0], rescue.get(i, False))
                 groups.setdefault(key, []).append(i)
