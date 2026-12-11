@@ -1,1 +1,0 @@
-This folder defines all of the standard interfaces / abstract base classes

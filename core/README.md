@@ -1,1 +1,0 @@
-This folder contains the actual business logic of the application, here the RAG Pipeline.
