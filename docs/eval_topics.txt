@@ -1,0 +1,13 @@
+# CS topics for scripts/evaluate.py --dry-run (docs/eval_results.json)
+Binary search
+How hash tables work
+The TCP three-way handshake
+How HTTPS encryption works
+What is a deadlock
+How garbage collection works
+Big O notation
+How CPU caches work
+Recursion and the call stack
+How Git branches work
+What is a race condition
+How public key cryptography works
