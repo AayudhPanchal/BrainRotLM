@@ -8,7 +8,7 @@
 # --- LLM (script writing) ---
 langchain-core==1.3.2
 langchain-ollama==1.2.0          # local LLM (Ollama), the default
-langchain-groq                   # optional cloud LLM (LLM_PROVIDER=groq)
+langchain-groq==1.1.2            # optional cloud LLM (LLM_PROVIDER=groq)
 
 # --- Configuration ---
 pydantic==2.13.3
@@ -34,4 +34,8 @@ imageio-ffmpeg==0.6.0           # bundled FFmpeg fallback when ffmpeg isn't on P
 # --- Model weights (TTS, Whisper, CLIP, SDXL-Turbo) ---
 #   python scripts/download_models.py        and        ollama pull qwen3:14b
 
-psutil
+# --- System ---
+psutil==7.2.2                   # RAM guard while the voice models load
+
+# --- Optional: scripts/benchmark.py speaker (ECAPA speaker similarity, CPU) ---
+#   pip install speechbrain==1.1.2
