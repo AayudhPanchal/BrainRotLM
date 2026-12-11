@@ -4,7 +4,7 @@ Comedy and character review: a head writer's punch-ups, applied line by line.
 The fact checker makes sure a script is right; this makes sure it is worth watching.
 A separate call, with a comedy-writer persona, reads the finished script against the
 cast's personas and names the few lines that are flat, generic or out of character,
-each with a funnier, in-character replacement.
+each with a funnier, in-character replacement, as structured output (PunchUpAnswer).
 
 The replacements are swapped into those lines directly (speaker, emotion and visuals
 stay as they are). Asking the model to rewrite the whole script instead broke its
@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from typing import List, Sequence
 
 from langchain_core.messages import HumanMessage, SystemMessage
+from pydantic import BaseModel, Field
 
 from config.characters import CHARACTERS
 from core.script_model import DialogueScript
@@ -54,11 +55,22 @@ Topic: {topic}
 {script}
 
 {must_fix}Name the {max_punch_ups} weakest lines at most: generic, flat, or out of character.
-For each, write the replacement line that is funnier and more in character.
-Exactly this form, one per line:
-LINE <number>: <why it is weak> -> <the replacement line, words only>
+For each, give its LINE number, why it is weak, and the replacement line that is
+funnier and more in character (the spoken words only).
 Stay within each line's word limit, shown next to it: a longer replacement is thrown away.
-Reply NONE if every line already lands."""
+Return no punch-ups if every line already lands."""
+
+
+class Rewrite(BaseModel):
+    """One weak line and its replacement."""
+    line: int = Field(description="The LINE number as shown in the script")
+    why_weak: str
+    replacement: str = Field(description="The new line: spoken words only, no name label, no quotes")
+
+
+class PunchUpAnswer(BaseModel):
+    """The head writer's punch-ups; none if every line already lands."""
+    rewrites: List[Rewrite] = Field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -68,16 +80,13 @@ class PunchUp:
     replacement: str
 
 
-def parse_punch_ups(answer: str) -> List[PunchUp]:
+def usable_punch_ups(answer: PunchUpAnswer) -> List[PunchUp]:
+    """The answer's rewrites as punch-ups, cleaned of labels and quotes, at most MAX_PUNCH_UPS."""
     punch_ups = []
-    for row in answer.splitlines():
-        match = re.match(r"^\W*LINE\s*(\d+)\s*:\s*(.*?)\s*->\s*(.+)$", row.strip(), re.I)
-        if not match:
-            continue
-        number, reason, replacement = int(match.group(1)), match.group(2), match.group(3)
-        replacement = _spoken_replacement(replacement)
+    for rewrite in answer.rewrites:
+        replacement = _spoken_replacement(rewrite.replacement)
         if replacement:
-            punch_ups.append(PunchUp(number, reason, replacement))
+            punch_ups.append(PunchUp(rewrite.line, rewrite.why_weak, replacement))
     return punch_ups[:MAX_PUNCH_UPS]
 
 
@@ -133,15 +142,15 @@ class ComedyEditor:
         lines = _numbered_with_limits(script)
         known = "".join(f"MUST FIX: {problem}\n" for problem in must_fix)
         try:
-            answer = invoke_with_retry(self.llm, [
+            answer = invoke_with_retry(self.llm.with_structured_output(PunchUpAnswer), [
                 SystemMessage(content=SYSTEM.format(cast=cast)),
                 HumanMessage(content=REQUEST.format(topic=script.topic, script=lines, must_fix=known,
                                                     max_punch_ups=MAX_PUNCH_UPS)),
-            ]).content or ""
+            ])
         except Exception as e:
             log.warning(f"Comedy review unavailable ({e}); skipping")
             return []
-        punch_ups = parse_punch_ups(answer)
+        punch_ups = usable_punch_ups(answer)
         log.info(f"Comedy review: {len(punch_ups)} punch-up(s)")
         for punch_up in punch_ups:
             log.info(f"  - line {punch_up.line_number} ({punch_up.reason}): {punch_up.replacement}")

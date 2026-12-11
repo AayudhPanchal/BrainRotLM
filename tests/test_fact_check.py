@@ -1,21 +1,10 @@
-"""Fact check: finding parsing, fail-open, and its place in the writer's review."""
+"""Fact check: structured verdicts, fail-open, and its place in the writer's review."""
 
 import unittest
-from types import SimpleNamespace
 
-from core.fact_check import FactChecker, parse_findings
+from core.fact_check import FactChecker, real_problems
 from core.script_model import DialogueLine, DialogueScript
-
-
-class StubLLM:
-    def __init__(self, answer=None, error=None):
-        self.answer, self.error, self.calls = answer, error, 0
-
-    def invoke(self, messages):
-        self.calls += 1
-        if self.error:
-            raise self.error
-        return SimpleNamespace(content=self.answer)
+from tests.fake_llm import NO_FINDINGS, ScriptedLLM, findings
 
 
 SCRIPT = DialogueScript("Binary search", ["rex", "otto"], "T",
@@ -25,12 +14,13 @@ SCRIPT = DialogueScript("Binary search", ["rex", "otto"], "T",
 
 class FactCheckTests(unittest.TestCase):
 
-    def test_findings_are_parsed(self):
-        answer = ("Here are the problems:\n- LINE 2: says O of n squared -> binary search is O of log n\n"
-                  "VISUAL: caption says linear -> logarithmic\nSome chatter without format")
-        findings = parse_findings(answer)
-        self.assertEqual(len(findings), 2)
-        self.assertIn("LINE 2", findings[0])
+    def test_findings_become_editor_notes(self):
+        verdict = findings(("LINE", 2, "says O of n squared", "binary search is O of log n"),
+                           ("VISUAL", 1, "caption says linear", "logarithmic"))
+        llm = ScriptedLLM(verdict)
+        notes = FactChecker(llm).review(SCRIPT)
+        self.assertEqual(notes, ["Fact check — LINE 2: says O of n squared -> binary search is O of log n",
+                                 "Fact check — VISUAL 1: caption says linear -> logarithmic"])
 
     def test_visuals_get_their_own_numbered_section(self):
         from core.fact_check import _numbered
@@ -42,16 +32,16 @@ class FactCheckTests(unittest.TestCase):
         self.assertIn("VISUAL 1 [keypoint, shown at line 2]: Sorting is O(1)", text)
 
     def test_none_means_no_findings(self):
-        self.assertEqual(FactChecker(StubLLM("NONE")).review(SCRIPT), [])
+        self.assertEqual(FactChecker(ScriptedLLM(NO_FINDINGS)).review(SCRIPT), [])
 
     def test_llm_failure_fails_open(self):
-        self.assertEqual(FactChecker(StubLLM(error=RuntimeError("down"))).review(SCRIPT), [])
+        self.assertEqual(FactChecker(ScriptedLLM(error=RuntimeError("down"))).review(SCRIPT), [])
 
     def test_writer_runs_fact_check_only_when_structure_is_clean(self):
         from core.dialogue_writer import DialogueWriter
         from core.script_review import ScriptRequirements
         writer = DialogueWriter.__new__(DialogueWriter)
-        writer.fact_checker = FactChecker(StubLLM("LINE 2: wrong -> right"))
+        writer.fact_checker = FactChecker(ScriptedLLM(findings(("LINE", 2, "wrong", "right"))))
         strict = ScriptRequirements(min_lines=12)
         self.assertNotIn("Fact check", " ".join(writer._review(SCRIPT, strict)))     # structure first
         self.assertEqual(writer.fact_checker.llm.calls, 0)
@@ -62,12 +52,12 @@ class FactCheckTests(unittest.TestCase):
 
 class ReviewerInputTests(unittest.TestCase):
 
-    def test_rows_that_say_the_item_is_fine_are_not_findings(self):
-        answer = ("VISUAL 3: Predicts next word -> This is correct and not misleading.\n"
-                  "LINE 8: That's what she said. -> This is a joke and not a technical explanation.\n"
-                  "LINE 12: Sometimes wrong -> This is correct, but could be more precise.\n"
-                  "LINE 2: O of n squared -> binary search is O of log n")
-        self.assertEqual(len(parse_findings(answer)), 1)
+    def test_findings_that_say_the_item_is_fine_are_dropped(self):
+        verdict = findings(("VISUAL", 3, "Predicts next word", "This is correct and not misleading."),
+                           ("LINE", 8, "That's what she said.", "This is a joke and not a technical explanation."),
+                           ("LINE", 12, "Sometimes wrong", "This is correct, but could be more precise."),
+                           ("LINE", 2, "O of n squared", "binary search is O of log n"))
+        self.assertEqual(len(real_problems(verdict)), 1)
 
     def test_asker_lines_are_marked_and_pictures_only_show_their_caption(self):
         from core.fact_check import _numbered
@@ -101,7 +91,7 @@ class FinalFactCheckTests(unittest.TestCase):
         from core.dialogue_writer import DialogueWriter
         from core.script_review import ScriptRequirements
         writer = DialogueWriter.__new__(DialogueWriter)
-        writer.fact_checker = FactChecker(StubLLM("NONE"))
+        writer.fact_checker = FactChecker(ScriptedLLM(NO_FINDINGS))
         result = writer._ensure_fact_checked(SCRIPT, ["Only 2 LINE tags: ADD 11 NEW LINE tags"], False,
                                              ScriptRequirements(), "system")
         self.assertIs(result, SCRIPT)
@@ -111,7 +101,7 @@ class FinalFactCheckTests(unittest.TestCase):
         from core.dialogue_writer import DialogueWriter
         from core.script_review import ScriptRequirements
         writer = DialogueWriter.__new__(DialogueWriter)
-        writer.fact_checker = FactChecker(StubLLM("NONE"))
+        writer.fact_checker = FactChecker(ScriptedLLM(NO_FINDINGS))
         writer._ensure_fact_checked(SCRIPT, [], False, ScriptRequirements(), "system")
         writer._ensure_fact_checked(SCRIPT, [], True, ScriptRequirements(), "system")
         self.assertEqual(writer.fact_checker.llm.calls, 1)

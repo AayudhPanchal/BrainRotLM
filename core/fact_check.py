@@ -6,14 +6,16 @@ validity); this is a separate call with a strict reviewer persona that only
 looks for things a senior engineer would object to: wrong facts, wrong
 complexities, misleading simplifications, code that doesn't do what the
 narration says. Findings are fed back into the writer's revision loop as
-editor's notes. Fails open (returns no findings) if the LLM is unavailable.
+editor's notes. The verdict comes back as structured output (FactCheckVerdict),
+not free text to scrape. Fails open (returns no findings) if the LLM is unavailable.
 """
 
 import logging
 import re
-from typing import List
+from typing import List, Literal
 
 from langchain_core.messages import HumanMessage, SystemMessage
+from pydantic import BaseModel, Field
 
 from core.script_model import DialogueScript
 from providers.llm.retry import invoke_with_retry
@@ -44,13 +46,28 @@ Script (spoken lines, plus on-screen visuals):
 List every technical problem: a wrong fact, wrong complexity or number, a
 misleading simplification that would make a viewer believe something false,
 code that is wrong or doesn't match what is said, or a caption/keypoint that is
-inaccurate. One problem per line, in this exact form:
-LINE <number>: <what is wrong> -> <the correct version>
-or, for on-screen text:
-VISUAL <number>: <what is wrong> -> <the correct version>
+inaccurate. Give each as a finding: LINE or VISUAL, its number, what is wrong,
+and the correct version.
 Go through EVERY line and EVERY visual, but list ONLY real errors: never list
 something to say it is correct, a joke, or "could be more precise".
-Reply NONE if nothing is wrong."""
+Return no findings if nothing is wrong."""
+
+
+class FactFinding(BaseModel):
+    """One wrong claim in the script."""
+    place: Literal["LINE", "VISUAL"] = Field(description="LINE for a spoken line, VISUAL for on-screen text")
+    number: int = Field(description="The LINE or VISUAL number as shown in the script")
+    wrong: str = Field(description="What is wrong")
+    correct: str = Field(description="The correct version")
+
+    def as_note(self) -> str:
+        """The editor's note the writer revises from (core/targeted_fixes.py reads its place and number)."""
+        return f"Fact check — {self.place} {self.number}: {self.wrong} -> {self.correct}"
+
+
+class FactCheckVerdict(BaseModel):
+    """Everything wrong in the script; no findings if it is all correct."""
+    findings: List[FactFinding] = Field(default_factory=list)
 
 
 def _numbered(script: DialogueScript) -> str:
@@ -86,17 +103,9 @@ _NOT_A_PROBLEM = re.compile(
     r"|\bis a joke\b|\bcould be more precise\b", re.I)
 
 
-def parse_findings(answer: str) -> List[str]:
-    findings = []
-    for row in answer.splitlines():
-        row = row.strip().lstrip("-*• ").strip()
-        if not (re.match(r"^(LINE|VISUAL)\s*\d*\s*:", row, re.I) and "->" in row):
-            continue
-        verdict = row.split("->", 1)[1]
-        if _NOT_A_PROBLEM.search(verdict):
-            continue
-        findings.append(f"Fact check — {row}")
-    return findings
+def real_problems(verdict: FactCheckVerdict) -> List[str]:
+    """The verdict's findings as editor's notes, without those that only say an item is fine."""
+    return [finding.as_note() for finding in verdict.findings if not _NOT_A_PROBLEM.search(finding.correct)]
 
 
 class FactChecker:
@@ -117,8 +126,8 @@ class FactChecker:
         return findings
 
     def find_problems(self, script: DialogueScript) -> List[str]:
-        answer = invoke_with_retry(self.llm, [
+        verdict = invoke_with_retry(self.llm.with_structured_output(FactCheckVerdict), [
             SystemMessage(content=SYSTEM.format(asker=script.cast[0] if len(script.cast) > 1 else "nobody")),
             HumanMessage(content=REQUEST.format(topic=script.topic, script=_numbered(script))),
-        ]).content or ""
-        return parse_findings(answer)
+        ])
+        return real_problems(verdict)

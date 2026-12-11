@@ -1,21 +1,12 @@
 """Targeted fixes: only flagged lines/visuals change; unusable answers change nothing."""
 
 import unittest
-from types import SimpleNamespace
 
 from core.dialogue_writer import DialogueWriter
 from core.script_model import DialogueLine, DialogueScript, Visual
 from core.script_review import ScriptRequirements
 from core.targeted_fixes import TargetedFixer, parse_flags
-
-
-class ScriptedLLM:
-    def __init__(self, *answers):
-        self.answers, self.calls = list(answers), 0
-
-    def invoke(self, messages):
-        self.calls += 1
-        return SimpleNamespace(content=self.answers[min(self.calls, len(self.answers)) - 1])
+from tests.fake_llm import NO_FINDINGS, ScriptedLLM, findings
 
 
 def _script() -> DialogueScript:
@@ -67,19 +58,19 @@ class FixerTests(unittest.TestCase):
 class WriterFactFixTests(unittest.TestCase):
 
     def test_fixes_are_kept_when_fewer_problems_remain(self):
-        llm = ScriptedLLM("False. It predicts the next token.", "NONE")
+        llm = ScriptedLLM("False. It predicts the next token.", NO_FINDINGS)
         writer = DialogueWriter(llm, punch_up=False)
         fixed = writer._fix_facts(_script(), ["Fact check — LINE 2: wrong -> right"], LOOSE, "sys")
         self.assertEqual(fixed.lines[1].text, "False. It predicts the next token.")
 
     def test_a_complaint_about_another_line_does_not_undo_a_fix(self):
-        llm = ScriptedLLM("False. It predicts the next token.", "LINE 1: vague -> be exact")
+        llm = ScriptedLLM("False. It predicts the next token.", findings(("LINE", 1, "vague", "be exact")))
         writer = DialogueWriter(llm, punch_up=False)
         fixed = writer._fix_facts(_script(), ["Fact check — LINE 2: wrong -> right"], LOOSE, "sys")
         self.assertEqual(fixed.lines[1].text, "False. It predicts the next token.")
 
     def test_fixes_that_do_not_help_are_discarded(self):
-        llm = ScriptedLLM("Exactly. A lookup table, obviously.", "LINE 2: still wrong -> right")
+        llm = ScriptedLLM("Exactly. A lookup table, obviously.", findings(("LINE", 2, "still wrong", "right")))
         writer = DialogueWriter(llm, punch_up=False)
         script = _script()
         self.assertIs(writer._fix_facts(script, ["Fact check — LINE 2: wrong -> right"], LOOSE, "sys"), script)
