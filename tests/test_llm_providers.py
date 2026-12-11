@@ -1,0 +1,93 @@
+"""Which chat model writes and reviews scripts, and how a Groq rate limit is waited out.
+
+No network: the real ChatGroq / ChatOllama classes are built, but their transport is mocked.
+"""
+
+import unittest
+from unittest.mock import patch
+
+import httpx
+from groq import RateLimitError
+from langchain_core.messages import AIMessage
+from langchain_core.outputs import ChatGeneration, ChatResult
+from langchain_groq import ChatGroq
+from langchain_ollama import ChatOllama
+
+from core.fact_check import FactChecker
+from core.script_model import DialogueLine, DialogueScript
+from providers.llm import factory
+
+SCRIPT = DialogueScript("Binary search", ["rex", "otto"], "T",
+                        [DialogueLine("rex", "confused", "Is it fast?"),
+                         DialogueLine("otto", "proud", "Yes, it works on any unsorted list.")])
+
+
+def _settings(**overrides):
+    values = dict(LLM_PROVIDER="ollama", GROQ_API_KEY="test-key", GROQ_MODEL_NAME="openai/gpt-oss-120b",
+                  OLLAMA_BASE_URL="http://localhost:11434", OLLAMA_MODEL_NAME="qwen3:14b",
+                  OLLAMA_CONTEXT_TOKENS=12288, OLLAMA_MAX_REPLY_TOKENS=4096, OLLAMA_KEEP_ALIVE="10m",
+                  SCRIPT_TEMPERATURE=0.8)
+    values.update(overrides)
+    return patch.object(factory, "settings", type("Settings", (), values)())
+
+
+def _rate_limit() -> RateLimitError:
+    response = httpx.Response(429, request=httpx.Request("POST", "https://api.groq.com/openai/v1/chat/completions"))
+    return RateLimitError("Rate limit reached. Please try again in 2.5s.", response=response, body=None)
+
+
+def _verdict_call(arguments: dict) -> ChatResult:
+    """What Groq sends back for a structured answer: a call of the schema's tool."""
+    message = AIMessage(content="", tool_calls=[{"name": "FactCheckVerdict", "args": arguments, "id": "call_1"}])
+    return ChatResult(generations=[ChatGeneration(message=message)])
+
+
+class RoutingTests(unittest.TestCase):
+
+    def test_ollama_is_the_default_and_thinks_only_when_asked(self):
+        with _settings():
+            writer, reviewer = factory.chat_model(), factory.chat_model(temperature=0.2, thinking=True)
+        self.assertIsInstance(writer, ChatOllama)
+        self.assertEqual((writer.model, writer.reasoning), ("qwen3:14b", False))
+        self.assertEqual((reviewer.reasoning, reviewer.temperature), (True, 0.2))
+
+    def test_groq_when_configured(self):
+        with _settings(LLM_PROVIDER="groq"):
+            reviewer = factory.chat_model(temperature=0.2, thinking=True)
+        self.assertIsInstance(reviewer, ChatGroq)
+        self.assertEqual(reviewer.model_name, "openai/gpt-oss-120b")
+        self.assertEqual(reviewer.reasoning_effort, "medium")
+
+    def test_only_the_local_model_is_unloaded_from_the_gpu(self):
+        with _settings(LLM_PROVIDER="groq"), patch("requests.post") as post:
+            factory.release_llm()
+        post.assert_not_called()
+        with _settings(), patch("requests.post") as post:
+            factory.release_llm()
+        self.assertEqual(post.call_args.kwargs["json"]["keep_alive"], 0)
+
+
+class GroqRetryTests(unittest.TestCase):
+
+    def test_a_rate_limited_fact_check_waits_and_then_reads_the_structured_verdict(self):
+        replies = [_rate_limit(), _verdict_call({"findings": [
+            {"place": "LINE", "number": 2, "wrong": "works on unsorted lists", "correct": "needs sorted data"}]})]
+
+        def transport(*args, **kwargs):
+            reply = replies.pop(0)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+
+        waits = []
+        with _settings(LLM_PROVIDER="groq"):
+            llm = factory.chat_model(temperature=0.2, thinking=True)
+        with patch.object(ChatGroq, "_generate", side_effect=transport), \
+                patch("providers.llm.retry.time.sleep", side_effect=waits.append):
+            notes = FactChecker(llm).find_problems(SCRIPT)
+        self.assertEqual(notes, ["Fact check — LINE 2: works on unsorted lists -> needs sorted data"])
+        self.assertEqual(waits, [3.5])          # the provider's hint, plus a second
+
+
+if __name__ == "__main__":
+    unittest.main()

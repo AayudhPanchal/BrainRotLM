@@ -39,8 +39,10 @@ def is_rate_limit(error: Exception) -> bool:
     return "429" in text or "rate limit" in text or type(error).__name__ == "RateLimitError"
 
 
-def invoke_with_retry(llm, messages, sleep=time.sleep):
-    """llm.invoke(messages), waiting out rate limits (up to MAX_WAIT_SECONDS per wait)."""
+def invoke_with_retry(llm, messages, sleep=None):
+    """llm.invoke(messages), waiting out rate limits (up to MAX_WAIT_SECONDS per wait).
+    `llm` may be a chat model or a structured-output runnable built from one."""
+    sleep = sleep or time.sleep
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
             return llm.invoke(messages)
