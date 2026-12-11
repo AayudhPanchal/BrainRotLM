@@ -1,17 +1,22 @@
 .env
 venv
-public
-clones
 BrainRotLM_bkp
+
 # Python caches
 __pycache__/
 *.pyc
 
-# Generated / temporary media
+# Media that is not ours to publish: show recordings, pictures and voice clips.
+# originals/ holds recordings of the actors; nothing derived from them may be committed
+# (tests/test_repo_hygiene.py fails if any of it is tracked).
+public/
+clones/
+public/media/voices/originals/
+private_refs/
+
+# Generated / temporary media and local work
 temp_files/
 outputs/
+scratch/
 *.mp4
 *.zip
-
-# Local scratch logs
-scratch/*.log
