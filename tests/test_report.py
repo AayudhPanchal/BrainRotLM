@@ -40,6 +40,21 @@ class ReportTests(unittest.TestCase):
         self.assertTrue(any("fast delivery" in w for w in warnings))
         self.assertTrue(any("stays on screen" in w for w in warnings))
 
+    def test_every_voiced_line_passes_or_is_logged_as_a_fallback(self):
+        self.audio.lines[0].qa = {"passed_qa": True, "mode": "clone", "takes": 1}
+        self.audio.lines[1].qa = {"passed_qa": False, "mode": "clone", "takes": 4, "words_heard": 0.8,
+                                  "words_per_second": 2.5, "junk_db": -30.0}
+        report = build_report(self.script, self.audio, [], {}, preview=False)
+        self.assertEqual((report["summary"]["voiced_lines"], report["summary"]["passed_qa"],
+                          report["summary"]["voice_fallbacks"]), (2, 1, 1))
+        self.assertTrue(any("Line 2" in w and "voice fallback, best of 4 takes" in w for w in report["warnings"]))
+
+    def test_rescue_mode_is_a_fallback_even_when_the_take_passed(self):
+        self.audio.lines[0].qa = {"passed_qa": True, "mode": "rescue", "takes": 3}
+        report = build_report(self.script, self.audio, [], {}, preview=False)
+        self.assertEqual(report["summary"]["passed_qa"], 0)
+        self.assertTrue(any("rescue mode" in w for w in report["warnings"]))
+
     def test_report_file_accepts_numpy_values(self):
         import json
         import numpy as np
