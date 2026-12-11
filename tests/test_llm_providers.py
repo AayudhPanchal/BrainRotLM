@@ -93,7 +93,16 @@ class GroqRetryTests(unittest.TestCase):
             llm = factory.chat_model(temperature=0.2, thinking=True)
         with patch.object(ChatGroq, "_generate", return_value=_json_answer({"findings": []})) as transport:
             self.assertEqual(FactChecker(llm).find_problems(SCRIPT), [])
-        self.assertEqual(transport.call_args.kwargs["response_format"]["type"], "json_schema")
+        response_format = transport.call_args.kwargs["response_format"]
+        self.assertEqual((response_format["type"], response_format["json_schema"]["strict"]), ("json_schema", True))
+
+    def test_the_strict_schema_requires_every_field_and_allows_no_others(self):
+        from core.fact_check import FactCheckVerdict
+        schema = factory.strict_json_schema(FactCheckVerdict)["json_schema"]["schema"]
+        finding = schema["$defs"]["FactFinding"]
+        self.assertEqual((schema["required"], schema["additionalProperties"]), (["findings"], False))
+        self.assertEqual(sorted(finding["required"]), ["correct", "number", "place", "wrong"])
+        self.assertFalse(finding["additionalProperties"])
 
 
 if __name__ == "__main__":

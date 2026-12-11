@@ -8,6 +8,7 @@ import logging
 from typing import Optional
 
 from langchain_core.language_models import BaseChatModel
+from langchain_core.output_parsers import PydanticOutputParser
 
 from config.settings import settings
 
@@ -54,9 +55,34 @@ def _ollama_model(temperature: float, thinking: bool) -> BaseChatModel:
 
 def structured(llm: BaseChatModel, schema):
     """`llm`, answering with an instance of the pydantic `schema` (for review verdicts).
-    JSON-schema mode on both providers: in tool-calling mode a Groq model with nothing to report
-    answered in plain text, which the API rejects, and the review was skipped (docs/DECISIONS.md, D47)."""
+
+    Ollama constrains its output to the JSON schema. Groq does so only in strict mode, which
+    langchain-groq does not pass on: without it gpt-oss sometimes answered "No findings." as
+    text, or echoed the schema itself, and the review was skipped (docs/DECISIONS.md, D47)."""
+    from langchain_groq import ChatGroq
+
+    if isinstance(llm, ChatGroq):
+        return llm.bind(response_format=strict_json_schema(schema)) | PydanticOutputParser(pydantic_object=schema)
     return llm.with_structured_output(schema, method="json_schema")
+
+
+def strict_json_schema(schema) -> dict:
+    """An OpenAI-style strict response format: every field required, no other fields allowed."""
+    json_schema = schema.model_json_schema()
+
+    def close(node):
+        if isinstance(node, dict):
+            if node.get("type") == "object":
+                node["additionalProperties"] = False
+                node["required"] = list(node.get("properties", {}))
+            for child in node.values():
+                close(child)
+        elif isinstance(node, list):
+            for child in node:
+                close(child)
+
+    close(json_schema)
+    return {"type": "json_schema", "json_schema": {"name": schema.__name__, "schema": json_schema, "strict": True}}
 
 
 def release_llm() -> None:
