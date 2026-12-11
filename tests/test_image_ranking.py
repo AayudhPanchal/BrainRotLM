@@ -47,7 +47,10 @@ class CachedPickTests(unittest.TestCase):
         import os
         import tempfile
         from PIL import Image
-        from services.image_fetcher import ImageFetcher
+        from services.image_fetcher import ImageFetcher, _candidate_queries
+        self.assertEqual(_candidate_queries("dns cache diagram", "How DNS works"),
+                         ["dns cache diagram", "How DNS works diagram"])
+        self.assertEqual(_candidate_queries("tcp handshake", ""), ["tcp handshake", "tcp handshake diagram"])
         with tempfile.TemporaryDirectory() as tmp:
             fetcher = ImageFetcher(cache_dir=tmp)
             path = os.path.join(tmp, "content_x.png")

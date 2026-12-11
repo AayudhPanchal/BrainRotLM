@@ -3,7 +3,6 @@
 import glob
 import os
 import random
-from typing import Optional
 
 import numpy as np
 import soundfile as sf
@@ -42,7 +41,48 @@ def whoosh(out_dir: str, seconds: float = 0.30, brightness: float = 0.10, seed: 
     return path
 
 
-def pick_music() -> Optional[str]:
-    """Random track from MUSIC_DIR, or None if the folder is empty/missing."""
+def pop(out_dir: str, seconds: float = 0.09) -> str:
+    """A soft cartoon 'pop' for a character stepping forward: a quick downward pitch
+    sweep with a fast decay, round rather than clicky."""
+    path = os.path.join(out_dir, f"pop_{seconds}.wav")
+    if os.path.isfile(path):
+        return path
+    n = int(SR * seconds)
+    t = np.arange(n) / SR
+    pitch = 900 * np.exp(-t * 28) + 260                # Hz: drops from ~1160 to ~300
+    phase = 2 * np.pi * np.cumsum(pitch) / SR
+    envelope = (1 - np.exp(-t * 900)) * np.exp(-t * 45)
+    tone = np.sin(phase) * envelope
+    tone /= np.max(np.abs(tone)) or 1.0
+    os.makedirs(out_dir, exist_ok=True)
+    sf.write(path, np.stack([tone, tone], axis=1).astype(np.float32) * 0.8, SR)
+    return path
+
+
+def boom(out_dir: str, seconds: float = 1.1) -> str:
+    """A deep cinematic 'boom' for a shocking line: a sub-bass hit sliding down in pitch,
+    with a short burst of low rumble on top."""
+    path = os.path.join(out_dir, f"boom_{seconds}.wav")
+    if os.path.isfile(path):
+        return path
+    n = int(SR * seconds)
+    t = np.arange(n) / SR
+    pitch = 38 + 70 * np.exp(-t * 9)                   # Hz: drops from ~110 to ~40
+    phase = 2 * np.pi * np.cumsum(pitch) / SR
+    hit = np.sin(phase) + 0.3 * np.sin(2 * phase)
+    rumble = np.convolve(np.random.default_rng(11).standard_normal(n), np.ones(60) / 60, mode="same")
+    envelope = (1 - np.exp(-t * 400)) * np.exp(-t * 3.2)
+    tone = (hit + 0.8 * rumble * np.exp(-t * 12)) * envelope
+    tone /= np.max(np.abs(tone)) or 1.0
+    os.makedirs(out_dir, exist_ok=True)
+    sf.write(path, np.stack([tone, tone], axis=1).astype(np.float32) * 0.9, SR)
+    return path
+
+
+def pick_music(out_dir: str) -> str:
+    """A random track from MUSIC_DIR if there is one, otherwise a composed beat (services/music.py)."""
+    from services.music import background_track
+
     tracks = [p for ext in ("mp3", "wav", "m4a", "ogg") for p in glob.glob(os.path.join(style.MUSIC_DIR, f"*.{ext}"))]
-    return random.choice(tracks) if tracks else None
+    return random.choice(tracks) if tracks else background_track(out_dir)
+

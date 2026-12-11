@@ -8,7 +8,6 @@ from PIL import Image, ImageDraw
 
 from services.image_vision import ImageVerifier
 
-AVATAR = "public/media/avatars/or_dwight.png"
 
 
 def diagram(path):
@@ -25,6 +24,15 @@ def diagram(path):
     img.save(path)
 
 
+def cartoon_character(path):
+    """A drawn character: a picture, not an explanatory figure."""
+    from services.character_rig import Pose, render_pose
+
+    canvas = Image.new("RGB", (560, 720), (90, 120, 160))
+    canvas.paste(render_pose("rex", Pose("excited", "wide", gesture="raise")), mask=None)
+    canvas.save(path)
+
+
 class ImageVerifierTests(unittest.TestCase):
 
     @classmethod
@@ -33,12 +41,13 @@ class ImageVerifierTests(unittest.TestCase):
         if not cls.verifier._load():
             raise unittest.SkipTest("CLIP weights not in the local Hugging Face cache")
 
-    def test_diagram_accepted_and_portrait_rejected(self):
+    def test_diagram_accepted_and_cartoon_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path = os.path.join(tmp, "flow.png")
-            diagram(path)
-            self.assertTrue(self.verifier.accepts(path, "DNS resolution"))
-        self.assertFalse(self.verifier.accepts(AVATAR, "DNS resolution"))
+            flow, cartoon = os.path.join(tmp, "flow.png"), os.path.join(tmp, "cartoon.png")
+            diagram(flow)
+            cartoon_character(cartoon)
+            self.assertTrue(self.verifier.accepts(flow, "DNS resolution"))
+            self.assertFalse(self.verifier.accepts(cartoon, "DNS resolution"))
 
 
 class MissingModelTests(unittest.TestCase):
@@ -46,8 +55,11 @@ class MissingModelTests(unittest.TestCase):
     def test_unavailable_model_never_blocks_a_render(self):
         verifier = ImageVerifier()
         verifier.available = False
-        self.assertIsNone(verifier.concept_probability(AVATAR, "anything"))
-        self.assertTrue(verifier.accepts(AVATAR, "anything"))
+        with tempfile.TemporaryDirectory() as tmp:
+            cartoon = os.path.join(tmp, "cartoon.png")
+            cartoon_character(cartoon)
+            self.assertIsNone(verifier.concept_probability(cartoon, "anything"))
+            self.assertTrue(verifier.accepts(cartoon, "anything"))
 
 
 if __name__ == "__main__":

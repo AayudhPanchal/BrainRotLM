@@ -78,6 +78,16 @@ class ImageVerifier:
             logits = self._model(**inputs).logits_per_image[0]
         return float(torch.softmax(logits, dim=0)[0])
 
+    def text_similarity(self, image, description: str) -> Optional[float]:
+        """How well a PIL image matches a text description (CLIP logit; higher = closer)."""
+        if not self._load():
+            return None
+        import torch
+        inputs = self._processor(text=[description], images=image.convert("RGB"), return_tensors="pt",
+                                 padding=True, truncation=True).to(self._device)
+        with torch.no_grad():
+            return float(self._model(**inputs).logits_per_image[0, 0])
+
     def accepts(self, image_path: str, concept: str) -> bool:
         p = self.concept_probability(image_path, concept)
         if p is None:

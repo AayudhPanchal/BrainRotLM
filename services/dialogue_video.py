@@ -2,11 +2,12 @@
 Dialogue reel renderer — composes everything in a single FFmpeg pass.
 
 Video layers (bottom -> top):
-    gameplay background  ->  visual cards  ->  title header  ->  speaker sprite  ->  subtitles
+    gameplay background  ->  visual cards  ->  title header  ->  animated characters  ->  captions
 Audio:
-    dialogue voice  +  whoosh on each card  +  optional music (ducked under speech)
+    dialogue voice  +  whoosh on each card  +  pop on each turn  +  boom on shocked lines
+    +  music (your track, or a composed beat), ducked under speech
 
-Layout, colours and motion constants live in config/reel_style.py.
+Layouts, caption styles, colours and motion constants live in config/reel_style.py.
 """
 
 import logging
@@ -14,19 +15,24 @@ import os
 import random
 import subprocess
 from dataclasses import dataclass
-from typing import List
+from typing import List, Optional
 
+import numpy as np
 import soundfile as sf
 
 from config import reel_style as style
-from services import lipsync, sound_fx, visual_cards
-from services.ffmpeg_utils import ffmpeg_exe, media_duration
-from services.subtitles import write_karaoke_ass
+from config.characters import character
+from core.scene_plan import CLOSE_UP, PUNCH_IN, Scene
+from services import island, sound_fx, visual_cards
+from services.character_animator import CharacterStage
+from services.perched_stage import PerchedStage
+from services.speaker_plates import SpeakerPlates
+from services.ffmpeg_utils import ffmpeg_exe, frame_at, media_duration
+from services.subtitles import write_captions
 
 log = logging.getLogger(__name__)
 
 VIDEO_DIR = os.path.join("public", "media", "videos")
-AVATAR_DIR = os.path.join("public", "media", "avatars")
 THEME_FILES = {
     "minecraft": ["minecraft.mp4"],
     "subway_surfers": ["subway_surfers.mp4", "surfers.mp4"],
@@ -41,11 +47,13 @@ GENERATED_THEMES = {
     "aurora": ("gradients=s={w}x{h}:r={fps}:c0=0x1b1f3a:c1=0x5b2a86:c2=0x0f6b8f:c3=0x1a8a6e:"
                "nb_colors=4:speed=0.015:type=radial"),
 }
+PAINTED_THEME = "island"         # a still backdrop with drifting clouds (services/island.py)
+CLOUD_SPEED = 26                # px per second
 GENERATED_GRADE = {"fractal": "eq=brightness=-0.12:saturation=0.85", "aurora": "eq=brightness=0:saturation=1.0"}
 
 
 def available_themes() -> list:
-    return list(THEME_FILES) + list(GENERATED_THEMES)
+    return list(THEME_FILES) + list(GENERATED_THEMES) + [PAINTED_THEME]
 
 
 @dataclass
@@ -64,24 +72,39 @@ def resolve_theme(theme: str) -> str:
     raise FileNotFoundError(f"No background video for theme '{theme}' in {VIDEO_DIR}")
 
 
+BACKGROUND_CANDIDATES = 20      # slices of gameplay looked at before picking one
+SAMPLES_PER_CANDIDATE = 3
+IDEAL_BRIGHTNESS = 0.5         # 0 is black, 1 is white
+GLARE_LEVEL = 0.85
+COLOUR_WEIGHT = 3.0            # dull, foggy stretches lose to vivid ones
+
+
+def lively_start(video: str, duration: float, rng: Optional[random.Random] = None) -> float:
+    """Where to start a `duration`-long slice of gameplay: the best exposed, most colourful
+    of several random slices, so the reel never plays over a dark night or glaring snow."""
+    rng = rng or random.Random()
+    latest = max(0.0, media_duration(video) - duration - 2)
+    if latest == 0.0:
+        return 0.0
+    candidates = [rng.uniform(0, latest) for _ in range(BACKGROUND_CANDIDATES)]
+    return max(candidates, key=lambda start: _liveliness(video, start, duration))
+
+
+def _liveliness(video: str, start: float, duration: float) -> float:
+    """How well exposed and colourful a few frames across the slice are; higher is better."""
+    scores = []
+    for k in range(SAMPLES_PER_CANDIDATE):
+        frame = frame_at(video, start + duration * (k + 0.5) / SAMPLES_PER_CANDIDATE).astype(np.float32) / 255
+        exposure = 1 - abs(frame.mean() - IDEAL_BRIGHTNESS) / IDEAL_BRIGHTNESS      # 1 = just right
+        glare = (frame.min(axis=2) > GLARE_LEVEL).mean()                            # share of near-white
+        colourfulness = (frame.max(axis=2) - frame.min(axis=2)).mean()
+        scores.append(exposure + COLOUR_WEIGHT * colourfulness - glare)
+    return min(scores)      # one dark or glaring stretch spoils the slice
+
+
 def _ease_out(progress: str) -> str:
     """FFmpeg expression: remaining-distance factor of a cubic ease-out (1 -> 0)."""
     return f"pow(1-min(1,{progress}),3)"
-
-
-def _talk_motion(words) -> str:
-    """Head motion synced to speech: one small hop per spoken word, still in the pauses.
-
-    For each word [a, b]: lift = TALK_BOB_PX * sin(pi * (t - a) / (b - a)) while t is
-    inside the word, else 0. Summed over the line's words (they don't overlap).
-    """
-    terms = []
-    for w in words:
-        a, b = w.start, max(w.end, w.start + 0.08)
-        terms.append(f"between(t,{a:.3f},{b:.3f})*sin(PI*(t-{a:.3f})/{b - a:.3f})")
-    if not terms:
-        return "0"
-    return f"{style.TALK_BOB_PX}*({'+'.join(terms)})"
 
 
 class _FilterGraph:
@@ -109,22 +132,37 @@ class _FilterGraph:
 
 class DialogueVideoRenderer:
 
-    def __init__(self, theme: str = "minecraft", work_dir: str = "temp_files"):
+    def __init__(self, theme: str = "minecraft", work_dir: str = "temp_files",
+                 layout: str = style.DEFAULT_LAYOUT, captions: str = style.DEFAULT_CAPTIONS,
+                 presence: str = style.DEFAULT_PRESENCE):
+        if presence not in style.PRESENCES:
+            raise ValueError(f"unknown presence {presence!r}; choose from {list(style.PRESENCES)}")
+        if layout not in style.LAYOUTS:
+            raise ValueError(f"unknown layout {layout!r}; choose from {list(style.LAYOUTS)}")
+        if captions not in style.CAPTION_STYLES:
+            raise ValueError(f"unknown caption style {captions!r}; choose from {list(style.CAPTION_STYLES)}")
         self.theme = theme
-        self.background = None if theme in GENERATED_THEMES else resolve_theme(theme)
+        self.layout = style.LAYOUTS[layout]
+        self.captions = captions
+        self.presence = presence
+        is_made_here = theme in GENERATED_THEMES or theme == PAINTED_THEME
+        self.background = None if is_made_here else resolve_theme(theme)
         self.work_dir = os.path.abspath(work_dir)
         self.asset_dir = os.path.join(self.work_dir, "cards")
         os.makedirs(self.asset_dir, exist_ok=True)
 
-    def render(self, audio, visuals: List[VisualCue], title: str, cast: List[str], output_path: str) -> str:
-        """audio: DialogueAudio (path, duration, lines with word timings)."""
+    def render(self, audio, visuals: List[VisualCue], title: str, cast: List[str], output_path: str,
+               scenes: List[Scene]) -> str:
+        """audio: DialogueAudio (path, duration, lines with word timings); scenes: the plan of each line."""
         g = _FilterGraph()
         duration = audio.duration
 
         # Input 0: random slice of gameplay. Input 1: dialogue voice.
         if self.background:
-            start = random.uniform(0, max(0.0, media_duration(self.background) - duration - 2))
+            start = lively_start(self.background, duration)
             g.add_input(self.background, "-ss", f"{start:.2f}", "-t", f"{duration + 0.5:.2f}")
+        elif self.theme == PAINTED_THEME:
+            g.add_input(island.sky_and_sea(self.asset_dir), *self._still(duration))
         else:
             source = GENERATED_THEMES[self.theme].format(
                 w=style.FRAME_W, h=style.FRAME_H, hw=style.FRAME_W // 2, hh=style.FRAME_H // 2,
@@ -133,15 +171,19 @@ class DialogueVideoRenderer:
         g.add_input(audio.path)
 
         video = self._background(g)
+        if self.theme == PAINTED_THEME:
+            video = self._clouds(g, video, duration)
         video = self._cards(g, video, visuals)
         video = self._title(g, video, title)
         voice, voice_sr = sf.read(audio.path, dtype="float32")
         if voice.ndim > 1:
             voice = voice.mean(axis=1)
-        video = self._speakers(g, video, audio.lines, cast, duration, voice, voice_sr)
-        write_karaoke_ass(audio.lines, os.path.join(self.work_dir, "subs.ass"))
+        video = self._characters(g, video, audio, cast, scenes, voice, voice_sr)
+        video = self._zooms(g, video, audio.lines, scenes)
+        write_captions(audio.lines, os.path.join(self.work_dir, "subs.ass"),
+                       captions=self.captions, center_y=self.layout.captions_y, scenes=scenes)
         g.add(f"{video}ass=subs.ass[vout]")
-        self._audio(g, visuals)
+        self._audio(g, visuals, audio.lines, scenes)
 
         return self._run(g, duration, output_path, len(visuals), len(audio.lines))
 
@@ -150,16 +192,38 @@ class DialogueVideoRenderer:
     # ------------------------------------------------------------------
 
     def _background(self, g: _FilterGraph) -> str:
-        if self.background is None:   # generated at full resolution: no crop/upscale needed
-            g.add(f"[0:v]scale={style.FRAME_W}:{style.FRAME_H}:flags=lanczos,setsar=1,fps={style.FPS},"
-                  f"{GENERATED_GRADE[self.theme]}[bg]")
-            return "[bg]"
-        g.add(
-            f"[0:v]crop=ih*9/16:ih,{style.BACKGROUND_CLEANUP},"
-            f"scale={style.FRAME_W}:{style.FRAME_H}:flags=lanczos,{style.BACKGROUND_SHARPEN},setsar=1,"
-            f"fps={style.FPS},eq=brightness=-0.05:saturation=1.15[bg]"
-        )
+        split_y = self.layout.split_y
+        if split_y is None:
+            return self._gameplay(g, style.FRAME_H, "[bg]")
+
+        gameplay = self._gameplay(g, style.FRAME_H - split_y, "[game]")
+        seam = style.SPLIT_SEAM_PX
+        g.add(f"color=c={style.SPLIT_PANEL_COLOR}:s={style.FRAME_W}x{style.FRAME_H}:r={style.FPS}[panel]")
+        g.add(f"[panel]{gameplay}overlay=x=0:y={split_y}:shortest=1,"
+              f"drawbox=x=0:y={split_y - seam // 2}:w=iw:h={seam}:color=0x{style.ACCENT}:t=fill[bg]")
         return "[bg]"
+
+    @staticmethod
+    def _still(duration: float) -> List[str]:
+        """Input options that hold a picture on screen for the whole reel."""
+        return ["-loop", "1", "-framerate", str(style.FPS), "-t", f"{duration + 0.5:.2f}"]
+
+    def _clouds(self, g: _FilterGraph, video: str, duration: float) -> str:
+        idx = g.add_input(island.clouds(self.asset_dir), *self._still(duration))
+        g.add(f"{video}[{idx}:v]overlay=x='-mod(t*{CLOUD_SPEED},{style.FRAME_W})':y=0:shortest=1[cloudy]")
+        return "[cloudy]"
+
+    def _gameplay(self, g: _FilterGraph, height: int, label: str) -> str:
+        """Input 0 fitted to FRAME_W x height."""
+        width = style.FRAME_W
+        if self.background is None:   # generated at full resolution: no crop/upscale needed
+            g.add(f"[0:v]scale={width}:{height}:flags=lanczos,setsar=1,fps={style.FPS},"
+                  f"{GENERATED_GRADE.get(self.theme, 'null')}{label}")
+        else:
+            g.add(f"[0:v]crop=ih*{width}/{height}:ih,{style.BACKGROUND_CLEANUP},"
+                  f"scale={width}:{height}:flags=lanczos,{style.BACKGROUND_SHARPEN},setsar=1,"
+                  f"fps={style.FPS},{style.BACKGROUND_GRADE}{label}")
+        return label
 
     def _cards(self, g: _FilterGraph, video: str, visuals: List[VisualCue]) -> str:
         """Cards swipe in from the right (or swap in place) and stay until the next one."""
@@ -169,111 +233,106 @@ class DialogueVideoRenderer:
             x = "(W-w)/2"
             if cue.animate:
                 x += f"+{_ease_out(f'(t-{s})/{style.CARD_SLIDE_SECONDS}')}*W"
-            g.add(f"{video}[{idx}:v]overlay=x='{x}':y={style.CARD_TOP}:enable='between(t,{s},{e})'[card{i}]")
+            g.add(f"[{idx}:v]scale=w=-1:h='min(ih,{self.layout.card_bottom - self.layout.card_top})'[fit{i}]")
+            g.add(f"{video}[fit{i}]overlay=x='{x}':y='{self._card_y()}':enable='between(t,{s},{e})'[card{i}]")
             video = f"[card{i}]"
         return video
+
+    def _card_y(self) -> str:
+        top, bottom = self.layout.card_top, self.layout.card_bottom
+        if self.layout.center_card:
+            return f"max({top},{top}+({bottom - top}-h)/2)"
+        return str(top)
 
     def _title(self, g: _FilterGraph, video: str, title: str) -> str:
         """Header pill drops in during the first 0.4s and stays for the whole reel."""
         if not title:
             return video
         idx = g.add_input(visual_cards.title_pill(title, self.asset_dir))
-        rest = f"{style.HEADER_CENTER_Y}-h/2"
+        rest = f"{self.layout.title_y}-h/2"
         y = f"{rest}-{_ease_out('t/0.4')}*({rest}+h)"
         g.add(f"{video}[{idx}:v]overlay=x='(W-w)/2':y='{y}'[titled]")
         return "[titled]"
 
-    def _speakers(self, g: _FilterGraph, video: str, lines, cast: List[str], duration: float,
-                  voice=None, voice_sr: int = 24000) -> str:
-        """Only the current speaker is on screen; cast members alternate sides."""
-        side = {name: ("left" if k % 2 == 0 else "right") for k, name in enumerate(cast)}
-
-        for name in dict.fromkeys(line.speaker for line in lines):
-            my_side = side.get(name, "left")
-            avatar = os.path.join(AVATAR_DIR, f"{name}.png")
-            flip = my_side == "right"
-            sprite = visual_cards.speaker_sprite(avatar, flip=flip, out_dir=self.asset_dir)
-            if not sprite:
-                continue
-            my_lines = [i for i, line in enumerate(lines) if line.speaker == name]
-            labels = self._split_input(g, sprite, f"{name}c", len(my_lines))
-            mouth = style.MOUTHS.get(name)
-            timelines = {li: (lipsync.mouth_timeline_from_audio(lines[li].words, voice, voice_sr)
-                              if voice is not None else lipsync.mouth_timeline(lines[li].words))
-                         for li in my_lines} if mouth else {}
-            # One sprite per mouth shape, split once per line that actually uses it
-            # (FFmpeg rejects split outputs that are never consumed).
-            mouth_labels = {}
-            for shape in lipsync.SHAPES if mouth else ():
-                users = [li for li in my_lines if timelines[li][shape]]
-                if users:
-                    path = visual_cards.speaker_sprite(avatar, flip, self.asset_dir, mouth, shape)
-                    mouth_labels[shape] = dict(zip(users, self._split_input(g, path, f"{name}{shape}", len(users))))
-
-            margin = style.SPRITE_SIDE_MARGIN[my_side]
-            for label, li in zip(labels, my_lines):
-                line = lines[li]
-                s = f"{line.start:.3f}"
-                e = f"{(lines[li + 1].start if li + 1 < len(lines) else duration):.3f}"
-
-                x = str(margin) if my_side == "left" else f"W-w-{margin}"
-                if line.emotion in style.SHAKE_EMOTIONS:
-                    x += f"+if(lt(t-{s},0.4),14*sin((t-{s})*55)*(1-(t-{s})/0.4),0)"
-
-                slide_up = f"{_ease_out(f'(t-{s})/{style.SPRITE_SLIDE_SECONDS}')}*h*0.6"
-                y = f"{style.SPRITE_BOTTOM}-h+{slide_up}-({_talk_motion(line.words)})"
-
-                g.add(f"{video}{label}overlay=x='{x}':y='{y}':enable='between(t,{s},{e})'[sp{li}]")
-                video = f"[sp{li}]"
-                for shape, spans in timelines.get(li, {}).items():
-                    if not spans:
-                        continue
-                    sprite_label = mouth_labels[shape][li]
-                    enable = lipsync.enable_expression(spans)
-                    g.add(f"{video}{sprite_label}overlay=x='{x}':y='{y}':enable='{enable}'[m{shape}{li}]")
-                    video = f"[m{shape}{li}]"
-        return video
+    def _characters(self, g: _FilterGraph, video: str, audio, cast: List[str], scenes: List[Scene],
+                    voice, voice_sr: int) -> str:
+        """The whole cast, animated for the whole reel, as one layer."""
+        stage = self._stage(cast)
+        layer = stage.render(audio.lines, audio.duration, voice, voice_sr,
+                             os.path.join(self.work_dir, "characters.mov"), scenes)
+        idx = g.add_input(layer)
+        g.add(f"{video}[{idx}:v]overlay=x=0:y={stage.layout.top}:eof_action=pass[staged]")
+        return "[staged]"
 
     @staticmethod
-    def _split_input(g: _FilterGraph, path: str, prefix: str, copies: int) -> List[str]:
-        """Add a still image input and split it into `copies` labelled streams."""
-        idx = g.add_input(path)
-        labels = [f"[{prefix}{j}]" for j in range(copies)]
-        g.add(f"[{idx}:v]split={copies}{''.join(labels)}")
-        return labels
+    def _zooms(g: _FilterGraph, video: str, lines, scenes: List[Scene]) -> str:
+        """A quick push in on every punch-in line and silent stare, under the captions."""
+        hits = [line.start for line, scene in zip(lines, scenes) if scene.framing in (PUNCH_IN, CLOSE_UP)]
+        if not hits:
+            return video
+        settle = "+".join(f"between(t,{t:.2f},{t + style.ZOOM_SECONDS:.2f})*pow(1-(t-{t:.2f})/{style.ZOOM_SECONDS},2)" for t in hits)
+        size = f"trunc({style.FRAME_W}*(1+{style.ZOOM_AMOUNT}*({settle}))/2)*2"
+        g.add(f"{video}scale=w='{size}':h=-2:eval=frame,crop={style.FRAME_W}:{style.FRAME_H}[zoomed]")
+        return "[zoomed]"
+
+    def _stage(self, cast: List[str]) -> CharacterStage:
+        everyone_is_drawn = all(character(key).is_drawn for key in cast)
+        if self.presence != "animated" or not everyone_is_drawn:
+            return SpeakerPlates(cast)
+        if any(character(key).sits_on in cast for key in cast):
+            return PerchedStage(cast, on_hill=self.theme == PAINTED_THEME)
+        return CharacterStage(cast)
 
     # ------------------------------------------------------------------
     # Audio
     # ------------------------------------------------------------------
 
-    def _audio(self, g: _FilterGraph, visuals: List[VisualCue]) -> None:
+    def _audio(self, g: _FilterGraph, visuals: List[VisualCue], lines, scenes: List[Scene]) -> None:
         stereo = "aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo"
-        music = sound_fx.pick_music()
+        music = sound_fx.pick_music(self.asset_dir)
         mix = ["[voice]"]
 
-        g.add(f"[1:a]{stereo},asplit=2[voice][voicekey]" if music else f"[1:a]{stereo}[voice]")
+        g.add(f"[1:a]{stereo},asplit=2[voice][voicekey]")
 
-        swipes = [c for c in visuals if c.animate]
+        swipes = [cue.start - 0.08 for cue in visuals if cue.animate]
         if swipes:
-            idx = g.add_input(sound_fx.whoosh(self.asset_dir))
-            copies = [f"[wh{i}]" for i in range(len(swipes))]
-            g.add(f"[{idx}:a]{stereo},volume={style.SFX_VOLUME},asplit={len(copies)}{''.join(copies)}")
-            for i, cue in enumerate(swipes):
-                ms = max(0, int((cue.start - 0.08) * 1000))
-                g.add(f"[wh{i}]adelay={ms}:all=1[whd{i}]")
-            g.add(f"{''.join(f'[whd{i}]' for i in range(len(swipes)))}amix=inputs={len(swipes)}:normalize=0[sfx]")
-            mix.append("[sfx]")
+            mix.append(self._sound_at(g, sound_fx.whoosh(self.asset_dir), style.SFX_VOLUME, swipes, "wh"))
+        turns = [line.start for k, line in enumerate(lines) if k > 0 and line.speaker != lines[k - 1].speaker]
+        if turns:
+            mix.append(self._sound_at(g, sound_fx.pop(self.asset_dir), style.POP_VOLUME, turns, "pop"))
+        shocks = [line.start for line, scene in zip(lines, scenes) if scene.sound == "boom"]
+        if shocks:
+            mix.append(self._sound_at(g, sound_fx.boom(self.asset_dir), style.BOOM_VOLUME, shocks, "boom"))
 
-        if music:
-            log.info(f"Music: {os.path.basename(music)}")
-            idx = g.add_input(music, "-stream_loop", "-1")
-            g.add(f"[{idx}:a]{stereo},volume={style.MUSIC_VOLUME}[musicraw]")
-            # Duck the music whenever someone is talking.
-            g.add("[musicraw][voicekey]sidechaincompress=threshold=0.02:ratio=8:attack=15:release=350[music]")
-            mix.append("[music]")
+        log.info(f"Music: {os.path.basename(music)}")
+        idx = g.add_input(music, "-stream_loop", "-1")
+        g.add(f"[{idx}:a]{stereo},volume={style.MUSIC_VOLUME}[musicraw]")
+        # Duck the music whenever someone is talking.
+        g.add("[musicraw][voicekey]sidechaincompress=threshold=0.02:ratio=8:attack=15:release=350[ducked]")
+        g.add(f"[ducked]{self._silence_under_stares(lines, scenes)}[music]")
+        mix.append("[music]")
 
         g.add(f"{''.join(mix)}amix=inputs={len(mix)}:normalize=0:duration=first,"
               f"loudnorm=I={style.LOUDNESS_LUFS}:TP=-1.5:LRA=11,aresample=44100[aout]")
+
+    @staticmethod
+    def _silence_under_stares(lines, scenes: List[Scene]) -> str:
+        """Audio filter that cuts the music during silent stares, so the silence is the joke."""
+        stares = [f"between(t,{line.start:.2f},{line.end:.2f})" for line, scene in zip(lines, scenes)
+                  if scene.framing == CLOSE_UP]
+        return f"volume=0:enable='{'+'.join(stares)}'" if stares else "anull"
+
+    @staticmethod
+    def _sound_at(g: _FilterGraph, path: str, volume: float, times: List[float], name: str) -> str:
+        """One sound effect played at each of `times` (seconds), mixed into a single stream."""
+        stereo = "aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo"
+        idx = g.add_input(path)
+        copies = [f"[{name}{i}]" for i in range(len(times))]
+        g.add(f"[{idx}:a]{stereo},volume={volume},asplit={len(copies)}{''.join(copies)}")
+        for i, t in enumerate(times):
+            g.add(f"[{name}{i}]adelay={max(0, int(t * 1000))}:all=1[{name}d{i}]")
+        g.add(f"{''.join(f'[{name}d{i}]' for i in range(len(times)))}amix=inputs={len(times)}:normalize=0[{name}mix]")
+        return f"[{name}mix]"
 
     # ------------------------------------------------------------------
 
