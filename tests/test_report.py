@@ -14,9 +14,9 @@ class ReportTests(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        lines = [DialogueLine("michael", "confused", "What is a queue?"),
-                 DialogueLine("dwight", "proud", "First in, first out.")]
-        self.script = DialogueScript("Queues", ["michael", "dwight"], "Queues", lines, [])
+        lines = [DialogueLine("rex", "confused", "What is a queue?"),
+                 DialogueLine("otto", "proud", "First in, first out.")]
+        self.script = DialogueScript("Queues", ["rex", "otto"], "Queues", lines, [])
         self.audio = silent_preview(lines, os.path.join(self.tmp.name, "a.wav"))
 
     def tearDown(self):

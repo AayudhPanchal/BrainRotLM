@@ -7,14 +7,14 @@ destination: spoken text must be TTS-safe, on-screen text keeps its symbols.
 """
 
 import re
-from typing import List, Optional
+from typing import Iterator, List, Optional, Tuple
 
+from config.icons import icon_file
 from core.script_model import EMOTIONS, VISUAL_KINDS, DialogueLine, DialogueScript, Visual
 
 
-# Matches <LINE ...>text</LINE>, <VISUAL ...>body</VISUAL> and self-closing <VISUAL .../>.
-_TAG_RE = re.compile(r"<(LINE|VISUAL)\b([^>]*?)(?:/>|>(.*?)</\1\s*>)", re.DOTALL | re.IGNORECASE)
-_ATTR_RE = re.compile(r'(\w+)\s*=\s*["\']([^"\']*)["\']')
+_OPENING_TAG_RE = re.compile(r"<(LINE|VISUAL)\b([^>]*?)(/?)>", re.IGNORECASE)
+_ATTR_RE = re.compile(r"""(\w+)\s*=\s*(["'])(.*?)\2""", re.S)     # closes on the quote it opened with: "It's here"
 _PLAIN_LINE_RE = re.compile(r"^\s*\**([A-Za-z][A-Za-z .]{1,30}?)\**\s*(?:\(([a-z]+)\))?\s*:\s*(.+)$")
 
 
@@ -90,6 +90,24 @@ def _clean_code(code: str) -> str:
     return "\n".join(l[pad:].rstrip() for l in lines[:16])
 
 
+# Long enough for a painted picture's 8-20 word description; a search query is 3-5 words.
+MAX_IMAGE_WORDS = 24
+
+
+MAX_HEADLINE_WORDS = 6
+MAX_ICONS = 3
+
+
+def _keypoint_rows(text: str) -> str:
+    """A headline and its bullets, one per row. Models often write them all on one row
+    ("Predicts tokens · Uses attention · Trained on text"); a short row such as
+    "O(n) time · O(n) space" is a headline and stays whole."""
+    is_one_row = "\n" not in text
+    if is_one_row and len(text.split()) > MAX_HEADLINE_WORDS:
+        return "\n".join(part.strip() for part in re.split(r"\s*[·•|]\s*", text) if part.strip())
+    return text
+
+
 def _parse_visual(attrs: dict, body: str) -> Optional[Visual]:
     kind = attrs.get("type", "image").lower()
     if kind not in VISUAL_KINDS:
@@ -101,13 +119,19 @@ def _parse_visual(attrs: dict, body: str) -> Optional[Visual]:
         spec = attrs.get("lines", "") or body.strip()
         return Visual("highlight", spec, -1) if re.search(r"\d", spec) else None
     if kind == "keypoint":
-        text = _clean_display(body)
+        text = _keypoint_rows(_clean_display(body))
         return Visual("keypoint", text, -1) if text else None
+    if kind == "icons":
+        rows = [row.strip() for row in body.splitlines() if icon_file(row.partition(":")[0]) and row.partition(":")[2].strip()]
+        return Visual("icons", "\n".join(rows[:MAX_ICONS]), -1) if rows else None
+    if kind == "chat":
+        text = _clean_display(body)
+        return Visual(kind, text, -1) if text else None
     if kind in ("flow", "layers"):
-        # one step per line, or a single line using arrows: "A -> B -> C"
+        # one step per line, or a single line using arrows or separators: "A -> B -> C", "A · B · C"
         # Models sometimes wrap steps in invented tags (<STEP>...</STEP>): treat any tag as a separator.
         body = re.sub(r"<\s*/?\s*[A-Za-z][^>]*>", "\n", body)
-        raw_steps = re.split(r"\s*(?:->|→|=>|⟶)\s*|\n", _clean_display(body))
+        raw_steps = re.split(r"\s*(?:->|→|=>|⟶|·|•|\||;)\s*|\n", _clean_display(body))
         steps = [re.sub(r"^\s*\d+[.)]\s*", "", s).strip() for s in raw_steps]
         steps = [s for s in steps if s]
         caption = _clean_display(attrs.get("caption", ""))
@@ -119,7 +143,36 @@ def _parse_visual(attrs: dict, body: str) -> Optional[Visual]:
                      caption, flags=re.IGNORECASE)
     if len(trimmed.split()) >= 2:
         caption = trimmed
-    return Visual("image", " ".join(query.split()[:7]), -1, caption=caption) if query else None
+    return Visual("image", " ".join(query.split()[:MAX_IMAGE_WORDS]), -1, caption=caption) if query else None
+
+
+def _tags(raw: str) -> Iterator[Tuple[str, dict, str]]:
+    """Yield (LINE or VISUAL, attributes, body) for every tag, in order.
+
+    A body ends at its closing tag. Small models sometimes forget to close a tag;
+    then the body ends where the next tag opens, so it never swallows that tag.
+    """
+    openings = list(_OPENING_TAG_RE.finditer(raw))
+    for i, opening in enumerate(openings):
+        tag, attrs_raw, self_closing = opening.group(1).upper(), opening.group(2), opening.group(3)
+        attrs = {name.lower(): value for name, _, value in _ATTR_RE.findall(attrs_raw)}
+        if self_closing:
+            yield tag, attrs, ""
+            continue
+        next_opening = openings[i + 1].start() if i + 1 < len(openings) else len(raw)
+        body = raw[opening.end():next_opening]
+        closing = re.search(rf"</{tag}\s*>", body, re.IGNORECASE)
+        yield tag, attrs, body[:closing.start()] if closing else body
+
+
+def parse_visual_tag(raw: str) -> Optional[Visual]:
+    """The first valid <VISUAL> tag in `raw` (line_index -1: the caller places it), or None."""
+    for tag, attrs, body in _tags(raw):
+        if tag == "VISUAL":
+            visual = _parse_visual(attrs, body)
+            if visual:
+                return visual
+    return None
 
 
 def parse_dialogue(raw: str, topic: str, cast: List[str]) -> DialogueScript:
@@ -128,10 +181,7 @@ def parse_dialogue(raw: str, topic: str, cast: List[str]) -> DialogueScript:
 
     pending: Optional[Visual] = None  # visual waiting for the next line
     last_speaker = None
-    for m in _TAG_RE.finditer(raw):
-        tag, attrs_raw, body = m.group(1).upper(), m.group(2), m.group(3) or ""
-        attrs = {k.lower(): v for k, v in _ATTR_RE.findall(attrs_raw)}
-
+    for tag, attrs, body in _tags(raw):
         if tag == "VISUAL":
             pending = _parse_visual(attrs, body) or pending  # if two in a row, the last wins
             continue

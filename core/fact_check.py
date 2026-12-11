@@ -28,8 +28,9 @@ are still true, style, jokes or character voice. Analogies are fine as long as
 they don't teach something false.
 
 The script is a conversation: {asker} is the ASKER, whose wrong guesses and
-naive questions are deliberate. Do NOT flag an asker line just because it is
-wrong; flag it only if the explainer never corrects it.
+naive questions are deliberate (lines marked ASKER). Do NOT flag an asker line
+just because it is wrong; flag it only if the explainer never corrects it.
+Jokes, catchphrases and in-character tangents are never technical problems.
 
 Check every number, complexity (O of ...), and every on-screen VISUAL text and
 code especially carefully: viewers screenshot those."""
@@ -47,32 +48,54 @@ inaccurate. One problem per line, in this exact form:
 LINE <number>: <what is wrong> -> <the correct version>
 or, for on-screen text:
 VISUAL <number>: <what is wrong> -> <the correct version>
-Go through EVERY line and EVERY visual. Reply NONE only if all are correct."""
+Go through EVERY line and EVERY visual, but list ONLY real errors: never list
+something to say it is correct, a joke, or "could be more precise".
+Reply NONE if nothing is wrong."""
 
 
 def _numbered(script: DialogueScript) -> str:
-    """Spoken lines, then on-screen text as its own numbered section (easy to skim past otherwise)."""
-    rows = ["SPOKEN LINES:"] + [f"LINE {i + 1} {line.speaker}: {line.text}" for i, line in enumerate(script.lines)]
+    """Spoken lines (the asker's marked), then on-screen text as its own numbered section.
+    Pictures are illustrations of analogies, not claims, so only their caption is checked."""
+    asker = script.cast[0] if len(script.cast) > 1 else None
+    rows = ["SPOKEN LINES:"]
+    for i, line in enumerate(script.lines):
+        role = " (ASKER)" if line.speaker == asker else ""
+        rows.append(f"LINE {i + 1} {line.speaker}{role}: {line.text}")
     rows += ["", "ON-SCREEN TEXT (cards, captions, code):"]
     for k, v in enumerate(script.visuals, 1):
+        if v.kind == "highlight" or (v.kind == "image" and not v.caption):
+            continue
         if v.kind == "flow":
             text = f"{v.caption}: " + " -> ".join(v.content.splitlines())
         elif v.kind == "layers":
             text = f"{v.caption} (top to bottom): " + " / ".join(v.content.splitlines())
-        else:
-            text = v.content if v.kind in ("code", "keypoint") else f"{v.caption} (image)"
-        if v.kind == "highlight":
+        elif v.kind == "image":
+            text = f"caption of an illustration: {v.caption}"
+        elif v.kind == "code":
+            rows.append(f"VISUAL {k} [code, {v.lang}, shown at line {v.line_index + 1}]:\n```\n{v.content}\n```")
             continue
+        else:
+            text = v.content
         rows.append(f"VISUAL {k} [{v.kind}, shown at line {v.line_index + 1}]: " + text.replace("\n", " | "))
     return "\n".join(rows)
+
+
+# Reviewers sometimes list things only to say they are fine; those are not findings.
+_NOT_A_PROBLEM = re.compile(
+    r"\b(?:is|are) (?:correct|accurate|fine)\b|\bnot (?:incorrect|misleading|wrong)\b|\bno (?:issue|problem)\b"
+    r"|\bis a joke\b|\bcould be more precise\b", re.I)
 
 
 def parse_findings(answer: str) -> List[str]:
     findings = []
     for row in answer.splitlines():
         row = row.strip().lstrip("-*• ").strip()
-        if re.match(r"^(LINE|VISUAL)\s*\d*\s*:", row, re.I) and "->" in row:
-            findings.append(f"Fact check — {row}")
+        if not (re.match(r"^(LINE|VISUAL)\s*\d*\s*:", row, re.I) and "->" in row):
+            continue
+        verdict = row.split("->", 1)[1]
+        if _NOT_A_PROBLEM.search(verdict):
+            continue
+        findings.append(f"Fact check — {row}")
     return findings
 
 
@@ -82,16 +105,20 @@ class FactChecker:
         self.llm = llm
 
     def review(self, script: DialogueScript) -> List[str]:
+        """The script's factual problems; none if the model is unavailable, so a reel is never blocked."""
         try:
-            answer = invoke_with_retry(self.llm, [
-                SystemMessage(content=SYSTEM.format(asker=script.cast[0] if len(script.cast) > 1 else "nobody")),
-                HumanMessage(content=REQUEST.format(topic=script.topic, script=_numbered(script))),
-            ]).content or ""
+            findings = self.find_problems(script)
         except Exception as e:
             log.warning(f"Fact check unavailable ({e}); skipping")
             return []
-        findings = parse_findings(answer)
         log.info(f"Fact check: {len(findings)} problem(s)")
         for f in findings:
             log.info(f"  - {f}")
         return findings
+
+    def find_problems(self, script: DialogueScript) -> List[str]:
+        answer = invoke_with_retry(self.llm, [
+            SystemMessage(content=SYSTEM.format(asker=script.cast[0] if len(script.cast) > 1 else "nobody")),
+            HumanMessage(content=REQUEST.format(topic=script.topic, script=_numbered(script))),
+        ]).content or ""
+        return parse_findings(answer)

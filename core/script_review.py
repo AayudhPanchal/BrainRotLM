@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass
 from typing import List
 
+from config.characters import CHARACTERS
 from core.script_model import MAX_DIAGRAM_STEPS, DialogueScript, parse_line_numbers
 
 # Languages whose syntax we can verify locally.
@@ -19,11 +20,20 @@ _SYNTAX_CHECKERS = {
 }
 
 MAX_LINES_PER_VISUAL = 3
+MIN_LINES_FOR_VARIETY = 4      # a speaker with this many lines should vary their delivery
+MAX_SHARE_OF_ONE_EMOTION = 0.5
 MAX_WORDS_PER_VISUAL = 30     # ~11 s at a natural ~2.8 words/s (34 still let a 13 s card through)
 MAX_SAME_EMOTION_RUN = 2
-MAX_ASKER_SHARE = 0.42        # the asker reacts and questions; explainers carry the content
+MAX_ASKER_SHARE = 0.48        # the asker reacts and questions; explainers carry the content
+MIN_LINES_IN_A_GROUP = 2      # with three or more characters, each says at least this much
+THIN_EXPLANATION_WORDS = 9
+MAX_SHARE_OF_THIN_EXPLANATIONS = 0.5
 MAX_ASKER_STATEMENTS = 1      # long non-question asker lines allowed (e.g. the final recap)
 ASKER_STATEMENT_WORDS = 12
+REPEAT_OVERLAP = 0.7           # share of words two lines have in common to count as a repeat
+MIN_WORDS_TO_COMPARE = 4       # "Wait, what?!" twice is a reaction, not a repeat
+MIN_CATCHPHRASE_WORDS = 3      # shorter signature lines ("False.") are ordinary words in anyone's mouth
+CAPTION_DESCRIPTION_OVERLAP = 0.6   # an image caption sharing this much with its picture describes it
 
 
 @dataclass
@@ -35,6 +45,9 @@ class ScriptRequirements:
     min_visuals: int = 7
     max_visuals: int = 11
     allow_images: bool = True     # False = drawn visuals only (flow/layers/code/keypoint)
+    allow_code: bool = True       # False = the topic has no real code worth showing
+    max_diagram_steps: int = MAX_DIAGRAM_STEPS   # fewer when the layout keeps cards short
+    generated_images: bool = False  # True = image bodies describe an illustration, not a search query
 
 
 def find_issues(script: DialogueScript, req: ScriptRequirements) -> List[str]:
@@ -43,8 +56,100 @@ def find_issues(script: DialogueScript, req: ScriptRequirements) -> List[str]:
     issues += _visual_issues(script, req)
     issues += _code_issues(script)
     issues += _delivery_issues(script)
+    issues += _repetition_issues(script)
     issues += _role_issues(script)
+    issues += _quiet_cast(script)
+    issues += borrowed_catchphrases(script)
+    issues += _filler_catchphrases(script)
+    issues += _vague_explanations(script)
+    if req.generated_images:
+        issues += _unpaintable_pictures(script)
     return issues
+
+
+MAX_BARE_CATCHPHRASES = 1
+
+
+def _filler_catchphrases(script: DialogueScript) -> List[str]:
+    """Lines that are nothing but a catchphrase: one can be a punchline, more are filler."""
+    bare = [i + 1 for i, line in enumerate(script.lines)
+            if line.speaker in CHARACTERS
+            and _words(line.text) in [_words(phrase) for phrase in CHARACTERS[line.speaker].catchphrases]]
+    if len(bare) <= MAX_BARE_CATCHPHRASES:
+        return []
+    return [f"Lines {bare} are only a catchphrase, which is filler; replace each with a joke or reaction "
+            f"that answers the line before it."]
+
+
+VAGUE_PHRASES = ("complex system", "learns patterns", "learn patterns", "pattern machine", "works its magic",
+                 "super smart", "does its thing")
+
+
+def _vague_explanations(script: DialogueScript) -> List[str]:
+    """Explainer lines that sound like an explanation but name no mechanism."""
+    explainers = script.cast[1:] or script.cast
+    out = []
+    for i, line in enumerate(script.lines):
+        vague = [phrase for phrase in VAGUE_PHRASES if phrase in line.text.lower()]
+        if vague and line.speaker in explainers:
+            out.append(f'Line {i + 1} says "{vague[0]}", which explains nothing; say what actually happens, '
+                       f"step by step, in plain words.")
+    return out
+
+
+WRITTEN_THINGS = frozenset("word words sentence sentences text letter letters label labels sign signs page "
+                           "pages paragraph chart diagram graph document documents equation code".split())
+
+
+def _unpaintable_pictures(script: DialogueScript) -> List[str]:
+    """Painted pictures with writing in them come out as gibberish."""
+    out = []
+    for v in script.visuals:
+        written = sorted(WRITTEN_THINGS & set(_words(v.content))) if v.kind == "image" else []
+        if written:
+            out.append(f'Picture "{v.content}" contains writing ({", ".join(written)}), which the image model '
+                       f"cannot draw; describe objects, animals or people doing something instead.")
+    return out
+
+
+def borrowed_catchphrases(script: DialogueScript) -> List[str]:
+    """Lines where a character says another character's signature line."""
+    out = []
+    for i, line in enumerate(script.lines):
+        spoken = _words(line.text)
+        speaker = CHARACTERS[line.speaker].name if line.speaker in CHARACTERS else line.speaker
+        for owner in CHARACTERS.values():
+            if owner.key == line.speaker:
+                continue
+            for phrase in owner.catchphrases:
+                phrase_words = _words(phrase)
+                if len(phrase_words) >= MIN_CATCHPHRASE_WORDS and _contains(spoken, phrase_words):
+                    out.append(f'Line {i + 1}: {speaker} says {owner.name}\'s catchphrase "{phrase}"; '
+                               f"only {owner.name} says it. Rewrite the line in {speaker}'s own voice.")
+    return out
+
+
+def _words(text: str) -> List[str]:
+    return re.findall(r"[a-z0-9']+", text.lower().replace("’", "'"))
+
+
+def _contains(words: List[str], phrase: List[str]) -> bool:
+    return any(words[i:i + len(phrase)] == phrase for i in range(len(words) - len(phrase) + 1))
+
+
+def _repetition_issues(script: DialogueScript) -> List[str]:
+    """A line that mostly repeats an earlier one adds length but nothing to learn."""
+    seen = []
+    repeats = []
+    for n, line in enumerate(script.lines, 1):
+        words = set(re.findall(r"[a-z']+", line.text.lower()))
+        if len(words) >= MIN_WORDS_TO_COMPARE and any(
+                len(words & earlier) / len(words | earlier) >= REPEAT_OVERLAP for earlier in seen):
+            repeats.append(n)
+        seen.append(words)
+    if repeats:
+        return [f"Lines {repeats} repeat an earlier line; replace each with a new step, example or detail."]
+    return []
 
 
 def _length_issues(script: DialogueScript, req: ScriptRequirements) -> List[str]:
@@ -70,10 +175,17 @@ def _length_issues(script: DialogueScript, req: ScriptRequirements) -> List[str]
 
 def _visual_issues(script: DialogueScript, req: ScriptRequirements) -> List[str]:
     out = []
+    for n, v in enumerate(script.visuals, 1):
+        steps = len(v.content.splitlines())
+        if v.kind in ("flow", "layers") and steps > req.max_diagram_steps:
+            out.append(f"VISUAL {n} ({v.kind}) has {steps} steps; merge them into {req.max_diagram_steps} so it is readable.")
     images = [v for v in script.visuals if v.kind == "image"]
     if images and not req.allow_images:
         out.append(f"{len(images)} image VISUAL(s) used, but this reel allows only drawn visuals: replace each "
                    f"with a flow, layers or keypoint VISUAL that shows the same idea.")
+    if not req.allow_code and any(v.kind in ("code", "highlight") for v in script.visuals):
+        out.append("This topic has no code worth showing: replace every code and highlight VISUAL with a "
+                   "flow, layers or keypoint VISUAL.")
     if len(script.visuals) < req.min_visuals:
         out.append(f"Only {len(script.visuals)} VISUAL tags; add more so there are {req.min_visuals}-{req.max_visuals}.")
     if script.longest_visual_gap > MAX_LINES_PER_VISUAL:
@@ -90,9 +202,17 @@ def _visual_issues(script: DialogueScript, req: ScriptRequirements) -> List[str]
                        f"{MAX_DIAGRAM_STEPS}. Merge steps or split it into two VISUALs (never drop one).")
         query = re.sub(r"\s+(diagram|flowchart|visualization|infographic|architecture|formula)$", "",
                        v.content.strip(), flags=re.I)
-        if v.kind == "image" and v.caption and v.caption.strip().lower() == query.lower():
-            out.append(f'Image caption "{v.caption}" is just the search query; write what the viewer learns.')
+        if v.kind == "image" and v.caption and _describes_the_picture(v.caption, query):
+            out.append(f'Image caption "{v.caption}" just describes the picture; write what the viewer '
+                       f"learns from it in 2-5 words.")
     return out
+
+
+def _describes_the_picture(caption: str, picture: str) -> bool:
+    caption_words = set(_words(caption))
+    if not caption_words:
+        return False
+    return len(caption_words & set(_words(picture))) / len(caption_words) >= CAPTION_DESCRIPTION_OVERLAP
 
 
 def _longest_visual_words(script: DialogueScript) -> int:
@@ -100,6 +220,15 @@ def _longest_visual_words(script: DialogueScript) -> int:
     starts = sorted({v.line_index for v in script.visuals} | {0}) + [len(script.lines)]
     return max((sum(len(l.text.split()) for l in script.lines[a:b]) for a, b in zip(starts, starts[1:])),
                default=0)
+
+
+MAX_CODE_LINES = 12
+MAX_CODE_LINE_CHARS = 46
+
+
+def code_fits_a_phone(code: str) -> bool:
+    rows = code.splitlines()
+    return len(rows) <= MAX_CODE_LINES and all(len(row) <= MAX_CODE_LINE_CHARS for row in rows)
 
 
 def _code_issues(script: DialogueScript) -> List[str]:
@@ -111,7 +240,7 @@ def _code_issues(script: DialogueScript) -> List[str]:
             n = len(v.content.splitlines())
             if n < 3:
                 out.append("A code VISUAL is only a stub; show real, working code (3-12 lines) or drop it.")
-            if n > 12 or any(len(row) > 46 for row in v.content.splitlines()):
+            if not code_fits_a_phone(v.content):
                 out.append("A code VISUAL is too big for a phone; keep it to 12 lines of at most 44 characters.")
             checker = _SYNTAX_CHECKERS.get(v.lang)
             if checker:
@@ -132,21 +261,61 @@ def _code_issues(script: DialogueScript) -> List[str]:
 
 
 def _delivery_issues(script: DialogueScript) -> List[str]:
-    out = []
-    run, prev = 1, None
+    return _emotion_issues(script) + _intro_issues(script) + _spoken_text_issues(script)
+
+
+def _emotion_issues(script: DialogueScript) -> List[str]:
+    run, previous = 1, None
     for line in script.lines:
-        run = run + 1 if line.emotion == prev else 1
-        prev = line.emotion
+        run = run + 1 if line.emotion == previous else 1
+        previous = line.emotion
         if run > MAX_SAME_EMOTION_RUN:
-            out.append(f'Emotion "{line.emotion}" is used {run} times in a row; vary the delivery.')
-            break
+            return [f'Emotion "{line.emotion}" is used {run} times in a row; vary the delivery.']
+    return _one_note_speakers(script)
+
+
+def _one_note_speakers(script: DialogueScript) -> List[str]:
+    """A character who plays most of their lines with one emotion sounds and looks flat."""
+    out = []
+    for speaker in script.cast:
+        emotions = [line.emotion for line in script.lines if line.speaker == speaker]
+        if len(emotions) < MIN_LINES_FOR_VARIETY:
+            continue
+        common = max(set(emotions), key=emotions.count)
+        if emotions.count(common) / len(emotions) > MAX_SHARE_OF_ONE_EMOTION:
+            out.append(f'{speaker} plays {emotions.count(common)} of {len(emotions)} lines "{common}"; '
+                       f"give their lines more varied emotions (and words to match).")
+    return out
+
+
+def _intro_issues(script: DialogueScript) -> List[str]:
     if script.lines and re.search(r"\b(hey guys|welcome back|in this video)\b", script.lines[0].text, re.I):
-        out.append("Line one is an intro; open with a hook instead.")
-    unspeakable = [i + 1 for i, line in enumerate(script.lines) if _UNSPEAKABLE.search(line.text)]
+        return ["Line one is an intro; open with a hook instead."]
+    return []
+
+
+def _spoken_text_issues(script: DialogueScript) -> List[str]:
+    """Text the voice would read badly. Leaked tag markup is reported on its own,
+    since its fix (close the tags) differs from rewording symbols."""
+    out = []
+    leaked = [n for n, line in enumerate(script.lines, 1) if has_leaked_markup(line.text)]
+    unspeakable = [n for n, line in enumerate(script.lines, 1)
+                   if n not in leaked and _UNSPEAKABLE.search(line.text)]
+    if leaked:
+        out.append(f"Lines {leaked} contain tag markup (VISUAL/LINE, type=, speaker=) inside the spoken "
+                   f"text; close every <LINE> with </LINE> and put each VISUAL in its own tag.")
     if unspeakable:
         out.append(f"Lines {unspeakable} contain code, hex or symbols the voice can't say naturally; "
                    f"write them as spoken words (show the code in a VISUAL instead).")
     return out
+
+
+# Tag text left inside a spoken line: the voice would read "VISUAL type equals image..." aloud.
+_LEAKED_MARKUP = re.compile(r"\b(?:VISUAL|LINE)\s+\w+\s*=|\b(?:type|speaker|emotion|caption|lang)\s*=\s*[\"']")
+
+
+def has_leaked_markup(text: str) -> bool:
+    return bool(_LEAKED_MARKUP.search(text))
 
 
 # Hex literals, identifiers with underscores/brackets, operators: fine on a card, awkward when spoken.
@@ -159,6 +328,16 @@ _UNSPEAKABLE = re.compile(
     r"|(?<![\w-])--?[a-z]",   # command-line flags: -b, --no-ff (not 'fast-forward')
     re.I,
 )
+
+
+def _quiet_cast(script: DialogueScript) -> List[str]:
+    """In a group scene everyone has to take part."""
+    if len(script.cast) < 3:
+        return []
+    spoken = [line.speaker for line in script.lines]
+    return [f"{member.title()} speaks {spoken.count(member)} time(s); give them at least "
+            f"{MIN_LINES_IN_A_GROUP} lines that move the conversation on."
+            for member in script.cast if spoken.count(member) < MIN_LINES_IN_A_GROUP]
 
 
 def _role_issues(script: DialogueScript) -> List[str]:
@@ -174,6 +353,11 @@ def _role_issues(script: DialogueScript) -> List[str]:
     if share > MAX_ASKER_SHARE:
         out.append(f"{asker.title()} (the asker) speaks {share:.0%} of the words; keep it under "
                    f"{MAX_ASKER_SHARE:.0%} and let the explainer carry the content.")
+    explained = [(i + 1, len(l.text.split())) for i, l in enumerate(script.lines) if l.speaker != asker]
+    thin = [number for number, words in explained if words < THIN_EXPLANATION_WORDS]
+    if len(thin) > len(explained) * MAX_SHARE_OF_THIN_EXPLANATIONS:
+        out.append(f"Explainer lines {thin} are too thin to teach anything. Rewrite each as {THIN_EXPLANATION_WORDS} to 22 "
+                   f"words with one NEW specific fact: what happens, an example, or a number.")
     if len(statements) > MAX_ASKER_STATEMENTS:
         out.append(f"{asker.title()} explains things in lines {statements}; the asker should ask, guess "
                    f"wrong or react. Give those explanations to the explainer.")

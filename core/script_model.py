@@ -14,7 +14,7 @@ EMOTIONS = [
     "neutral", "excited", "confused", "annoyed", "sarcastic",
     "shocked", "proud", "nervous", "deadpan",
 ]
-VISUAL_KINDS = ["image", "code", "highlight", "keypoint", "flow", "layers"]
+VISUAL_KINDS = ["image", "code", "highlight", "keypoint", "flow", "layers", "chat", "icons"]
 MAX_DIAGRAM_STEPS = 8   # flow/layers cards fit up to 8 rows (OSI has 7)
 
 
@@ -22,7 +22,7 @@ MAX_DIAGRAM_STEPS = 8   # flow/layers cards fit up to 8 rows (OSI has 7)
 class DialogueLine:
     speaker: str
     emotion: str
-    text: str
+    text: str           # empty = a silent beat: the speaker just stares at the camera
 
 
 @dataclass
@@ -52,6 +52,24 @@ class DialogueScript:
         starts = sorted({v.line_index for v in self.visuals} | {0}) + [len(self.lines)]
         return max(b - a for a, b in zip(starts, starts[1:])) if self.lines else 0
 
+    def without_code(self, unwanted) -> "DialogueScript":
+        """The script minus every code visual for which `unwanted(code)` is true, and the
+        highlights that walk through it (they would point at code that is no longer shown)."""
+        kept, dropping = [], False
+        for v in sorted(self.visuals, key=lambda visual: visual.line_index):
+            if v.kind == "code":
+                dropping = unwanted(v.content)
+            elif v.kind != "highlight":
+                dropping = False
+            if not dropping:
+                kept.append(v)
+        return DialogueScript(self.topic, self.cast, self.title, list(self.lines), kept)
+
+    def visual_gaps(self, max_lines: int) -> List[range]:
+        """Each run of more than `max_lines` lines that plays under one visual, as line indices."""
+        starts = sorted({v.line_index for v in self.visuals} | {0}) + [len(self.lines)]
+        return [range(a, b) for a, b in zip(starts, starts[1:]) if b - a > max_lines]
+
     # --- persistence --------------------------------------------------------
 
     def to_json(self, path: str) -> None:
@@ -77,17 +95,8 @@ class DialogueScript:
         by_line = {v.line_index: v for v in self.visuals}
         out = [f"<TITLE>{self.title}</TITLE>", "<DIALOGUE>"]
         for i, line in enumerate(self.lines):
-            v = by_line.get(i)
-            if v and v.kind == "image":
-                out.append(f'<VISUAL type="image" caption="{v.caption}">{v.content}</VISUAL>')
-            elif v and v.kind == "code":
-                out.append(f'<VISUAL type="code" lang="{v.lang}">\n{v.content}\n</VISUAL>')
-            elif v and v.kind == "highlight":
-                out.append(f'<VISUAL type="highlight" lines="{v.content}"></VISUAL>')
-            elif v and v.kind in ("flow", "layers"):
-                out.append(f'<VISUAL type="{v.kind}" caption="{v.caption}">\n{v.content}\n</VISUAL>')
-            elif v:
-                out.append(f'<VISUAL type="keypoint">{v.content}</VISUAL>')
+            if i in by_line:
+                out.append(visual_markup(by_line[i]))
             out.append(f'<LINE speaker="{line.speaker}" emotion="{line.emotion}">{line.text}</LINE>')
         out.append("</DIALOGUE>")
         return "\n".join(out)
@@ -105,6 +114,21 @@ class DialogueScript:
                 out.append(f"   [{v.kind.upper()}] " + v.content.replace("\n", " | "))
             out.append(f"{line.speaker.upper():>8} ({line.emotion}): {line.text}")
         return "\n".join(out)
+
+
+def visual_markup(v: Visual) -> str:
+    """One visual as the LLM's VISUAL tag."""
+    if v.kind == "image":
+        return f'<VISUAL type="image" caption="{v.caption}">{v.content}</VISUAL>'
+    if v.kind == "code":
+        return f'<VISUAL type="code" lang="{v.lang}">\n{v.content}\n</VISUAL>'
+    if v.kind == "highlight":
+        return f'<VISUAL type="highlight" lines="{v.content}"></VISUAL>'
+    if v.kind in ("chat", "icons"):
+        return f'<VISUAL type="{v.kind}">\n{v.content}\n</VISUAL>'
+    if v.kind in ("flow", "layers"):
+        return f'<VISUAL type="{v.kind}" caption="{v.caption}">\n{v.content}\n</VISUAL>'
+    return f'<VISUAL type="keypoint">{v.content}</VISUAL>'
 
 
 def parse_line_numbers(spec: str) -> List[int]:

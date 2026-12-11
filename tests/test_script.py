@@ -8,13 +8,13 @@ from core.script_model import DialogueLine, DialogueScript, Visual, parse_line_n
 from core.script_parser import clean_spoken, parse_dialogue
 from core.script_review import ScriptRequirements, find_issues
 
-CAST = ["michael", "dwight"]
+CAST = ["rex", "otto"]
 
 SAMPLE = """<TITLE>Hash Maps Fast</TITLE>
 <DIALOGUE>
 <VISUAL type="image" caption="Keys to buckets">hash map bucket diagram</VISUAL>
-<LINE speaker="Michael Scott" emotion="confused">So a hash map is a filing cabinet?</LINE>
-<LINE speaker="dwight" emotion="annoyed">No. It's O(1) lookup using a hash function.</LINE>
+<LINE speaker="Rex Scott" emotion="confused">So a hash map is a filing cabinet?</LINE>
+<LINE speaker="otto" emotion="annoyed">No. It's O(1) lookup using a hash function.</LINE>
 <VISUAL type="code" lang="python">
 ```python
 def get(table, key):
@@ -22,17 +22,17 @@ def get(table, key):
     return table[idx]
 ```
 </VISUAL>
-<LINE speaker="dwight" emotion="made-up">First hash the key [laughs] then index.</LINE>
+<LINE speaker="otto" emotion="made-up">First hash the key [laughs] then index.</LINE>
 <VISUAL type="highlight" lines="2"/>
-<LINE speaker="michael" emotion="shocked">Wait, that's it?!</LINE>
+<LINE speaker="rex" emotion="shocked">Wait, that's it?!</LINE>
 <VISUAL type="keypoint">O(1) average
 Resize when load > 0.75</VISUAL>
-<LINE speaker="dwight" emotion="proud">That's it.</LINE>
+<LINE speaker="otto" emotion="proud">That's it.</LINE>
 </DIALOGUE>"""
 
 
 def make_script(n_lines=12, visuals_every=2, code=None):
-    """Asker (michael) asks short questions; the explainer (dwight) answers at length."""
+    """Asker (rex) asks short questions; the explainer (otto) answers at length."""
     def text(i):
         return " ".join(["word"] * 6) + "?" if i % 2 == 0 else " ".join(["word"] * 16) + "."
     lines = [DialogueLine(CAST[i % 2], ["neutral", "excited", "confused"][i % 3], text(i))
@@ -51,7 +51,7 @@ class ParserTests(unittest.TestCase):
 
     def test_title_lines_and_speakers(self):
         self.assertEqual(self.script.title, "Hash Maps Fast")
-        self.assertEqual([l.speaker for l in self.script.lines], ["michael", "dwight", "dwight", "michael", "dwight"])
+        self.assertEqual([l.speaker for l in self.script.lines], ["rex", "otto", "otto", "rex", "otto"])
 
     def test_unknown_emotion_falls_back_to_neutral(self):
         self.assertEqual(self.script.lines[2].emotion, "neutral")
@@ -69,39 +69,69 @@ class ParserTests(unittest.TestCase):
         self.assertIn("O(1)", self.script.visuals[3].content)
         self.assertIn(">", self.script.visuals[3].content)
 
+    def test_missing_closing_tag_does_not_swallow_following_tags(self):
+        # What llama3.2 produced: a LINE without </LINE>, followed by a VISUAL and more LINEs.
+        raw = ('<LINE speaker="rex" emotion="curious">How does the internet find a website?</LINE>\n'
+               '<LINE speaker="otto" emotion="neutral">DNS turns names into IP addresses.\n'
+               '<VISUAL type="image" caption="DNS lookup">DNS resolution flowchart</VISUAL>\n'
+               '<LINE speaker="rex" emotion="confused">So what is the point?</LINE>\n'
+               '<LINE speaker="otto" emotion="annoyed">Caching. Obviously.')
+        script = parse_dialogue(raw, "DNS", CAST)
+        self.assertEqual([l.speaker for l in script.lines], ["rex", "otto", "rex", "otto"])
+        self.assertEqual(script.lines[1].text, "DNS turns names into IP addresses.")
+        self.assertEqual(script.lines[3].text, "Caching. Obviously.")
+        self.assertEqual([(v.kind, v.line_index) for v in script.visuals], [("image", 2)])
+
+    def test_repeated_line_is_a_review_issue(self):
+        # Lines 6 and 13 of the qwen2.5-coder DNS script were the same sentence.
+        from core.script_review import _repetition_issues
+        lines = [DialogueLine("otto", "neutral", "Resolvers cache responses to reduce queries."),
+                 DialogueLine("rex", "confused", "So it goes through all those steps every time?"),
+                 DialogueLine("otto", "neutral", "Not always. Resolvers cache results."),
+                 DialogueLine("otto", "neutral", "Resolvers cache responses to reduce queries.")]
+        script = DialogueScript("DNS", CAST, "DNS", lines, [])
+        self.assertEqual(_repetition_issues(script),
+                         ["Lines [4] repeat an earlier line; replace each with a new step, example or detail."])
+
+    def test_leaked_markup_is_a_review_issue(self):
+        from core.script_review import has_leaked_markup
+        self.assertTrue(has_leaked_markup('Caching. VISUAL type="layers" caption="DNS Cache Levels"DNS cache'))
+        self.assertTrue(has_leaked_markup('it. LINE speaker="rex" emotion="confused" Okay'))
+        self.assertFalse(has_leaked_markup("Pick the right type of cache line for the visual."))
+
     def test_plain_text_fallback(self):
-        script = parse_dialogue("Michael: What is a stack?\nDwight (proud): Last in, first out.", "Stacks", CAST)
-        self.assertEqual([(l.speaker, l.emotion) for l in script.lines], [("michael", "neutral"), ("dwight", "proud")])
+        script = parse_dialogue("Rex: What is a stack?\nOtto (proud): Last in, first out.", "Stacks", CAST)
+        self.assertEqual([(l.speaker, l.emotion) for l in script.lines], [("rex", "neutral"), ("otto", "proud")])
 
 
 class MonologueTests(unittest.TestCase):
 
     def test_single_narrator_prompt_and_parsing(self):
         from core.dialogue_writer import DialogueWriter
-        prompt = DialogueWriter._system_prompt(["dwight"], ScriptRequirements())
+        prompt = DialogueWriter._system_prompt(["otto"], ScriptRequirements())
         self.assertIn("NARRATOR", prompt)
         self.assertNotIn("ASKER", prompt)
         script = parse_dialogue('<LINE speaker="??" emotion="proud">Bears eat beets.</LINE>'
-                                '<LINE speaker="dwight">Identity theft is not a joke.</LINE>', "Bears", ["dwight"])
-        self.assertEqual([l.speaker for l in script.lines], ["dwight", "dwight"])
+                                '<LINE speaker="otto">Identity theft is not a joke.</LINE>', "Bears", ["otto"])
+        self.assertEqual([l.speaker for l in script.lines], ["otto", "otto"])
 
     def test_role_checks_skip_monologues(self):
         script = make_script()
         for line in script.lines:
-            line.speaker = "dwight"
-        script.cast = ["dwight"]
+            line.speaker = "otto"
+        script.cast = ["otto"]
         self.assertFalse(any("asker" in i for i in find_issues(script, ReviewTests.REQ)))
 
     def test_cli_accepts_one_character(self):
         from main import parse_cast
-        self.assertEqual(parse_cast("Dwight"), ["dwight"])
+        self.assertEqual(parse_cast("Otto"), ["otto"])
 
 
 class FlowVisualTests(unittest.TestCase):
 
     def test_flow_steps_parse_from_arrows_or_lines_and_round_trip(self):
         raw = ('<VISUAL type="flow" caption="DNS lookup">1. Browser asks resolver -> Resolver asks root\n'
-               'Root names the TLD</VISUAL><LINE speaker="dwight">x</LINE>')
+               'Root names the TLD</VISUAL><LINE speaker="otto">x</LINE>')
         script = parse_dialogue(raw, "DNS", CAST)
         v = script.visuals[0]
         self.assertEqual(v.kind, "flow")
@@ -110,13 +140,13 @@ class FlowVisualTests(unittest.TestCase):
 
     def test_invented_step_tags_become_separators(self):
         raw = ('<VISUAL type="flow"><STEP>Browser cache</STEP><STEP>OS cache</STEP><STEP>Resolver</STEP></VISUAL>'
-               '<LINE speaker="dwight">x</LINE>')
+               '<LINE speaker="otto">x</LINE>')
         self.assertEqual(parse_dialogue(raw, "t", CAST).visuals[0].content.splitlines(),
                          ["Browser cache", "OS cache", "Resolver"])
 
     def test_layers_visual_parses_and_round_trips(self):
         raw = ('<VISUAL type="layers" caption="Memory hierarchy">L1 cache: ~1 ns\nRAM: ~100 ns\nSSD: ~100 us</VISUAL>'
-               '<LINE speaker="dwight">x</LINE>')
+               '<LINE speaker="otto">x</LINE>')
         script = parse_dialogue(raw, "Memory", CAST)
         v = script.visuals[0]
         self.assertEqual((v.kind, v.caption), ("layers", "Memory hierarchy"))
@@ -125,7 +155,7 @@ class FlowVisualTests(unittest.TestCase):
 
     def test_seven_layer_stack_keeps_every_layer(self):
         layers = ["Application", "Presentation", "Session", "Transport", "Network", "Data Link", "Physical"]
-        raw = '<VISUAL type="layers">' + " -> ".join(layers) + '</VISUAL><LINE speaker="dwight">x</LINE>'
+        raw = '<VISUAL type="layers">' + " -> ".join(layers) + '</VISUAL><LINE speaker="otto">x</LINE>'
         self.assertEqual(parse_dialogue(raw, "OSI", CAST).visuals[0].content.splitlines(), layers)
 
     def test_too_many_steps_go_back_for_revision_instead_of_being_cut(self):
@@ -134,7 +164,7 @@ class FlowVisualTests(unittest.TestCase):
         self.assertTrue(any("never drop one" in i for i in find_issues(script, ReviewTests.REQ)))
 
     def test_single_step_flow_is_dropped(self):
-        script = parse_dialogue('<VISUAL type="flow">Only one</VISUAL><LINE speaker="dwight">x</LINE>', "t", CAST)
+        script = parse_dialogue('<VISUAL type="flow">Only one</VISUAL><LINE speaker="otto">x</LINE>', "t", CAST)
         self.assertEqual(script.visuals, [])
 
 
@@ -216,6 +246,15 @@ class ReviewTests(unittest.TestCase):
             line.emotion = "annoyed"
         self.assertTrue(any("in a row" in i for i in find_issues(script, self.REQ)))
 
+    def test_one_note_speaker(self):
+        script = make_script()
+        speaker = script.lines[1].speaker
+        own_lines = [line for line in script.lines if line.speaker == speaker]
+        for line in own_lines[:-1]:
+            line.emotion = "annoyed"
+        issues = find_issues(script, self.REQ)
+        self.assertTrue(any(f"{speaker} plays" in i for i in issues), issues)
+
     def test_unspeakable_code_in_spoken_lines(self):
         script = make_script()
         script.lines[3].text = "Just run git merge --no-ff on main"
@@ -227,7 +266,7 @@ class ReviewTests(unittest.TestCase):
     def test_asker_who_explains_is_flagged(self):
         script = make_script()
         for line in script.lines:
-            if line.speaker == "michael":
+            if line.speaker == "rex":
                 line.text = " ".join(["word"] * 16) + "."
         issues = find_issues(script, self.REQ)
         self.assertTrue(any("speaks" in i and "asker" in i for i in issues))
@@ -243,13 +282,33 @@ class ReviewTests(unittest.TestCase):
     def test_drawn_only_prompt_and_pipeline_requirements(self):
         from core.dialogue_pipeline import DialogueReelPipeline
         pipeline = DialogueReelPipeline(drawn_visuals_only=True)
-        self.assertFalse(pipeline.requirements_for(14).allow_images)
-        self.assertTrue(DialogueReelPipeline().requirements_for(14).allow_images)
+        self.assertFalse(pipeline.requirements_for(45, ["rex", "otto"]).allow_images)
+        self.assertTrue(DialogueReelPipeline().requirements_for(45, ["rex", "otto"]).allow_images)
+
+    def test_word_budget_fits_the_target_duration(self):
+        from core.dialogue_pipeline import DialogueReelPipeline
+        req = DialogueReelPipeline().requirements_for(45, ["rex", "otto"])
+        self.assertEqual(req.max_words, 122)      # 45 s at 2.7 words/s
+        self.assertLess(req.min_words, req.max_words)
 
     def test_caption_equal_to_query(self):
         script = make_script()
         script.visuals[0].caption = "Hash map bucket"
-        self.assertTrue(any("search query" in i for i in find_issues(script, self.REQ)))
+        self.assertTrue(any("describes the picture" in i for i in find_issues(script, self.REQ)))
+
+    def test_caption_that_teaches_is_fine(self):
+        script = make_script()
+        script.visuals[0].caption = "One jump to the value"
+        self.assertFalse(any("describes the picture" in i for i in find_issues(script, self.REQ)))
+
+    def test_borrowed_catchphrase(self):
+        script = DialogueScript("T", ["michael", "dwight"], "T",
+                                [DialogueLine("michael", "excited", "Is it magic?"),
+                                 DialogueLine("dwight", "deadpan", "That's what she said."),
+                                 DialogueLine("michael", "proud", "That's what she said!")])
+        issues = [i for i in find_issues(script, self.REQ) if "catchphrase" in i]
+        self.assertEqual(len(issues), 1)
+        self.assertTrue(issues[0].startswith("Line 2: Dwight says Michael's"))
 
 
 if __name__ == "__main__":

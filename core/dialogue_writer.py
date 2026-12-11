@@ -13,57 +13,40 @@ graphics at specific points in the conversation:
 """
 
 import logging
-from typing import List, Optional
+import re
+from dataclasses import replace
+from typing import Callable, List, Optional
 
+from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
-from contracts.llm_contract import LLM
-from core.script_model import EMOTIONS, DialogueLine, DialogueScript, Visual  # noqa: F401 (re-exported)
+from config.characters import CHARACTERS
+from config.icons import available_icons
+from config.relationships import relationship_notes
+from core.script_model import EMOTIONS, MAX_DIAGRAM_STEPS, DialogueLine, DialogueScript, Visual  # noqa: F401 (re-exported)
+from core.comedy_review import ComedyEditor, apply_punch_ups
+from core.targeted_fixes import TargetedFixer, parse_flags
 from core.fact_check import FactChecker
 from providers.llm.retry import invoke_with_retry
-from core.script_parser import parse_dialogue
-from core.script_review import ScriptRequirements, find_issues
+from core.script_parser import parse_dialogue, parse_visual_tag
+from core.script_review import (MAX_LINES_PER_VISUAL, ScriptRequirements, borrowed_catchphrases,
+                                code_fits_a_phone, find_issues, has_leaked_markup)
 
 log = logging.getLogger(__name__)
 
 
-# How each character behaves in a conversation. The first cast member is the
-# "asker"; everyone else explains. Personas are written so either role works.
-DIALOGUE_PERSONAS = {
-    "michael": (
-        "Michael Scott: the regional manager who thinks he already knows "
-        "everything. Confidently wrong, gets hyped easily, makes awkward "
-        "analogies about the office, friendship, or improv, and loves to take "
-        "credit once he finally gets it."
-    ),
-    "dwight": (
-        "Dwight Schrute: intense, competitive know-it-all. Corrects people with "
-        "brutal precision, treats every topic like a survival skill, and "
-        "occasionally mentions beets, the farm, karate, or being assistant "
-        "to the regional manager. Condescending but genuinely accurate."
-    ),
-    "jim": (
-        "Jim Halpert: dry, sarcastic, and actually smart. Explains things in "
-        "the simplest possible way, teases the other person, and lands "
-        "understated jokes."
-    ),
-    "creed": (
-        "Creed Bratton: says bizarre, shady non-sequiturs about his past, but "
-        "every so often drops a surprisingly sharp, correct insight."
-    ),
-}
-
 SYSTEM_PROMPT = """\
 You write viral short-form explainer reels (TikTok / Instagram Reels) in the
 "two characters explain a topic" brainrot format. The video is a conversation
-between characters from The Office, voiced by text-to-speech, over gameplay
+between two cartoon characters, voiced by text-to-speech, over gameplay
 footage, with diagrams, code and key takeaways shown on screen.
 
-Topics are anything in computer science: algorithms and data structures,
-coding interview problems, programming languages, operating systems,
-networking, databases, distributed systems and system design, computer
-architecture, compilers, security, machine learning and AI, and more.
-Be technically accurate — viewers are developers and students.
+Topics can be anything people are curious about: computer science and AI
+(algorithms, coding interview problems, systems, networking, security,
+machine learning), science, money and economics, history, health, how
+everyday things work. Be accurate: viewers come to learn, and a wrong fact
+in a confident voice is the worst possible outcome. Keep it simple, but
+never say something false to make it simpler.
 
 CAST:
 {cast_block}
@@ -71,11 +54,50 @@ CAST:
 ROLES:
 {roles}
 
+COMEDY — this is what makes people watch to the end and share it:
+- Every line sounds like THAT character. A viewer could tell who is talking with
+  the names hidden: use their obsessions, their pet phrases and their attitude
+  from CAST, not generic dialogue. "Exactly! Think of it as a complex system" is
+  generic; write what this character would actually blurt out.
+- At least three real jokes, each one still about the topic: the asker's absurd
+  but recognisable misunderstanding (a misconception real people have, so the
+  correction teaches something), a personal tangent from the persona that turns
+  into the analogy, and a deadpan put-down or a reaction that undercuts someone.
+- THE ENGINE: the asker takes the topic's name or first idea far too literally, and NEVER
+  fully lets go of it. Every asker line follows from that one misunderstanding, so each
+  correction is also the next piece of the explanation. Example, for browser cookies: the
+  asker thinks they are real cookies; learns they are notes a website keeps about you; is
+  told to reject them; and ends on "Then what have I been EATING?!" Invent one for YOUR topic.
+- Build comic tension between the two: the asker is sure, the explainer is
+  exasperated; the asker takes credit; the explainer gets competitive.
+- The punchline is a callback to an earlier joke, not a summary.
+- Jokes never replace the facts: after a joke, the next line moves the
+  explanation forward.
+- Every line answers the line before it. No catchphrase dropped in as filler.
+
+THE QUALITY BAR — a short example about microwaves with other characters. Match how
+specific it is, how each joke IS the explanation, and how the ending calls back to
+the first line. Never reuse its jokes or words:
+  A: I put my phone in the microwave to charge it faster. It's waves!
+  B: Those waves shake water molecules. Your phone has none. Now it has no screen either.
+  A: So a microwave is just... bullying water?
+  B: Two and a half billion times a second. The wave flips, the water flips after it,
+     and all that shoving is heat.
+  A: Then why's my burrito lava outside and Antarctica in the middle?
+  B: The waves only get about an inch in. The middle waits for heat to crawl there.
+     So let it stand.
+  A: I've never let anything stand in my life.
+  B: I know. I've seen your phone.
+
 STRUCTURE (keep it moving — no intros, no "hey guys"):
 1. Hook — line one is a dramatic question, wrong claim, or bold statement.
 2. The {explainer_word} reacts and gives the one-sentence core idea.
 3. An analogy that makes it click.
-4. How it actually works, step by step, with {interruptions}.
+4. How it actually works, step by step, with {interruptions}. Name the real
+   mechanism with the terms an expert would use (for ChatGPT: tokens, a
+   transformer, attention, next-token probabilities, training), each explained
+   in plain words the moment it appears. Vague words ("patterns", "complex
+   system", "deep learning magic") are not an explanation.
 5. A concrete example: for an algorithm, walk through a tiny input; for a
    system or protocol, follow one request, packet, query or process step by step.
 6. Why it matters / complexity / the common mistake or interview tip.
@@ -132,6 +154,9 @@ Mix the types so the viewer always sees what is being said:
   (max 6 words), e.g. "L1 cache: ~1 ns, tiny". Use it for any hierarchy or
   stack (memory hierarchy, OSI layers, DNS root/TLD/authoritative, cache
   levels): always correct, unlike a searched image.
+- type="icons": two or three big icons side by side that appear one by one, one per line, each
+  "emoji: 1-3 word label", e.g. "🔒: Encrypted". The best choice for naming the parts of an
+  idea or comparing two things. Use ONLY these emoji: {icons}
 - type="keypoint": a big on-screen takeaway. First line is a headline of at
   most 6 words; up to 3 more short bullet lines may follow. Write it like a
   slide, not speech: use digits and symbols ("O(n) time · O(n) space",
@@ -142,7 +167,7 @@ Choose the mix that best explains THIS topic:
 - Systems, networking, hardware, theory, ML concepts, system design:
   1-2 flows for processes, 1 layers for any hierarchy, 1-2 images for
   architectures, plus 2 keypoints for trade-offs or numbers.
-Prefer flow / layers / keypoint over a searched image whenever they can
+Prefer icons / flow / layers / keypoint over a searched image whenever they can
 show the idea: they can never show the wrong thing. Only show code if it is REAL and useful (a real command like
   "dig example.com", a real SQL query, a real config) — otherwise no code.
 Never invent placeholder or toy code that doesn't actually do the thing.
@@ -196,11 +221,112 @@ MONOLOGUE_ROLES = """\
   analogy and a concrete example. Every LINE uses speaker="{narrator}"."""
 
 
+GENERATED_IMAGE_RULE = """
+PICTURES ARE PAINTED, NOT SEARCHED: for type="image", the body is NOT a search
+query. It is a vivid 8-20 word description of ONE illustration that makes the
+idea click, painted by an image model that cannot write: describe objects,
+animals, people and actions, never anything with writing on it (no words, sentences,
+pages, signs, labels, charts or diagrams). Example, for how a microwave works (invent
+your own, about YOUR topic):
+<VISUAL type="image" caption="Heat works its way in">a glowing burrito volcano with
+a tiny shivering penguin sitting at its frozen core</VISUAL>
+The caption is the LESSON in 2-5 words ("Heat works its way in"), never a
+description of the picture ("A burrito volcano").
+Use one or two such pictures, for the analogy and the "aha" moment; keep exact
+structure in flow / layers / keypoint visuals.
+"""
+
+
 DRAWN_ONLY_RULE = """
 DRAWN VISUALS ONLY: do NOT use type="image" at all. Show every idea with
 type="flow", "layers", "code", "highlight" or "keypoint" — the video draws
 those itself, so they are always correct.
 """
+
+
+SHORT_CARDS_RULE = """
+SHORT CARDS: cards are small in this layout. Every flow or layers visual has at most {steps} steps of
+at most 4 words. Use type="icons" for at least half of your visuals.
+"""
+
+
+NO_CODE_RULE = """
+NO CODE: this topic is not about writing code, so do NOT use type="code" or
+type="highlight". Explain with flow, layers, keypoint and image visuals.
+"""
+
+
+CODE_QUESTION = """\
+Reel topic: {topic}
+
+Would a viewer expect to SEE real source code, a query or a terminal command in a
+short explainer about this topic? YES for programming, algorithms, coding
+interviews, SQL or command-line tools. NO for how a product, technology, AI model,
+natural process or everyday thing works. Answer with one word: YES or NO."""
+
+
+_READ_ALOUD_ROW = re.compile(r"^\W*LINE\s*(\d+)\s*:\s*(.+)$", re.I | re.M)
+
+
+def _bare(text: str) -> str:
+    """Only the letters and digits, for comparing sentences."""
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
+READ_ALOUD_REQUEST = """\
+Read this conversation aloud in your head, as the voice actors will:
+
+{lines}
+
+Name every line that is garbled, unfinished, not a real sentence someone would say,
+or does not follow from the line before it. Jokes, slang, one-word reactions and
+deliberate wrong guesses are fine. Exactly this form, one per line:
+LINE <number>: <what is broken>
+Reply NONE if every line reads naturally."""
+
+
+VISUAL_ATTEMPTS = 3
+ROOM_FOR_JOKES = 1.15          # a punched-up script may run this much over its word budget
+
+VISUAL_GAP_REQUEST = """\
+These lines of the script all play under one on-screen card, which is too long
+for a reel:
+
+{lines}
+
+Write ONE new VISUAL tag to show while they are spoken: what the viewer should
+see to understand them. Prefer type="icons", "flow", "layers" or "keypoint" (drawn, always
+correct); use type="image" only for an analogy. Same VISUAL rules as before.
+Output only the VISUAL tag."""
+
+
+PLAN_REQUEST = """\
+Plan a 45-second comedy explainer for complete beginners. Topic: {topic}
+
+The characters:
+{cast}
+{asker} asks and misunderstands; the other explains.
+
+Answer in exactly this form:
+MISUNDERSTANDING: the absurdly literal thing {asker} thinks "{topic}" means, in one sentence.
+FACT 1: the one-sentence core idea, as a plain everyday comparison.
+FACT 2: what actually happens first, with a concrete example a beginner has seen.
+FACT 3: what happens next, and WHY it works that way.
+FACT 4: a surprising true number or consequence.
+FACT 5: one mistake people make, or one tip they can use today.
+PUNCHLINE: {asker}'s last line, which still clings to the misunderstanding.
+
+Every fact must be specific and true. "Computers working together" is too vague;
+"your photo is copied onto three machines, so one can catch fire and you keep it" is specific."""
+
+
+PLAN_NOTE = """\
+Topic: {topic}
+
+Build the script on this plan. Each fact becomes one explainer line of 10 to 22 words, in this
+order; each asker line reacts to the fact before it through the misunderstanding:
+
+{plan}"""
 
 
 REVISION_REQUEST = """\
@@ -214,6 +340,32 @@ Output ONLY the corrected script in exactly the same TITLE / DIALOGUE format.
 """
 
 
+GROUP_ROLES = """
+- This is a group scene: every one of {cast} speaks at least twice. Nobody takes turns
+  in a fixed order; they interrupt, take sides and answer whoever spoke last. Split the
+  explanation between the explainers, each adding something new in their own way."""
+
+
+def _cast_block(cast: List[str]) -> str:
+    """Who is in the reel and how they get on."""
+    block = "\n".join(_cast_entry(key) for key in cast)
+    notes = relationship_notes(cast)
+    if notes:
+        block += "\n\nHOW THEY GET ON (let it show in every exchange):\n" + "\n".join(f"- {note}" for note in notes)
+    return block
+
+
+def _cast_entry(key: str) -> str:
+    """One CAST bullet: the persona, plus signature lines to use at most once each."""
+    member = CHARACTERS[key]
+    entry = f"- {member.persona}"
+    if member.catchphrases:
+        quoted = ", ".join(f'"{phrase}"' for phrase in member.catchphrases)
+        entry += (f" Signature lines (optional, at most one per reel, and only as part of a real reply, never as filler; ONLY {member.name} ever says them): "
+                  f"{quoted}.")
+    return entry
+
+
 class DialogueWriter:
     """Writes a DialogueScript for a topic: draft, review against hard rules, revise.
 
@@ -223,23 +375,46 @@ class DialogueWriter:
        core.fact_check has a strict reviewer look for technical errors.
     3. Revise: the issues are sent back as an editor's notes; repeat until the
        script is clean or the revision budget is spent. The best version wins.
+    4. Punch up: core.comedy_review names the flat or out-of-character lines; one
+       more revision rewrites them, kept only if structure and facts still hold.
     """
 
-    def __init__(self, llm_provider: LLM, max_drafts: int = 3, max_revisions: int = 3, fact_check: bool = True):
-        self.llm = llm_provider.get_model()
+    def __init__(self, llm: BaseChatModel, max_drafts: int = 3, max_revisions: int = 3, fact_check: bool = True,
+                 punch_up: bool = True, reviewer_llm: Optional[BaseChatModel] = None):
+        """reviewer_llm: the model for the fact check and the comedy review (default: `llm`),
+        e.g. one that thinks before answering."""
+        self.llm = llm
         self.max_drafts = max_drafts
         self.max_revisions = max_revisions
-        self.fact_checker = FactChecker(self.llm) if fact_check else None
+        self.reviewer = reviewer_llm or self.llm
+        self.fact_checker = FactChecker(self.reviewer) if fact_check else None
+        self.comedy_editor = ComedyEditor(self.reviewer) if punch_up else None
 
-    def generate(self, topic: str, cast: List[str], req: Optional[ScriptRequirements] = None) -> DialogueScript:
+    def generate(self, topic: str, cast: List[str], req: Optional[ScriptRequirements] = None,
+                 saved_draft: Optional[DialogueScript] = None,
+                 save_draft: Callable[[DialogueScript], None] = lambda script: None) -> DialogueScript:
+        """`saved_draft`: carry on from this draft of an interrupted run instead of writing a new one.
+        `save_draft` is called with the best draft so far whenever there is a better one."""
         req = req or ScriptRequirements()
         cast = self._validate_cast(cast)
+        if req.allow_code:
+            req = replace(req, allow_code=self._topic_shows_code(topic))
         system = self._system_prompt(cast, req)
+        if not req.allow_code:
+            system += NO_CODE_RULE
         if not req.allow_images:
             system += DRAWN_ONLY_RULE
-        messages = [SystemMessage(content=system), HumanMessage(content=f"Topic: {topic}")]
+        elif req.generated_images:
+            system += GENERATED_IMAGE_RULE
+        if req.max_diagram_steps < MAX_DIAGRAM_STEPS:
+            system += SHORT_CARDS_RULE.format(steps=req.max_diagram_steps)
+        messages = [SystemMessage(content=system), HumanMessage(content=self._brief(topic, cast))]
 
-        script, raw = self._draft(messages, topic, cast)
+        if saved_draft:
+            script, raw = saved_draft, saved_draft.to_markup()
+        else:
+            script, raw = self._draft(messages, topic, cast)
+        save_draft(script)
         issues = self._review(script, req)
         self._report("Draft", script, issues)
 
@@ -247,45 +422,188 @@ class DialogueWriter:
         for revision in range(1, self.max_revisions + 1):
             if not issues:
                 break
-            messages += [AIMessage(content=raw),
-                         HumanMessage(content=REVISION_REQUEST.format(issues="\n".join(f"- {i}" for i in issues)))]
-            raw = self._invoke(messages)
+            notes = REVISION_REQUEST.format(issues="\n".join(f"- {issue}" for issue in issues))
+            # Only the latest draft is sent back: earlier ones cost memory and add nothing.
+            raw = self._invoke(messages + [AIMessage(content=raw), HumanMessage(content=notes)])
             if not raw:
                 break
-            script = parse_dialogue(raw, topic, cast)
+            revised = parse_dialogue(raw, topic, cast)
+            if revised.lines == script.lines and revised.visuals == script.visuals:
+                log.info(f"Revision {revision} changed nothing; stopping here")
+                break
+            script = revised
             issues = self._review(script, req)
             self._report(f"Revision {revision}", script, issues)
             if script.lines and len(issues) <= len(best_issues):
                 best, best_issues = script, issues
+                save_draft(best)
 
-        best = self._ensure_fact_checked(best, best_issues, messages, topic, cast, req)
+        # A clean script passed the fact check inside the loop; anything else still needs one.
+        facts_checked = not best_issues
+        best = self._without_unwanted_code(best, req)
+        if best.visual_gaps(MAX_LINES_PER_VISUAL):
+            best = self._fill_visual_gaps(best, system_prompt=system)      # halves each long stretch
+            best = self._fill_visual_gaps(best, system_prompt=system)      # halves any still too long
+            best_issues, facts_checked = find_issues(best, req), False
+        best = self._ensure_fact_checked(best, best_issues, facts_checked, req, system)
+        best = self._punch_up(best, req)
+        best = self._fix_garbled_lines(best, req, system)
         _ensure_opening_visual(best)
+        broken = [i + 1 for i, line in enumerate(best.lines) if has_leaked_markup(line.text)]
+        if broken:   # voicing this would read tag text aloud: fail now, before minutes of TTS
+            raise ValueError(f"The LLM's script still has tag markup in the spoken text of lines {broken} "
+                             f"after {self.max_revisions} revisions. This model can't follow the format "
+                             f"reliably; use a larger one (OLLAMA_MODEL_NAME in .env).")
         return best
 
-    def _ensure_fact_checked(self, best, best_issues, messages, topic, cast, req):
-        """Facts are checked even when minor structural issues remained (the loop only
-        reaches the fact check once the structure is clean). A factual fix is accepted
-        unless it makes the structure worse."""
-        if not self.fact_checker or any(i.startswith("Fact check") for i in best_issues) or not best_issues:
-            if best_issues:
-                log.warning(f"Using the best version with {len(best_issues)} issue(s) left.")
+    def _ensure_fact_checked(self, best: DialogueScript, best_issues: List[str], facts_checked: bool,
+                             req: ScriptRequirements, system_prompt: str) -> DialogueScript:
+        """Make sure the chosen script was fact-checked (the loop only reaches the fact check once
+        the structure is clean, and visuals may have been added since), then fix what it finds."""
+        if not self.fact_checker:
             return best
-        findings = self.fact_checker.review(best)
+        findings = [issue for issue in best_issues if issue.startswith("Fact check")]
+        if not facts_checked and not findings:
+            findings = self.fact_checker.review(best)
         if not findings:
-            log.warning(f"Facts check out; using the best version with {len(best_issues)} minor issue(s) left.")
+            if best_issues:
+                log.warning(f"Facts check out; using the best version with {len(best_issues)} minor issue(s) left.")
             return best
-        messages = messages + [AIMessage(content=best.to_markup()),
-                               HumanMessage(content=REVISION_REQUEST.format(
-                                   issues="\n".join(f"- {i}" for i in findings)))]
-        raw = self._invoke(messages)
-        fixed = parse_dialogue(raw, topic, cast) if raw else None
-        if fixed and fixed.lines and len(find_issues(fixed, req)) <= len(best_issues):
-            log.info("Applied fact-check corrections")
-            return fixed
-        log.warning("Fact-check corrections would have broken the structure; "
-                    "kept the previous version — review the script before publishing:\n  "
-                    + "\n  ".join(findings))
-        return best
+        return self._fix_facts(best, findings, req, system_prompt)
+
+    def _fix_facts(self, script: DialogueScript, findings: List[str], req: ScriptRequirements,
+                   system_prompt: str) -> DialogueScript:
+        """Correct only the flagged lines and visuals; keep the result if the structure is no
+        worse and fewer of them are still flagged. A complaint about anything else was there
+        before the fix too, so it does not count against it."""
+        log.info(f"Fixing {len(findings)} factual problem(s) line by line")
+        fixed = TargetedFixer(self.llm, system_prompt).fix(script, findings)
+        if len(find_issues(fixed, req)) > len(find_issues(script, req)):
+            log.warning("The factual fixes would have broken the structure; kept the previous version. "
+                        "Review before publishing:\n  " + "\n  ".join(findings))
+            return script
+        remaining = self.fact_checker.review(fixed)
+        corrected = _flagged_places(findings)
+        still_wrong = _flagged_places(remaining) & corrected
+        if len(still_wrong) >= len(corrected):
+            log.warning("The factual fixes did not help; kept the previous version. "
+                        "Review before publishing:\n  " + "\n  ".join(findings))
+            return script
+        log.info(f"Fixed {len(corrected) - len(still_wrong)} factual problem(s)")
+        if remaining:
+            log.warning("Still to review before publishing:\n  " + "\n  ".join(remaining))
+        return fixed
+
+    @staticmethod
+    def _without_unwanted_code(script: DialogueScript, req: ScriptRequirements) -> DialogueScript:
+        """Drop code (and its highlights) that survived every revision although the topic has none,
+        or that is too big for a phone; the visual-gap fill then gives those lines a new card."""
+        trimmed = script.without_code(lambda code: not req.allow_code or not code_fits_a_phone(code))
+        if len(trimmed.visuals) < len(script.visuals):
+            log.warning(f"Dropped {len(script.visuals) - len(trimmed.visuals)} unwanted code card(s)")
+        return trimmed
+
+    def _fill_visual_gaps(self, script: DialogueScript, system_prompt: str) -> DialogueScript:
+        """Add one VISUAL in the middle of every stretch where a card stays up too long.
+
+        Whole-script revisions kept missing this (docs/DECISIONS.md, D15), so each gap gets
+        its own small request: "one VISUAL for these lines"."""
+        for gap in reversed(script.visual_gaps(MAX_LINES_PER_VISUAL)):
+            insert_at = gap.start + len(gap) // 2
+            spoken = "\n".join(f"{script.lines[i].speaker}: {script.lines[i].text}" for i in gap)
+            visual = self._visual_for(spoken, system_prompt)
+            if visual is None:
+                log.warning(f"Could not add a visual for lines {gap.start + 1}-{gap.stop}")
+                continue
+            visual.line_index = insert_at
+            script.visuals.append(visual)
+            log.info(f"Added a {visual.kind} visual at line {insert_at + 1} (lines {gap.start + 1}-{gap.stop} "
+                     f"shared one card)")
+        script.visuals.sort(key=lambda v: v.line_index)
+        return script
+
+    def _visual_for(self, spoken: str, system_prompt: str) -> Optional[Visual]:
+        """A new card for these spoken lines, or None if the model never gives a usable one."""
+        messages = [SystemMessage(content=system_prompt),
+                    HumanMessage(content=VISUAL_GAP_REQUEST.format(lines=spoken))]
+        for _ in range(VISUAL_ATTEMPTS):
+            raw = self._invoke(messages)
+            visual = parse_visual_tag(raw)
+            if visual and visual.kind != "highlight":
+                return visual
+            log.info(f"  unusable visual: {raw[:200]!r}")
+        return None
+
+    def _punch_up(self, best: DialogueScript, req: ScriptRequirements) -> DialogueScript:
+        """Swap in the comedy editor's funnier lines. Kept only if the structure is no worse
+        and the facts still check out."""
+        if not self.comedy_editor:
+            return best
+        punch_ups = self.comedy_editor.review(best, must_fix=borrowed_catchphrases(best))
+        req = replace(req, max_words=round(req.max_words * ROOM_FOR_JOKES))
+        punched = best
+        for punch_up in punch_ups:      # one at a time: a bad one must not sink the good ones
+            candidate = apply_punch_ups(punched, [punch_up])
+            if len(find_issues(candidate, req)) > len(find_issues(punched, req)):
+                log.info(f"  punch-up of line {punch_up.line_number} would break the structure; skipped")
+                continue
+            punched = candidate
+        if punched is best:
+            return best
+        if self.fact_checker and self.fact_checker.review(punched):
+            log.warning("Punch-up introduced factual problems; kept the previous version")
+            return best
+        log.info("Applied the comedy punch-up")
+        return punched
+
+    def _fix_garbled_lines(self, script: DialogueScript, req: ScriptRequirements,
+                           system_prompt: str) -> DialogueScript:
+        """A last read-aloud pass: rewrite lines that do not make sense when spoken."""
+        numbered = "\n".join(f"LINE {i + 1} {line.speaker}: {line.text}" for i, line in enumerate(script.lines))
+        answer = self._ask(self.reviewer, READ_ALOUD_REQUEST.format(lines=numbered))
+        spoken = {_bare(line.text) for line in script.lines}
+        flagged = [f"LINE {number}: {problem}" for number, problem in _READ_ALOUD_ROW.findall(answer)
+                   if _bare(problem) not in spoken]      # quoting a line back names no problem
+        if not flagged:
+            return script
+        log.info(f"Read-aloud check: {len(flagged)} line(s) to rewrite")
+        for row in flagged:
+            log.info(f"  - {row}")
+        fixed = TargetedFixer(self.llm, system_prompt).fix(script, flagged)
+        if len(find_issues(fixed, req)) > len(find_issues(script, req)):
+            log.warning("The read-aloud rewrites would have broken the structure; kept the previous version")
+            return script
+        if self.fact_checker and self.fact_checker.review(fixed):
+            log.warning("The read-aloud rewrites introduced factual problems; kept the previous version")
+            return script
+        return fixed
+
+    def _brief(self, topic: str, cast: List[str]) -> str:
+        """What to write about: the topic, with a lesson plan so the script has something to teach."""
+        if len(cast) < 2:
+            return f"Topic: {topic}"
+        people = "\n".join(f"- {CHARACTERS[key].persona}" for key in cast)
+        plan = self._ask(self.reviewer, PLAN_REQUEST.format(topic=topic, cast=people, asker=CHARACTERS[cast[0]].name))
+        if "FACT 1" not in plan:
+            return f"Topic: {topic}"
+        log.info(f"Lesson plan:\n{plan.strip()}")
+        return PLAN_NOTE.format(topic=topic, plan=plan.strip())
+
+    def _topic_shows_code(self, topic: str) -> bool:
+        """Whether real code belongs on screen. Assumed yes if the model gives no clear answer."""
+        answer = self._ask(self.llm, CODE_QUESTION.format(topic=topic))
+        shows_code = not answer.strip().upper().startswith("NO")
+        log.info(f"Code on screen for this topic: {'yes' if shows_code else 'no'}")
+        return shows_code
+
+    @staticmethod
+    def _ask(llm: BaseChatModel, question: str) -> str:
+        """One question to a model; an empty answer if it is unavailable."""
+        try:
+            return invoke_with_retry(llm, [HumanMessage(content=question)]).content or ""
+        except Exception as e:
+            log.warning(f"The model could not answer ({e}); skipping that check")
+            return ""
 
     # ------------------------------------------------------------------
 
@@ -300,9 +618,9 @@ class DialogueWriter:
     def _validate_cast(cast: List[str]) -> List[str]:
         """One cast member = monologue (narrator); two or more = dialogue (first one asks)."""
         cast = [c.lower() for c in cast]
-        unknown = [c for c in cast if c not in DIALOGUE_PERSONAS]
+        unknown = [c for c in cast if c not in CHARACTERS]
         if unknown:
-            raise KeyError(f"Unknown cast member(s) {unknown}. Available: {list(DIALOGUE_PERSONAS)}")
+            raise KeyError(f"Unknown cast member(s) {unknown}. Available: {list(CHARACTERS)}")
         if not cast:
             raise ValueError("The cast needs at least one character.")
         return cast
@@ -317,11 +635,13 @@ class DialogueWriter:
         else:
             roles = DIALOGUE_ROLES.format(asker=asker, explainers=" and ".join(explainers),
                                           explainer_verb="is" if len(explainers) == 1 else "are")
+            if len(cast) > 2:
+                roles += GROUP_ROLES.format(cast=", ".join(cast))
             explainer_word, interruptions = "explainer", "the asker interrupting"
             turn_taking = ("Alternate speakers; the explainer may take two lines in a row only "
                            "when the asker would naturally stay quiet.")
         return SYSTEM_PROMPT.format(
-            cast_block="\n".join(f"- {DIALOGUE_PERSONAS[c]}" for c in cast),
+            cast_block=_cast_block(cast),
             roles=roles,
             explainer_word=explainer_word,
             interruptions=interruptions,
@@ -332,6 +652,7 @@ class DialogueWriter:
             min_words=req.min_words, max_words=req.max_words,
             min_visuals=req.min_visuals, max_visuals=req.max_visuals,
             emotions=", ".join(EMOTIONS),
+            icons=" ".join(available_icons()),
         )
 
     def _invoke(self, messages) -> str:
@@ -355,6 +676,11 @@ class DialogueWriter:
               f"{len(script.visuals)} visuals, {len(issues)} issue(s)")
         for issue in issues:
             log.info(f"  - {issue}")
+
+
+def _flagged_places(findings: List[str]) -> set:
+    """Which lines and visuals the findings point at, e.g. {("LINE", 5)}."""
+    return {(flag.kind, flag.number) for flag in parse_flags(findings)}
 
 
 def _ensure_opening_visual(script: DialogueScript) -> None:

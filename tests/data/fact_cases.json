@@ -1,0 +1,14 @@
+[
+  {"topic": "Binary search", "right": "Binary search needs sorted data. It halves the range each time, so it takes O of log n steps.", "wrong": "Binary search works on unsorted data. It halves the range each time, so it takes O of log n steps."},
+  {"topic": "The TCP handshake", "right": "The client sends SYN, the server answers SYN ACK, and the client replies ACK.", "wrong": "The server sends ACK first, the client answers FIN, and then they are connected."},
+  {"topic": "How DNS works", "right": "DNS turns a domain name into an IP address, so your browser knows which server to contact.", "wrong": "DNS encrypts your password, so nobody can read it on the way to the server."},
+  {"topic": "Hash tables", "right": "Lookups take constant time on average. In the worst case, with many collisions, they take O of n.", "wrong": "Lookups take constant time even in the worst case, however many collisions there are."},
+  {"topic": "How HTTPS works", "right": "Public key cryptography helps agree on a shared key. Then faster symmetric encryption protects the data.", "wrong": "Symmetric encryption is never used. Every byte of the page is encrypted with the server's private key."},
+  {"topic": "Stacks and queues", "right": "A stack is last in, first out. A queue is first in, first out.", "wrong": "A stack is first in, first out. A queue is last in, first out."},
+  {"topic": "Garbage collection", "right": "The garbage collector frees memory that your program can no longer reach.", "wrong": "The garbage collector frees memory that your program is still actively using."},
+  {"topic": "CPU caches", "right": "L1 is the smallest and fastest cache. L3 is larger and slower, but still faster than main memory.", "wrong": "L1 is the largest and slowest cache. L3 is the smallest and the fastest."},
+  {"topic": "Git branches", "right": "A branch is a lightweight pointer to a commit. It moves forward when you commit.", "wrong": "A branch is a full second copy of every file and every commit in the repository."},
+  {"topic": "Quicksort", "right": "Quicksort takes O of n log n on average, but a bad choice of pivots makes it O of n squared.", "wrong": "Quicksort takes O of n log n even in the worst case, whichever pivots you choose."},
+  {"topic": "How large language models write", "right": "The model predicts the next token, adds it to the text, and repeats.", "wrong": "The model looks up your question in a database and copies out the stored answer."},
+  {"topic": "Deadlocks", "right": "A deadlock is when two threads each hold a lock that the other one needs, so neither can continue.", "wrong": "A deadlock is when one thread runs too fast, and adding more locks always fixes it."}
+]
