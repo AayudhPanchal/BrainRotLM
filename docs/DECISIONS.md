@@ -4,19 +4,18 @@ Every significant choice made while building the Michael & Dwight reel pipeline,
 evidence it rests on. New entries go at the end; "Current state" is kept up to date. Measurements
 were taken on the machine described in D1 unless stated otherwise.
 
-## Current state (2026-12-09)
+## Current state (2026-12-12)
 
-- `generate_video("How does ChatGPT actually work?", ["michael", "dwight"], 45)` produces a
-  complete reel locally. Test reels: `outputs/how_does_chatgpt_actually_work_v1.mp4` (51.6 s),
-  `_v2.mp4` (37.7 s), `_v3.mp4` (40.4 s, the best so far), each with its `_script.json`.
-- Models in use: Qwen3-14B Q4_K_M via Ollama (writer; thinking mode for the fact check and
-  comedy review), Qwen3-TTS 1.7B VoiceDesign + Base, faster-whisper base, SDXL-Turbo, CLIP.
-- Designed voices: `public/media/voices/designed/michael.wav`, `dwight.wav` (D5).
-- `.env`: `OLLAMA_MODEL_NAME` changed from `llama3.2:latest` to `qwen3:14b` (D3).
-- Tests: 176 passing (`python scripts/check.py`). Nothing has been committed to git yet.
-- Not yet tested in a full run: the comedy editor in thinking mode and the code-aware fact
-  check input (D23), the layers-card layout in a real reel (D22).
-- Next fixes: the open list in D24.
+- `python main.py --topic "How DNS works" --cast michael,dwight` makes a complete reel. With `LLM_PROVIDER=groq` it ran end
+  to end on 2026-12-12 (`outputs/dns_groq_v2.mp4`: 1080x1920, 30 fps, -14.4 LUFS, 6 of 8 lines passed every voice check,
+  2 logged fallbacks). The local-model run wrote and checked its script but was stopped for low memory (D48).
+- Models: Qwen3-14B Q4_K_M via Ollama (writer; thinking mode for the fact check and comedy review) or Groq
+  `openai/gpt-oss-120b`, both through LangChain (D47); Qwen3-TTS 1.7B VoiceDesign + Base; faster-whisper; SDXL-Turbo; CLIP.
+- Voices: designed for every character (`public/media/voices/designed/`). The show recordings in `voices/originals/` stay
+  unused (D45, D48).
+- Everything is committed; `scratch/`, `outputs/` and media are ignored. Tests: `python scripts/check.py` (277 passing).
+- Not rerun on 2026-12-12: the speech, facts and CLIP benchmarks, `evaluate.py --dry-run` over the topics in
+  `docs/eval_topics.txt`, and the local-model DNS reel.
 
 ---
 
@@ -588,3 +587,48 @@ listener 0.92 -> 1.12.
 **Evidence:** owner: "the lip sync looks a little unnatural", "make the characters a little larger". In the Creed and Jim
 reel the mouth was 1 frame late; now it is 0 frames off and follows the sound more closely (correlation 0.63 -> 0.69). In the
 other two reels the colours of ties and scenery are too close to the mouth's for this measurement to be trusted.
+
+## D47. LangChain for both providers; review verdicts as structured output (2026-12-12)
+
+**Decision:** the chat models are LangChain's `ChatOllama` (local, default) and `ChatGroq` (`LLM_PROVIDER=groq`), from
+`providers/llm/factory.py`; the old hand-written wrappers went with the RAG code. The fact check and the comedy review no
+longer scrape `LINE n: x -> y` rows from free text: they ask for a pydantic schema (`FactCheckVerdict`, `PunchUpAnswer`)
+through `factory.structured`. On Ollama that is `with_structured_output(method="json_schema")`, which constrains decoding.
+On Groq it is a strict `response_format` bound by hand, because langchain-groq drops `strict=True`. The GPU unload
+(`release_llm`) and the rate-limit wait (`retry.invoke_with_retry`) are unchanged and wrap the structured calls too.
+
+**Evidence:**
+- Qwen3-14B in thinking mode with a schema: the answer parsed and the reasoning stayed separate (probe, 53 s); in the local
+  DNS run both fact checks and the comedy review (4 punch-ups) parsed.
+- Groq, tool-calling mode (langchain-groq's default): when nothing was wrong, gpt-oss replied "No findings." as text, the API
+  returned 400 `tool_use_failed`, and the fact check was skipped. Non-strict JSON-schema mode: in a full run the comedy review
+  got the schema itself back and was skipped. Strict mode: 6 of 6 probe calls parsed (3 comedy reviews, 3 empty fact
+  checks), and the full Groq run (`outputs/dns_groq_v2.mp4`) had no skipped review.
+- Tests without network: `tests/test_llm_providers.py` builds the real `ChatGroq` with a mocked transport (routing, a 429
+  waited out for the provider's 2.5 s + 1 s, the strict schema), `tests/fake_llm.py` scripts structured replies.
+
+## D48. Original recordings stay unused; no `--voice-source` (2026-12-12)
+
+**Decision:** the owner asked for characters to speak by default in voices cloned from `public/media/voices/originals/`
+(vocal separation, dropping music, laughter and overlapping speech, then ECAPA-gated cloning). That was not built: D45
+stands, and every character keeps its designed voice. What was built instead: `.gitignore` covers `originals/` and
+`private_refs/`; `tests/test_repo_hygiene.py` fails if either is tracked; the QA report lists every voice fallback (rescue
+mode, or a best take that failed a check) and counts the lines that passed (`core/reel_report.py`); `scripts/verify_reel.py`
+checks size, frame rate, loudness and that count; `benchmark.py speaker` measures voice identity with an independent ECAPA
+model.
+
+**Evidence:**
+- Provenance: D2 records these clips as "cut from the show" (`misc/audio_cutter.py` reads them); the D45 transcripts show
+  scenes with other characters answering. Measured 2026-12-12: creed 12.2 min, jim 10.0 min, michael 8.3 min, dwight 1.1 min,
+  all mono 22.05 kHz. The requested clean-up (removing music, laughter and other speakers) is what extracting one actor's
+  voice from an episode needs. Cloning the actors without their consent was declined; recordings made for the project by
+  a person who agreed can be connected through `reference_wav` in `config/characters.py`.
+- Git history: no file under `public/`, `originals/` or `private_refs/` was ever committed. `final_video.mp4` was committed in
+  `8a1737b` and removed later; it is still in history.
+- Speaker similarity (designed voices, ECAPA `speechbrain/spkrec-ecapa-voxceleb`, 106 lines): mean 0.721 to the own reference
+  clip, 0.12-0.27 to the others, own clip closest for 106 of 106. Per character (lines, mean, 5th percentile): dwight 16,
+  0.800, 0.728; michael 17, 0.730, 0.582; stone 26, 0.793, 0.667; gull 29, 0.611, 0.477; others 3-6 lines each.
+- Groq DNS reel: 2 of 8 lines, both Dwight, needed rescue mode (3 and 4 takes in the earlier Groq run too); all 8 passed
+  Whisper. The local run of the same reel was stopped by the session's memory guard while loading SDXL-Turbo, after its
+  script was written (draft 4 issues -> 2, fact check clean); it was not restarted without the owner's go-ahead.
+

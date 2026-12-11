@@ -21,24 +21,49 @@ Generative models are unreliable, so each step that generates something is follo
 | Step | Made by | Checked by | If it fails |
 |---|---|---|---|
 | Script | Qwen3-14B | rules for length, pacing, code and repetition | sent back with the faults listed, up to 3 times |
-| Facts | Qwen3-14B | a separate reviewer prompt that reasons before answering | only the flagged line is rewritten |
+| Facts | Qwen3-14B | a separate reviewer prompt that reasons before answering; its verdict is structured output (a pydantic schema) | only the flagged line is rewritten |
 | Voice | Qwen3-TTS | Whisper transcribes it and compares it with the script | recorded again, up to 4 takes |
 | Pictures | SDXL-Turbo | CLIP scores four candidates against the description | the closest one is kept |
 
 ## Does the checking work?
 
-`scripts/benchmark.py` measures it; the results are in [docs/benchmark.json](docs/benchmark.json).
+`scripts/benchmark.py` measures the checks and `scripts/verify_reel.py` checks finished reels. The results are in
+[docs/benchmark.json](docs/benchmark.json).
 
-| Check | Test | Result |
+Measured on 2026-12-12 (RTX 3060 Laptop, 6 GB):
+
+| What | Test | Result |
 |---|---|---|
-| Voice | 400 recordings damaged on purpose (words cut, garbled, cut short, wrong line) | **384 caught (96%)** |
-| Facts | 12 explanations, each correct and with an error planted | **12 of 12 errors caught**, no false alarms |
-| Script | 21 logged runs with revisions | faults per script fell from **3.3 to 1.1** |
+| Script loop | 23 logged runs with revisions | faults per script fell from **3.22 to 1.09**; 18 improved, 8 reached zero |
+| Voice identity | 106 voiced lines of 8 characters, ECAPA (SpeechBrain) against each character's reference clip | mean similarity **0.721** to the own clip vs 0.12-0.27 to the others; the own clip is the closest for **106 of 106** |
+| Full run, Groq writing | "How DNS works", `michael,dwight` (`outputs/dns_groq_v2.mp4`) | 1080x1920, 30 fps, **-14.4 LUFS**, 51.2 s, 858 s end to end; 8 lines voiced, 6 passed every check, 2 logged as fallbacks (rescue mode) |
+
+Measured on 2026-12-11 and not rerun since (see the end of this README):
+
+| What | Test | Result |
+|---|---|---|
+| Voice | 400 recordings damaged on purpose (words cut, garbled, cut short, wrong line) | 384 caught (96%) |
+| Facts | 12 explanations, each correct and with an error planted | 12 of 12 errors caught, no false alarms |
 | Pictures | 43 diagrams and 40 gameplay frames | all 83 told apart |
 
 What these numbers do not show: the planted errors are obvious ones; the picture test is easy, and CLIP cannot tell whether a
-diagram is the *right* diagram; and the script count covers rule violations, not whether a script is funny.
-The logged runs mix models and versions of the rules.
+diagram is the *right* diagram; the script count covers rule violations, not whether a script is funny, and the logged runs mix
+models and versions of the rules. Voice similarity is measured against the designed reference clip, so it shows that each
+character keeps one consistent voice, not that it resembles anyone.
+
+## Claim -> code
+
+| Claim | Where it happens | Tested by |
+|---|---|---|
+| any CS topic -> narrated explainer video | `main.py`, `core/dialogue_pipeline.py: DialogueReelPipeline.generate_reel` | `tests/test_visuals.py` (renders a preview reel) |
+| LLM draft-review-revise loop | `core/dialogue_writer.py: DialogueWriter.generate`, `core/script_review.py: find_issues` | `tests/test_script.py`, `tests/test_script_polish.py` |
+| fact checking | `core/fact_check.py: FactChecker` (structured `FactCheckVerdict`), `core/targeted_fixes.py` | `tests/test_fact_check.py`, `tests/test_targeted_fixes.py`, `benchmark.py facts` |
+| Qwen3-TTS speech | `services/voice_design.py` (VoiceDesign), `services/qwen_tts_generator.py: VoiceGenerator` (Base, cloning) | `tests/test_audio.py`, `tests/test_voice_batching.py` |
+| verified by Whisper | `services/word_aligner.py` (faster-whisper), `qwen_tts_generator.Take.ok`; fallbacks in `core/reel_report.py: voice_fallback` | `tests/test_audio.py`, `tests/test_report.py`, `benchmark.py speech` |
+| CLIP-ranked visuals | `services/image_generator.py: _most_relevant` (best of 4 SDXL-Turbo candidates), `services/image_vision.py` | `tests/test_image_vision.py`, `benchmark.py clip` |
+| FFmpeg rendering | `services/dialogue_video.py`, `services/ffmpeg_utils.py` | `tests/test_visuals.py`, `scripts/verify_reel.py` |
+| LangChain | `providers/llm/factory.py` (`ChatOllama`, `ChatGroq`, `structured()`), `langchain_core` messages throughout `core/` | `tests/test_llm_providers.py` |
+| Groq | `factory._groq_model` (strict JSON-schema verdicts), `providers/llm/retry.py` (waits out rate limits) | `tests/test_llm_providers.py`, `tests/test_llm_retry.py` |
 
 ## Quick start
 
@@ -62,6 +87,8 @@ The logged runs mix models and versions of the rules.
    `surfers.mp4`). The `fractal` and `aurora` themes are generated and need no footage.
    Music: your own `.mp3`/`.wav` files in `public/media/music/`; without any, a lo-fi beat is
    composed for the reel (`services/music.py`). Either way it is ducked under speech.
+
+Optional, for `scripts/benchmark.py speaker` only: `pip install speechbrain==1.1.2`.
 
 `.env` is optional; every setting has a local default (see `config/settings.py`), e.g.
 `OLLAMA_MODEL_NAME=qwen3:14b`, `IMAGE_SOURCE=generate`. To write scripts in the cloud instead, set
@@ -109,6 +136,31 @@ Every run writes, to `outputs/`:
 
 Logging: `-V` for debug output, `-q` for warnings only.
 
+All options (`python main.py --help`):
+
+| option | what it does |
+|---|---|
+| `--topic`, `-t` | the CS topic to explain |
+| `--cast` | one or two characters, e.g. `michael,dwight`: the first asks, the second explains; one alone narrates. Without it a menu asks |
+| `--mode {dialogue,monologue}`, `--voice`, `-v` | `monologue` is shorthand for `--cast <voice>` |
+| `--duration` | target length in seconds (default 45) |
+| `--script-file` | render an existing script JSON, skipping the LLM |
+| `--theme {minecraft,subway_surfers,fractal,aurora,island}` | background: gameplay footage, a generated fractal or aurora, or the Stone Head's painted island (`services/island.py`) |
+| `--layout {classic,split,tall}` | gameplay full frame, split screen, or tall cards |
+| `--captions {karaoke,bold_pop,tiktok_blast,neon,impact}` | caption style (table above) |
+| `--presence {animated,plates}` | `animated`: drawn or picture characters that lip-sync and react; `plates`: animated name plates instead of figures |
+| `--start-fresh` | ignore the progress an interrupted run of the same reel saved |
+| `--output`, `-o` | output MP4 (default `outputs/<topic>.mp4`) |
+| `--dry-run` | write the script only |
+| `--drawn-visuals-only` | no pictures: every card is drawn |
+| `--fresh-voices` | re-voice every line instead of reusing cached takes |
+| `--preview` | silent audio and estimated timings: checks visuals in seconds |
+| `--list`, `-l` | characters, themes, layouts, captions |
+| `--verbose`, `-V` / `--quiet`, `-q` | logging |
+
+Environment (`.env`): `LLM_PROVIDER=groq` + `GROQ_API_KEY` to write in the cloud (`GROQ_MODEL_NAME`, default
+`openai/gpt-oss-120b`); `OLLAMA_MODEL_NAME`, `OLLAMA_CONTEXT_TOKENS`; `IMAGE_SOURCE=search` for web pictures.
+
 **Resumable.** Voiced lines are cached (`temp_files/line_cache`), so after an error or an edit to one
 line only what changed is re-voiced (`--fresh-voices` ignores the cache). Generated pictures and
 drawn cards are cached by content, designed voices are made once, and the script is saved before
@@ -130,6 +182,11 @@ Characters live in `config/characters.py`: a personality for the writer, a voice
 `public/media/avatars/` (the Office cast) are animated from it; `config/avatars.py` says where its mouth and eyes are. `scripts/cut_out_avatar.py`
 removes the green background from a new one.
 Voices are **designed from a text description**; nobody's real voice is copied.
+
+**Recordings are not included, and the show's are never used.** `public/` is not in git. The clips in
+`public/media/voices/originals/` were cut from the TV show, so they are recordings of the actors; the pipeline never reads
+them, and `tests/test_repo_hygiene.py` fails if they, or anything derived from them (`private_refs/`), are ever tracked. Every
+character speaks in its designed voice, made on first use from its description in `config/characters.py`.
 
 The Stone Head and the icons are Google's [Noto Emoji](https://github.com/googlefonts/noto-emoji); see `assets/emoji/`.
 
@@ -248,10 +305,10 @@ services/
   music.py                  composes the background beat (chords, bass, drums) when no track is supplied
   dialogue_video.py         FFmpeg graph builder + renderer
 providers/llm/
-  factory.py                chat_model() on Ollama or Groq; release_llm() frees the GPU
-  retry.py                  waits out temporary errors
+  factory.py                chat_model() on Ollama or Groq; structured() for review verdicts; release_llm() frees the GPU
+  retry.py                  waits out rate limits
 scripts/                    check.py (lint + tests), benchmark.py (measures the checks), evaluate.py (many-topic QA),
-                            download_models.py
+                            verify_reel.py (size, fps, loudness, voice QA of a reel), download_models.py
 tests/                      unit + integration tests
 docs/DECISIONS.md           every design and model decision, with the evidence for it
 ```
@@ -268,6 +325,8 @@ End-to-end quality over many topics (renders each, summarises the QA reports int
 ```bash
 python scripts/evaluate.py "How DNS works" "Binary search" "How a mutex works"
 python scripts/evaluate.py --file topics.txt --preview   # fast visual-only pass
+python scripts/evaluate.py --file docs/eval_topics.txt --dry-run --out docs/eval_results.json   # scripts only: the writing loop
+python scripts/verify_reel.py outputs/how_dns_works.mp4   # size, fps, loudness (ebur128), every line passed or a logged fallback
 ```
 
 No GPU or network is needed for the tests (one renders a 5 s preview reel with FFmpeg). The LLM,
@@ -283,6 +342,17 @@ TTS and image models are exercised end to end by a real run; check the `.report.
   in `docs/DECISIONS.md` (D24).
 - **Pictures** are illustrations, not diagrams: image models cannot draw accurate labels, so
   structure is always shown with the drawn flow / layers / code cards.
+- **Voice fallbacks:** a line whose take keeps failing is voiced in rescue mode (cloned from the speaker embedding instead of
+  the reference clip) or shipped as its best take; both are listed in the QA report's warnings. In the 2026-12-12 Groq run,
+  2 of 8 lines (both Dwight) needed rescue mode.
+- **Groq's free tier** limits tokens per minute: a run waits out the limits (9 waits, 150 s in all, in the 2026-12-12 run; the Groq client retries itself first), and
+  a spent daily quota stops it with a clear error. Its verdicts need strict JSON-schema mode, which langchain-groq does not
+  pass on, so `providers/llm/factory.py: structured` binds it itself.
+- **15 GB RAM:** with the 14B model, SDXL-Turbo and the voice models taking turns, the machine runs close to its limit;
+  closing other apps helps. A run from a saved script skips the LLM.
+- **Not rerun on 2026-12-12:** the speech, facts and CLIP benchmarks and `evaluate.py --dry-run` over many topics. The
+  local-model run of "How DNS works" wrote and fact-checked its script, then was stopped for low memory while loading
+  SDXL-Turbo (see `docs/DECISIONS.md`, D48).
 - **Characters** are 2D cartoon rigs (expressions, visemes, gestures, motion), not generated
   video. Local video-diffusion and talking-head models don't fit next to the TTS on 6 GB,
   and they can't keep a character consistent across a whole reel.
