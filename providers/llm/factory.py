@@ -52,6 +52,13 @@ def _ollama_model(temperature: float, thinking: bool) -> BaseChatModel:
     )
 
 
+def structured(llm: BaseChatModel, schema):
+    """`llm`, answering with an instance of the pydantic `schema` (for review verdicts).
+    JSON-schema mode on both providers: in tool-calling mode a Groq model with nothing to report
+    answered in plain text, which the API rejects, and the review was skipped (docs/DECISIONS.md, D47)."""
+    return llm.with_structured_output(schema, method="json_schema")
+
+
 def release_llm() -> None:
     """Unload the local model from GPU memory (Ollama reloads it on the next request)."""
     if settings.LLM_PROVIDER != "ollama":

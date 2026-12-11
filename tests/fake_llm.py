@@ -33,7 +33,7 @@ class ScriptedLLM:
         assert isinstance(reply, str), f"call {self.calls} wanted text, the test scripted {type(reply).__name__}"
         return SimpleNamespace(content=reply)
 
-    def with_structured_output(self, schema):
+    def with_structured_output(self, schema, method=None):
         llm = self
 
         class Structured:

@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field
 from config.characters import CHARACTERS
 from core.script_model import DialogueScript
 from core.script_parser import clean_spoken
+from providers.llm.factory import structured
 from providers.llm.retry import invoke_with_retry
 
 log = logging.getLogger(__name__)
@@ -142,7 +143,7 @@ class ComedyEditor:
         lines = _numbered_with_limits(script)
         known = "".join(f"MUST FIX: {problem}\n" for problem in must_fix)
         try:
-            answer = invoke_with_retry(self.llm.with_structured_output(PunchUpAnswer), [
+            answer = invoke_with_retry(structured(self.llm, PunchUpAnswer), [
                 SystemMessage(content=SYSTEM.format(cast=cast)),
                 HumanMessage(content=REQUEST.format(topic=script.topic, script=lines, must_fix=known,
                                                     max_punch_ups=MAX_PUNCH_UPS)),

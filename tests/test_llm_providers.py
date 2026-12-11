@@ -3,6 +3,7 @@
 No network: the real ChatGroq / ChatOllama classes are built, but their transport is mocked.
 """
 
+import json
 import unittest
 from unittest.mock import patch
 
@@ -36,10 +37,9 @@ def _rate_limit() -> RateLimitError:
     return RateLimitError("Rate limit reached. Please try again in 2.5s.", response=response, body=None)
 
 
-def _verdict_call(arguments: dict) -> ChatResult:
-    """What Groq sends back for a structured answer: a call of the schema's tool."""
-    message = AIMessage(content="", tool_calls=[{"name": "FactCheckVerdict", "args": arguments, "id": "call_1"}])
-    return ChatResult(generations=[ChatGeneration(message=message)])
+def _json_answer(answer: dict) -> ChatResult:
+    """What Groq sends back in JSON-schema mode: the answer as JSON text."""
+    return ChatResult(generations=[ChatGeneration(message=AIMessage(content=json.dumps(answer)))])
 
 
 class RoutingTests(unittest.TestCase):
@@ -70,7 +70,7 @@ class RoutingTests(unittest.TestCase):
 class GroqRetryTests(unittest.TestCase):
 
     def test_a_rate_limited_fact_check_waits_and_then_reads_the_structured_verdict(self):
-        replies = [_rate_limit(), _verdict_call({"findings": [
+        replies = [_rate_limit(), _json_answer({"findings": [
             {"place": "LINE", "number": 2, "wrong": "works on unsorted lists", "correct": "needs sorted data"}]})]
 
         def transport(*args, **kwargs):
@@ -87,6 +87,13 @@ class GroqRetryTests(unittest.TestCase):
             notes = FactChecker(llm).find_problems(SCRIPT)
         self.assertEqual(notes, ["Fact check — LINE 2: works on unsorted lists -> needs sorted data"])
         self.assertEqual(waits, [3.5])          # the provider's hint, plus a second
+
+    def test_nothing_wrong_is_an_empty_verdict_not_a_failure(self):
+        with _settings(LLM_PROVIDER="groq"):
+            llm = factory.chat_model(temperature=0.2, thinking=True)
+        with patch.object(ChatGroq, "_generate", return_value=_json_answer({"findings": []})) as transport:
+            self.assertEqual(FactChecker(llm).find_problems(SCRIPT), [])
+        self.assertEqual(transport.call_args.kwargs["response_format"]["type"], "json_schema")
 
 
 if __name__ == "__main__":
