@@ -22,7 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.chdir(ROOT)
 
-CASTS = [["michael", "dwight"], ["jim", "dwight"], ["michael", "jim"], ["creed", "dwight"], ["dwight"]]
+CASTS = [["michael", "dwight"], ["dwight", "michael"], ["dwight"]]
 
 
 def evaluate(topics, preview: bool):
