@@ -85,6 +85,7 @@ def sound_key(word: str) -> str:
 
 
 SPAN_SIMILARITY = 0.8   # how alike a mis-transcribed span must sound to count as heard
+MIN_WORD_SECONDS = 0.06  # shortest subtitle word
 
 
 def spans_sound_alike(script_words: List[str], heard_words: List[str]) -> bool:
@@ -158,6 +159,9 @@ def _spread(words: List[str], start: float, end: float) -> List[Tuple[float, flo
     return out
 
 
+Span = Tuple[float, float]
+
+
 def align(
     text: str,
     whisper_words: List[Tuple[float, float, str]],
@@ -173,61 +177,102 @@ def align(
     if not words:
         return [], 0.0
     if not whisper_words:
-        spans = _spread(words, 0.0, duration)
-        return [WordTiming(w, s, e) for w, (s, e) in zip(words, spans)], 0.0
+        return [WordTiming(w, s, e) for w, (s, e) in zip(words, _spread(words, 0.0, duration))], 0.0
 
-    sn = [normalize(w) for w in words]
-    wn = [normalize(w[2]) for w in whisper_words]
-    times: List[Optional[Tuple[float, float]]] = [None] * len(words)
-    exact = 0
+    times, heard = _match_heard_words(words, whisper_words)
+    _fill_skipped_words(words, times, duration)
+    return _in_order(words, times, duration), heard / len(words)
 
-    sm = difflib.SequenceMatcher(None, sn, wn, autojunk=False)
-    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+
+NUMBER_SCALES = {"hundred", "thousand", "million", "billion"}
+
+
+def _spoken_numbers(tokens: List[str]) -> List[str]:
+    """Normalised script tokens with "a hundred" read as "one hundred", as Whisper writes it (100)."""
+    out = list(tokens)
+    for i in range(len(out) - 1):
+        if out[i] == "a" and out[i + 1] in NUMBER_SCALES:
+            out[i] = "one"
+    return out
+
+
+def _merge_digit_groups(whisper_words):
+    """Whisper splits "100,000" into "100" + ",000": join them back into one number token."""
+    merged = []
+    for start, end, word in whisper_words:
+        is_thousands_group = re.fullmatch(r",\d{3}[.,!?]*", word.strip()) is not None
+        if merged and is_thousands_group and re.search(r"\d$", merged[-1][2].strip()):
+            previous_start, _, previous_word = merged[-1]
+            merged[-1] = (previous_start, end, previous_word.strip() + word.strip())
+        else:
+            merged.append((start, end, word))
+    return merged
+
+
+def _match_heard_words(words: List[str], whisper_words) -> Tuple[List[Optional[Span]], int]:
+    """Timings for script words Whisper heard (None where it skipped them), and how many it heard."""
+    whisper_words = _merge_digit_groups(whisper_words)
+    script = _spoken_numbers([normalize(w) for w in words])
+    transcript = [normalize(w[2]) for w in whisper_words]
+    times: List[Optional[Span]] = [None] * len(words)
+    heard = 0
+
+    matcher = difflib.SequenceMatcher(None, script, transcript, autojunk=False)
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
         if tag == "equal":
             for k in range(i2 - i1):
-                ws = whisper_words[j1 + k]
-                times[i1 + k] = (ws[0], ws[1])
-            exact += i2 - i1
+                start, end, _ = whisper_words[j1 + k]
+                times[i1 + k] = (start, end)
+            heard += i2 - i1
         elif tag == "replace":
             # e.g. script "twenty-one" vs whisper "21": share the heard span.
-            seg_start, seg_end = whisper_words[j1][0], whisper_words[j2 - 1][1]
-            for k, span in enumerate(_spread(words[i1:i2], seg_start, seg_end)):
+            span_start, span_end = whisper_words[j1][0], whisper_words[j2 - 1][1]
+            for k, span in enumerate(_spread(words[i1:i2], span_start, span_end)):
                 times[i1 + k] = span
-            # Same text with different tokenisation ("ultra-fast" vs "ultra" + "-fast"), or the
-            # same sound with different spelling ("SYN" vs "sin"), was heard correctly.
-            if "".join(sn[i1:i2]) == "".join(wn[j1:j2]) or spans_sound_alike(sn[i1:i2], wn[j1:j2]):
-                exact += i2 - i1
-            elif i2 - i1 == j2 - j1:
-                exact += sum(spans_sound_alike([a], [b]) for a, b in zip(sn[i1:i2], wn[j1:j2]))
+            heard += _heard_in_replacement(script[i1:i2], transcript[j1:j2])
+    return times, heard
 
-    # Interpolate any words Whisper skipped entirely.
+
+def _heard_in_replacement(script: List[str], transcript: List[str]) -> int:
+    """How many script words a differently-written transcript span still counts as hearing.
+
+    Same text tokenised differently ("ultra-fast" vs "ultra" + "-fast") or the same sound
+    spelled differently ("SYN" vs "sin") was heard; otherwise compare word by word.
+    """
+    if "".join(script) == "".join(transcript) or spans_sound_alike(script, transcript):
+        return len(script)
+    if len(script) == len(transcript):
+        return sum(spans_sound_alike([a], [b]) for a, b in zip(script, transcript))
+    return 0
+
+
+def _fill_skipped_words(words: List[str], times: List[Optional[Span]], duration: float) -> None:
+    """Spread each run of skipped words over the gap between its heard neighbours."""
     i = 0
-    n = len(words)
-    while i < n:
+    while i < len(words):
         if times[i] is not None:
             i += 1
             continue
         j = i
-        while j < n and times[j] is None:
+        while j < len(words) and times[j] is None:
             j += 1
         left = times[i - 1][1] if i > 0 else 0.0
-        right = times[j][0] if j < n else duration
-        if right < left:
-            right = left
+        right = max(left, times[j][0] if j < len(words) else duration)
         for k, span in enumerate(_spread(words[i:j], left, right)):
             times[i + k] = span
         i = j
 
-    # Enforce monotonic, non-degenerate timings.
+
+def _in_order(words: List[str], times: List[Span], duration: float) -> List[WordTiming]:
+    """Timings that never run backwards and never collapse to nothing."""
     result: List[WordTiming] = []
-    prev_end = 0.0
-    for w, (s, e) in zip(words, times):
-        s = max(s, prev_end) if result else max(0.0, s)
-        e = max(e, s + 0.06)
-        e = min(e, max(duration, s + 0.06))
-        result.append(WordTiming(w, s, e))
-        prev_end = s  # allow touching, never reversing
-    return result, exact / len(words)
+    previous_start = 0.0
+    for word, (start, end) in zip(words, times):
+        start = max(start, previous_start)
+        end = min(max(end, start + MIN_WORD_SECONDS), max(duration, start + MIN_WORD_SECONDS))
+        result.append(WordTiming(word, start, end))
+        previous_start = start   # words may touch, never reverse
+    return result
 
 
 def best_alignment(text: str, audio: np.ndarray, sr: int) -> Tuple[List[WordTiming], float]:

@@ -10,6 +10,7 @@ from typing import List
 import numpy as np
 import soundfile as sf
 
+from core.scene_plan import SILENT_BEAT_SECONDS, is_silent_beat
 from services.word_aligner import WordTiming, display_words
 
 
@@ -47,6 +48,8 @@ def silent_preview(lines, output_path: str, words_per_second: float = 2.8,
             d = max(0.18, len(w) * 0.06 + 0.12) * 2.8 / words_per_second
             words.append(WordTiming(w, t, t + d))
             t += d
+        if is_silent_beat(line):
+            t += SILENT_BEAT_SECONDS
         out.append(LineAudio(i, line.speaker, line.emotion, line.text, start, t, words, 1.0))
     duration = t + tail
 

@@ -49,6 +49,12 @@ class AlignTests(unittest.TestCase):
         _, ratio = align("port five thousand, port eighty.", heard, 1.6)
         self.assertEqual(ratio, 1.0)
 
+    def test_a_hundred_thousand_split_by_whisper_counts_as_heard(self):
+        heard = [(0.0, 0.3, " About"), (0.3, 0.8, " 100"), (0.8, 1.2, ",000."), (1.3, 1.6, " Done.")]
+        words, ratio = align("About a hundred thousand. Done.", heard, 1.8)
+        self.assertEqual(ratio, 1.0)
+        self.assertAlmostEqual(words[3].end, 1.2)
+
     def test_homophones_count_as_heard(self):
         heard = [(0.0, 0.3, "sin,"), (0.3, 0.6, "sin-ack,"), (0.6, 0.9, "ack."), (1.0, 1.3, "beat"), (1.3, 1.6, "farm.")]
         _, ratio = align("SYN, SYN-ACK, ACK. beet farm.", heard, 1.8)

@@ -28,6 +28,10 @@ class VoiceLinesTests(unittest.TestCase):
         self.vg = tts.VoiceGenerator(use_cache=True)
         self.vg.cache = LineCache(self.tmp.name)
         self.calls = []
+        # The cache key normally includes the reference clip's size and date; no clip is needed here.
+        reference_id = mock.patch.object(tts.VoiceGenerator, "_reference_id", staticmethod(lambda voice: voice))
+        reference_id.start()
+        self.addCleanup(reference_id.stop)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -41,16 +45,16 @@ class VoiceLinesTests(unittest.TestCase):
             return self.vg.voice_lines(lines)
 
     def test_lines_are_batched_by_voice_and_tier(self):
-        lines = [Line("dwight", "neutral", f"d{i}") for i in range(5)] + [Line("jim", "deadpan", "j0")]
+        lines = [Line("otto", "neutral", f"d{i}") for i in range(5)] + [Line("rex", "deadpan", "j0")]
         out = self.run_with(lines, lambda n, items: [take() for _ in items])
         self.assertEqual(len(out), 6)
         batches = [(v, t, len(texts)) for v, t, texts, _ in self.calls]
-        self.assertIn(("dwight", "normal", 4), batches)        # BATCH_SIZE cap
-        self.assertIn(("dwight", "normal", 1), batches)
-        self.assertIn(("jim", "calm", 1), batches)
+        self.assertIn(("otto", "normal", 4), batches)        # BATCH_SIZE cap
+        self.assertIn(("otto", "normal", 1), batches)
+        self.assertIn(("rex", "calm", 1), batches)
 
     def test_only_failing_lines_are_retaken(self):
-        lines = [Line("dwight", "neutral", "good"), Line("dwight", "neutral", "bad")]
+        lines = [Line("otto", "neutral", "good"), Line("otto", "neutral", "bad")]
 
         def script(n, items):
             return [take(junk=0.0) if text == "bad" and n == 1 else take() for text, _ in items]
@@ -61,18 +65,18 @@ class VoiceLinesTests(unittest.TestCase):
         self.assertEqual(out[0][3]["takes"], 1)
 
     def test_consistent_word_misses_stop_early(self):
-        lines = [Line("dwight", "neutral", "SYN SYN-ACK ACK")]
+        lines = [Line("otto", "neutral", "SYN SYN-ACK ACK")]
         self.run_with(lines, lambda n, items: [take(heard=0.5, n_words=10) for _ in items])
         self.assertEqual(len(self.calls), 2)   # second identical miss = recogniser limit, stop
 
     def test_catastrophic_take_switches_the_line_to_rescue_mode(self):
-        lines = [Line("creed", "neutral", "So bigger input means bigger O?")]
+        lines = [Line("otto", "neutral", "So bigger input means bigger O?")]
         self.run_with(lines, lambda n, items: [take(heard=0.1, rate=1.0, n_words=6) if n == 1 else take()
                                                for _ in items])
         self.assertEqual([rescue for *_, rescue in self.calls], [False, True])
 
     def test_unintelligible_lines_stop_the_render_and_are_not_cached(self):
-        lines = [Line("creed", "neutral", "garbled line here"), Line("dwight", "neutral", "fine line")]
+        lines = [Line("otto", "neutral", "garbled line here"), Line("otto", "neutral", "fine line")]
         with self.assertRaises(tts.VoicingError) as err:
             self.run_with(lines, lambda n, items: [take(heard=0.0, rate=1.0, n_words=6) if text.startswith("garbled")
                                                    else take() for text, _ in items])
@@ -80,14 +84,19 @@ class VoiceLinesTests(unittest.TestCase):
         self.assertIsNone(self.vg.cache.get(self.vg._cache_key(lines[0])))
         self.assertIsNotNone(self.vg.cache.get(self.vg._cache_key(lines[1])))   # good lines kept
 
-    def test_pace_only_failures_never_switch_to_rescue_mode(self):
-        lines = [Line("dwight", "neutral", "fast line here")]
+    def test_pace_only_failures_get_one_retake_and_never_rescue_mode(self):
+        lines = [Line("otto", "neutral", "fast line here")]
         self.run_with(lines, lambda n, items: [take(rate=6.0) for _ in items])
-        self.assertEqual(len(self.calls), 4)
+        self.assertEqual(len(self.calls), tts.MAX_PACE_ONLY_TAKES)
         self.assertFalse(any(rescue for *_, rescue in self.calls))
 
+    def test_missing_words_still_get_every_retake(self):
+        lines = [Line("otto", "neutral", "a long mumbled line that keeps losing different words")]
+        self.run_with(lines, lambda n, items: [take(heard=0.6 + 0.01 * n, n_words=10) for _ in items])
+        self.assertGreater(len(self.calls), tts.MAX_PACE_ONLY_TAKES)
+
     def test_unchanged_lines_come_from_cache(self):
-        lines = [Line("jim", "neutral", "hello there")]
+        lines = [Line("rex", "neutral", "hello there")]
         self.run_with(lines, lambda n, items: [take() for _ in items])
         self.calls.clear()
         out = self.run_with(lines, lambda n, items: [take() for _ in items])

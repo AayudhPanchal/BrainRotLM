@@ -24,7 +24,7 @@ class LineCacheTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_round_trip(self):
-        key = LineCache.key("Hello world", "dwight", "proud", "ref1")
+        key = LineCache.key("Hello world", "otto", "proud", "ref1")
         self.cache.put(key, self.audio, 24000, self.words, {"takes": 2})
         audio, sr, words, qa = self.cache.get(key)
         self.assertEqual(sr, 24000)
@@ -33,13 +33,13 @@ class LineCacheTests(unittest.TestCase):
         self.assertEqual(qa, {"takes": 2})
 
     def test_key_depends_on_everything_that_changes_the_audio(self):
-        base = LineCache.key("Hello", "dwight", "proud", "ref1")
-        self.assertNotEqual(base, LineCache.key("Hello!", "dwight", "proud", "ref1"))
-        self.assertNotEqual(base, LineCache.key("Hello", "jim", "proud", "ref1"))
-        self.assertNotEqual(base, LineCache.key("Hello", "dwight", "excited", "ref1"))
-        self.assertNotEqual(base, LineCache.key("Hello", "dwight", "proud", "ref2"))
+        base = LineCache.key("Hello", "otto", "proud", "ref1")
+        self.assertNotEqual(base, LineCache.key("Hello!", "otto", "proud", "ref1"))
+        self.assertNotEqual(base, LineCache.key("Hello", "rex", "proud", "ref1"))
+        self.assertNotEqual(base, LineCache.key("Hello", "otto", "excited", "ref1"))
+        self.assertNotEqual(base, LineCache.key("Hello", "otto", "proud", "ref2"))
         with mock.patch.object(line_cache, "PROCESSING_VERSION", "next"):
-            self.assertNotEqual(base, LineCache.key("Hello", "dwight", "proud", "ref1"))
+            self.assertNotEqual(base, LineCache.key("Hello", "otto", "proud", "ref1"))
 
     def test_miss_and_corrupt_entries_return_none(self):
         self.assertIsNone(self.cache.get("missing"))

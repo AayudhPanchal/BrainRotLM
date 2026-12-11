@@ -16,9 +16,8 @@ the LLM writes, small punctuation nudges, sampling temperature and pacing.
 import logging
 import os
 import re
-from collections import namedtuple
 from dataclasses import dataclass
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import soundfile as sf
@@ -26,15 +25,18 @@ import torch
 from qwen_tts import Qwen3TTSModel
 
 from config.settings import settings
-from config.voice_data import ref_audio_base, ref_texts, voices
+from config.characters import CHARACTERS, character
 from services import audio_cleanup, word_aligner
+from core.scene_plan import SILENT_BEAT_SECONDS, is_silent_beat
 from services.dialogue_audio import DialogueAudio, LineAudio
 from services.line_cache import LineCache
+from services.voice_effects import deepened
 from services.word_aligner import WordTiming
 
 log = logging.getLogger(__name__)
 
 MODEL_ID = "Qwen/Qwen3-TTS-12Hz-1.7B-Base"
+SAMPLE_RATE = 24000
 
 # Sampling tiers: more randomness = more animated prosody. Lines that share a
 # voice and tier are voiced together in one batch (~2.5x faster on GPU).
@@ -62,6 +64,9 @@ _EXCLAIM = {"excited", "shocked", "annoyed", "proud"}
 # Take QA thresholds
 MIN_WORDS_HEARD = 0.85      # fraction of script words Whisper must hear
 RATE_RANGE = (1.6, 5.0)     # raw words/s; natural_pace slows up to 22%, so 5.0 ends at <=3.9
+# Takes spent on a line that is only too fast or slow. Retakes rarely fix pace (lively lines
+# stayed at 5.2-7.1 words/s over 4 takes) and the clean-up slows rushed lines anyway.
+MAX_PACE_ONLY_TAKES = 2
 MAX_ARTIFACT_DB = -7.0      # loudest sound inside pauses vs speech (breaths ~-10, stray words ~0)
 SPEECH_LEVEL_DB = -20.0     # every line is matched to this speech RMS
 MAX_ATTEMPTS = 4
@@ -101,37 +106,62 @@ class Take:
     artifact_db: float
 
     @property
-    def ok(self) -> bool:
+    def heard_enough(self) -> bool:
         # Short lines may miss up to 2 words: Whisper often mishears acronyms ("RAG", "LLM").
         n = max(1, len(self.words))
-        min_heard = min(MIN_WORDS_HEARD, 1 - 2 / n)
-        return (self.words_heard >= min_heard
-                and RATE_RANGE[0] <= self.rate <= RATE_RANGE[1]
-                and self.artifact_db <= MAX_ARTIFACT_DB)
+        return self.words_heard >= min(MIN_WORDS_HEARD, 1 - 2 / n)
 
     @property
-    def score(self) -> float:
-        rate_penalty = 0.0 if RATE_RANGE[0] <= self.rate <= RATE_RANGE[1] else 0.5
-        artifact_penalty = max(0.0, self.artifact_db - MAX_ARTIFACT_DB) / 20
-        return self.words_heard - rate_penalty - artifact_penalty
+    def pace_ok(self) -> bool:
+        return RATE_RANGE[0] <= self.rate <= RATE_RANGE[1]
+
+    @property
+    def pauses_clean(self) -> bool:
+        return self.artifact_db <= MAX_ARTIFACT_DB
+
+    @property
+    def ok(self) -> bool:
+        return self.heard_enough and self.pace_ok and self.pauses_clean
 
     @property
     def only_misses_pace(self) -> bool:
-        """Every word was heard and the pauses are clean; only the speed was off."""
-        n = max(1, len(self.words))
-        return (self.words_heard >= min(MIN_WORDS_HEARD, 1 - 2 / n)
-                and self.artifact_db <= MAX_ARTIFACT_DB)
+        return self.heard_enough and self.pauses_clean
 
     @property
     def only_misses_words(self) -> bool:
-        """Pace and pauses are fine; only the word check failed."""
-        return RATE_RANGE[0] <= self.rate <= RATE_RANGE[1] and self.artifact_db <= MAX_ARTIFACT_DB
+        return self.pace_ok and self.pauses_clean
+
+    @property
+    def score(self) -> float:
+        pace_penalty = 0.0 if self.pace_ok else 0.5
+        artifact_penalty = max(0.0, self.artifact_db - MAX_ARTIFACT_DB) / 20
+        return self.words_heard - pace_penalty - artifact_penalty
 
     def describe(self) -> str:
         return f"heard {self.words_heard:.0%}, {self.rate:.1f} words/s, junk {self.artifact_db:.0f} dB"
 
 
-_Line = namedtuple("_Line", "speaker emotion text")   # anything with these fields can be voiced
+@dataclass
+class _LineProgress:
+    """A line being voiced: its best take so far, and whether it needs another."""
+    best: Optional[Take] = None
+    takes: int = 0
+    rescue: bool = False
+    last_heard: Optional[float] = None
+    done: bool = False
+
+    def add(self, take: Take, attempt: int) -> None:
+        self.takes = attempt
+        if self.best is None or take.score > self.best.score:
+            self.best = take
+        # Missing exactly as many words again, with clean pace and pauses, means Whisper
+        # can't spell a term, not that the voice got it wrong: stop retaking.
+        recogniser_limit = take.only_misses_words and self.last_heard == take.words_heard
+        pace_is_all_that_is_left = self.best.only_misses_pace and attempt >= MAX_PACE_ONLY_TAKES
+        self.last_heard = take.words_heard
+        if take.words_heard < CATASTROPHIC_HEARD:
+            self.rescue = True
+        self.done = take.ok or recogniser_limit or pace_is_all_that_is_left
 
 
 class VoicingError(RuntimeError):
@@ -139,11 +169,9 @@ class VoicingError(RuntimeError):
 
 
 class VoiceGenerator:
-    """Qwen3-TTS voice cloning for the Office cast."""
+    """Qwen3-TTS voice cloning of each character's reference voice (see config/characters.py)."""
 
     def __init__(self, use_cache: bool = True):
-        self.reference_texts = ref_texts
-        self.voices = voices
         self._model = None
         self._prompt_cache: Dict[str, list] = {}
         self.cache = LineCache(os.path.join(settings.TEMP_DIR, "line_cache"), enabled=use_cache)
@@ -164,8 +192,7 @@ class VoiceGenerator:
     @staticmethod
     def _reference_id(voice: str) -> str:
         """Changes whenever the source clip or the excerpt-selection settings change."""
-        src = ref_audio_base + voice + ".wav"
-        stat = os.stat(src)
+        stat = os.stat(character(voice).voice_path)
         return f"{voice}:{stat.st_size}:{int(stat.st_mtime)}:{REFERENCE_SECONDS}:{NATURAL_PACE}"
 
     # ------------------------------------------------------------------
@@ -183,14 +210,14 @@ class VoiceGenerator:
         out_dir = os.path.join(settings.TEMP_DIR, "voices_clean")
         wav_out = os.path.join(out_dir, f"{voice}.wav")
         txt_out = os.path.join(out_dir, f"{voice}.txt")
-        src = ref_audio_base + voice + ".wav"
+        src = character(voice).voice_path
         fresh = os.path.isfile(wav_out) and os.path.isfile(txt_out) and os.path.getmtime(wav_out) >= os.path.getmtime(src)
         if not fresh:
             os.makedirs(out_dir, exist_ok=True)
             audio, sr = sf.read(src, dtype="float32")
             if audio.ndim > 1:
                 audio = audio.mean(axis=1)
-            audio, text = self._trim_reference(audio, sr, self.reference_texts[voice].strip())
+            audio, text = self._trim_reference(audio, sr, character(voice).voice_transcript.strip())
             sf.write(wav_out, audio_cleanup.clean_reference(audio, sr), sr)
             with open(txt_out, "w", encoding="utf-8") as f:
                 f.write(text)
@@ -240,7 +267,7 @@ class VoiceGenerator:
 
         Default ("in-context") cloning continues from the reference audio + its
         transcript: the most character-faithful delivery, but when the transcript
-        doesn't match a mumbled reference well (Creed) it can fall into loops that
+        doesn't match a mumbled reference well it can fall into loops that
         repeat reference words. Rescue mode clones from the speaker embedding only:
         slightly less character-specific prosody, but it can't loop on the reference.
         """
@@ -255,8 +282,8 @@ class VoiceGenerator:
         return self._prompt_cache[key]
 
     def _check_voice(self, voice: str) -> None:
-        if voice not in self.voices:
-            raise KeyError(f"Voice {voice!r} not supported. Available: {', '.join(self.voices)}")
+        if voice not in CHARACTERS:
+            raise KeyError(f"Voice {voice!r} not supported. Available: {', '.join(CHARACTERS)}")
 
     # ------------------------------------------------------------------
     # Text shaping
@@ -310,29 +337,6 @@ class VoiceGenerator:
         if emotion == "nervous" and text.endswith("."):
             return text[:-1] + "..."
         return text
-
-    # ------------------------------------------------------------------
-    # Single narration (monologue mode)
-    # ------------------------------------------------------------------
-
-    def generate_audio(self, text, voice, output_path=None):
-        """Narrate a whole script in one take (monologue mode). Returns the WAV path."""
-        self._check_voice(voice)
-        output_path = output_path or os.path.join(settings.TEMP_DIR, "audio.wav")
-        os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
-
-        wavs, sr = self.model.generate_voice_clone(
-            text=self._format_for_expression(text),
-            language="English",
-            voice_clone_prompt=self._voice_prompt(voice),
-            temperature=0.9, top_k=80, top_p=0.9, repetition_penalty=1.02,
-            do_sample=True, max_new_tokens=2048,
-        )
-        audio = self._trim_silence(wavs[0], sr)
-        audio = audio_cleanup.reduce_noise(audio_cleanup.high_pass(audio, sr), sr)
-        sf.write(output_path, audio, sr)
-        log.info(f"Audio written to: {output_path}")
-        return os.path.abspath(output_path)
 
     # ------------------------------------------------------------------
     # Dialogue
@@ -397,69 +401,81 @@ class VoiceGenerator:
         Raises VoicingError if a line is still unintelligible after every attempt;
         such lines are never cached.
         """
+        results, pending = self._cached_lines(lines)
+        progress = {i: _LineProgress() for i in pending}
+        sr = SAMPLE_RATE
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            if not pending:
+                break
+            pending, sr = self._voice_round(lines, pending, progress, attempt)
+        results.update(self._ship(lines, progress, sr))
+        return results
+
+    def _cached_lines(self, lines) -> Tuple[dict, List[int]]:
+        """Lines whose take is cached, and the indices of those still to voice."""
         results, pending = {}, []
         for i, line in enumerate(lines):
             self._check_voice(line.speaker)
-            key = self._cache_key(line)
-            cached = self.cache.get(key)
-            if cached and cached[3].get("words_heard", 1.0) < MIN_SHIPPABLE_HEARD:
-                cached = None   # cached before the quality gate existed: voice it again
-            if cached:
+            if is_silent_beat(line):
+                results[i] = (_silence(SILENT_BEAT_SECONDS, SAMPLE_RATE), SAMPLE_RATE, [], {"words_heard": 1.0})
+                continue
+            cached = self.cache.get(self._cache_key(line))
+            if cached and cached[3].get("words_heard", 1.0) >= MIN_SHIPPABLE_HEARD:
                 audio, sr, words, qa = cached
                 results[i] = (audio, sr, words, dict(qa, cached=True))
             else:
                 pending.append(i)
-        if len(results):
+        if results:
             log.info(f"{len(results)}/{len(lines)} lines reused from cache")
+        return results, pending
 
-        best: Dict[int, Take] = {}
-        takes: Dict[int, int] = {}
-        last_heard: Dict[int, float] = {}
-        rescue: Dict[int, bool] = {}
-        sr = 24000
-        for attempt in range(1, MAX_ATTEMPTS + 1):
-            if not pending:
-                break
-            groups: Dict[Tuple[str, str, bool], List[int]] = {}
+    def _voice_round(self, lines, pending: List[int], progress: Dict[int, _LineProgress],
+                     attempt: int) -> Tuple[List[int], int]:
+        """Voice every pending line once; return the lines that need another take."""
+        if attempt >= RESCUE_FROM_ROUND:
             for i in pending:
                 # Rescue mode trades some character fidelity for robustness, so it is only
                 # for intelligibility problems (missing words / junk), never for pace alone.
-                if attempt >= RESCUE_FROM_ROUND and i in best and not best[i].only_misses_pace:
-                    rescue[i] = True
-                key = (lines[i].speaker, self._profile(lines[i].emotion)[0], rescue.get(i, False))
-                groups.setdefault(key, []).append(i)
-            still_failing = []
-            for (voice, tier, use_rescue), members in groups.items():
-                for start in range(0, len(members), BATCH_SIZE):
-                    batch = members[start:start + BATCH_SIZE]
-                    log.info(f"Voicing {len(batch)} {voice} line(s) [{tier}]"
-                             + (" (rescue mode)" if use_rescue else "")
-                             + (f", retake round {attempt}" if attempt > 1 else ""))
-                    items = [(lines[i].text, self._format_for_expression(
-                        self._shape_for_emotion(lines[i].text, lines[i].emotion))) for i in batch]
-                    new_takes, sr = self._record_takes(items, voice, tier, use_rescue)
-                    for i, take in zip(batch, new_takes):
-                        takes[i] = attempt
-                        if i not in best or take.score > best[i].score:
-                            best[i] = take
-                        # Missing exactly as many words again (with clean pace and pauses) means
-                        # Whisper can't spell a term, not that the voice got it wrong: stop retaking.
-                        asr_limit = take.only_misses_words and last_heard.get(i) == take.words_heard
-                        last_heard[i] = take.words_heard
-                        if take.words_heard < CATASTROPHIC_HEARD:
-                            rescue[i] = True
-                        if not take.ok and not asr_limit:
-                            log.warning(f"  line {i + 1} needs a retake: {take.describe()}")
-                            still_failing.append(i)
-            pending = still_failing
+                if not progress[i].best.only_misses_pace:
+                    progress[i].rescue = True
 
-        unusable = []
-        for i, take in best.items():
-            audio, words, qa = self._finish(take, sr, takes[i])
-            qa["mode"] = "rescue" if rescue.get(i) else "clone"
+        retakes, sr = [], SAMPLE_RATE
+        for (voice, tier, rescue), batch in self._batches(lines, pending, progress):
+            log.info(f"Voicing {len(batch)} {voice} line(s) [{tier}]"
+                     + (" (rescue mode)" if rescue else "")
+                     + (f", retake round {attempt}" if attempt > 1 else ""))
+            items = [(lines[i].text, self._spoken_text(lines[i])) for i in batch]
+            takes, sr = self._record_takes(items, voice, tier, rescue)
+            for i, take in zip(batch, takes):
+                progress[i].add(take, attempt)
+                if not progress[i].done:
+                    log.warning(f"  line {i + 1} needs a retake: {take.describe()}")
+                    retakes.append(i)
+        return retakes, sr
+
+    def _batches(self, lines, pending: List[int], progress: Dict[int, _LineProgress]):
+        """Yield ((voice, sampling tier, rescue mode), up to BATCH_SIZE line indices)."""
+        groups: Dict[Tuple[str, str, bool], List[int]] = {}
+        for i in pending:
+            key = (lines[i].speaker, self._profile(lines[i].emotion)[0], progress[i].rescue)
+            groups.setdefault(key, []).append(i)
+        for key, members in groups.items():
+            for start in range(0, len(members), BATCH_SIZE):
+                yield key, members[start:start + BATCH_SIZE]
+
+    def _spoken_text(self, line) -> str:
+        return self._format_for_expression(self._shape_for_emotion(line.text, line.emotion))
+
+    def _ship(self, lines, progress: Dict[int, _LineProgress], sr: int) -> dict:
+        """Finish and cache every line's best take; refuse to ship unintelligible ones."""
+        results, unusable = {}, []
+        for i, line_progress in progress.items():
+            take = line_progress.best
             if take.words_heard < MIN_SHIPPABLE_HEARD:
                 unusable.append(f"line {i + 1} ({lines[i].speaker}): {lines[i].text!r} - {take.describe()}")
-                continue   # never cache audio we refuse to ship
+                continue
+            audio, words, qa = self._finish(take, sr, line_progress.takes)
+            qa["mode"] = "rescue" if line_progress.rescue else "clone"
             self.cache.put(self._cache_key(lines[i]), audio, sr, words, qa)
             results[i] = (audio, sr, words, qa)
         if unusable:
@@ -468,58 +484,62 @@ class VoiceGenerator:
                                + "\n  ".join(unusable))
         return results
 
-    def generate_line(self, text: str, voice: str, emotion: str = "neutral"):
-        """Voice a single line. Returns (audio, sr, words, qa)."""
-        return self.voice_lines([_Line(voice, emotion, text)])[0]
-
     def generate_dialogue(self, lines, output_path=None, lead_in=0.15, tail=0.6) -> DialogueAudio:
         """Voice every line with its speaker's clone and stitch them into one track.
 
-        Args:
-            lines: objects with .speaker, .emotion, .text (core.dialogue_writer.DialogueLine).
-        Returns:
-            DialogueAudio with the WAV path and absolute per-line / per-word timings.
+        lines: objects with .speaker, .emotion, .text (core.script_model.DialogueLine).
+        Returns the WAV path with absolute per-line and per-word timings.
         """
         output_path = output_path or os.path.join(settings.TEMP_DIR, "dialogue.wav")
         os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
-
         lines = list(lines)
         voiced = self.voice_lines(lines)
-        chunks: List[np.ndarray] = []
-        results: List[LineAudio] = []
-        sr_out = None
+
+        sr = SAMPLE_RATE
+        track = [_silence(lead_in, sr)]
+        timings: List[LineAudio] = []
         t = lead_in
-
         for i, line in enumerate(lines):
-            audio, sr, words, qa = voiced[i]
-            qa = dict(qa)
-            if sr_out is None:
-                sr_out = sr
-                chunks.append(np.zeros(int(sr * lead_in), dtype=np.float32))
-            elif sr != sr_out:
-                import librosa
-                audio = librosa.resample(audio, orig_sr=sr, target_sr=sr_out)
-
+            audio, line_sr, words, qa = voiced[i]
+            audio = _at_rate(audio, line_sr, sr)
+            audio, words = deepened(audio, sr, words, character(line.speaker).voice.deepen_semitones)
             if i > 0:
-                same_speaker = lines[i - 1].speaker == line.speaker
-                pause = SAME_SPEAKER_PAUSE if same_speaker else self._profile(line.emotion)[1]
-                chunks.append(np.zeros(int(sr_out * pause), dtype=np.float32))
+                pause = self._pause_before(line, previous=lines[i - 1])
+                track.append(_silence(pause, sr))
                 t += pause
-
-            duration = len(audio) / sr_out
-            results.append(LineAudio(
+            duration = len(audio) / sr
+            qa = dict(qa)
+            timings.append(LineAudio(
                 index=i, speaker=line.speaker, emotion=line.emotion, text=line.text,
                 start=t, end=t + duration, match_ratio=qa.pop("words_heard", 0.0), qa=qa,
                 words=[WordTiming(w.word, w.start + t, w.end + t) for w in words],
             ))
-            chunks.append(audio.astype(np.float32))
+            track.append(audio)
             t += duration
+        track.append(_silence(tail, sr))
 
-        chunks.append(np.zeros(int(sr_out * tail), dtype=np.float32))
-        full = np.concatenate(chunks)
-        sf.write(output_path, full, sr_out)
+        full = np.concatenate(track)
+        sf.write(output_path, full, sr)
+        duration = len(full) / sr
+        average_heard = sum(line.match_ratio for line in timings) / max(1, len(timings))
+        log.info(f"Dialogue audio: {duration:.1f}s, {len(timings)} lines, "
+                 f"avg word match {average_heard:.0%} -> {output_path}")
+        return DialogueAudio(os.path.abspath(output_path), duration, sr, timings)
 
-        duration = len(full) / sr_out
-        avg = sum(r.match_ratio for r in results) / max(1, len(results))
-        log.info(f"Dialogue audio: {duration:.1f}s, {len(results)} lines, avg word match {avg:.0%} -> {output_path}")
-        return DialogueAudio(os.path.abspath(output_path), duration, sr_out, results)
+    def _pause_before(self, line, previous) -> float:
+        """A breath within one speaker's turn; a reaction gap (by emotion) between speakers."""
+        if line.speaker == previous.speaker:
+            return SAME_SPEAKER_PAUSE
+        return self._profile(line.emotion)[1]
+
+
+def _silence(seconds: float, sr: int) -> np.ndarray:
+    return np.zeros(int(sr * seconds), dtype=np.float32)
+
+
+def _at_rate(audio: np.ndarray, sr: int, target_sr: int) -> np.ndarray:
+    """Cached takes from an older model may use another sample rate."""
+    if sr != target_sr:
+        import librosa
+        audio = librosa.resample(audio, orig_sr=sr, target_sr=target_sr)
+    return audio.astype(np.float32)

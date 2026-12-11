@@ -1,5 +1,6 @@
 ref_audio_base = "./public/media/voices/"
 voices = ['creed', 'dwight', 'jim', 'michael']
+default_cast = ['michael', 'dwight']   # first asks, second explains
 
 ref_texts = {
     "creed": """
