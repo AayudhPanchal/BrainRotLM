@@ -5,6 +5,7 @@ Measures how well the pipeline's quality checks work. Results go to docs/benchma
     python scripts/benchmark.py speech     does the Whisper check catch bad recordings?
     python scripts/benchmark.py review     how much do revisions improve a draft? (from run logs)
     python scripts/benchmark.py clip       does CLIP tell explanatory figures from other pictures?
+    python scripts/benchmark.py speaker    do voiced lines sound like their character? (ECAPA similarity)
     python scripts/benchmark.py facts      does the fact checker catch planted errors? (slow: local LLM)
 
 speech: takes finished lines from the voice cache, damages copies of them in known ways, and
@@ -13,6 +14,9 @@ their false-alarm rate is a floor, not an independent estimate.
 
 clip: the figures are cached search results, whose file names say what was searched for; the other pictures are frames of
 gameplay. Figures downloaded since the check existed already passed it once, so the same caution applies.
+
+speaker: every line voiced for a saved script, compared with its character's reference clip by an
+independent ECAPA speaker model (SpeechBrain, CPU), and with the other characters' clips as a baseline.
 
 facts: each case in tests/data/fact_cases.json is a correct explanation and the same one with an
 error planted. Progress is saved after every case, so an interrupted run continues.
@@ -198,9 +202,90 @@ def _points_at_the_explainer(finding: str) -> bool:
     return re.search(rf"LINE\s*{EXPLAINER_LINE}\b", finding, re.I) is not None
 
 
+# --- speaker ----------------------------------------------------------------------
+
+ECAPA_MODEL = "speechbrain/spkrec-ecapa-voxceleb"     # an independent judge: not the TTS model's own encoder
+
+
+def benchmark_speaker() -> Dict:
+    """How much each voiced line sounds like its character's reference clip (ECAPA cosine similarity),
+    against how much it sounds like the other characters' clips."""
+    from config.characters import character
+
+    embed = _ecapa()
+    lines = [(voice, embed(wav)) for voice, wav in _voiced_lines()]
+    voices = sorted({voice for voice, _ in lines})
+    references = {voice: embed(character(voice).voice_path) for voice in voices}
+    per_voice = {}
+    for voice in voices:
+        own = [_cosine(line, references[voice]) for v, line in lines if v == voice]
+        others = [_cosine(line, references[o]) for v, line in lines if v == voice for o in voices if o != voice]
+        per_voice[voice] = {"lines": len(own), "mean": _round(np.mean(own)), "p5": _round(np.percentile(own, 5)),
+                            "min": _round(min(own)), "mean_to_other_voices": _round(np.mean(others)) if others else None}
+    closest_is_own = [max(references, key=lambda o: _cosine(line, references[o])) == v for v, line in lines]
+    return {"model": ECAPA_MODEL, "lines": len(lines), "voices": per_voice,
+            "mean_own": _round(np.mean([_cosine(line, references[v]) for v, line in lines])),
+            "closest_reference_is_own": _round(np.mean(closest_is_own))}
+
+
+def _voiced_lines() -> List[Tuple[str, pathlib.Path]]:
+    """(voice, cached wav) of every distinct line of every saved script whose audio is in the voice cache.
+    The cache key is recomputed from the script exactly as the voice generator computes it."""
+    from core.script_model import DialogueScript
+    from services.line_cache import LineCache
+    from services.qwen_tts_generator import VoiceGenerator
+
+    cache = ROOT / "temp_files" / "line_cache"
+    scripts = [*(ROOT / "outputs").glob("*_script.json"), *(ROOT / "temp_files" / "jobs").glob("*/script.json")]
+    found = {}
+    for path in scripts:
+        for line in DialogueScript.from_json(str(path)).lines:
+            try:
+                key = LineCache.key(line.text, line.speaker, line.emotion, VoiceGenerator._reference_id(line.speaker))
+            except (FileNotFoundError, KeyError):
+                continue            # a character without a voice clip any more
+            if (cache / f"{key}.wav").is_file():
+                found[key] = (line.speaker, cache / f"{key}.wav")
+    return sorted(found.values())
+
+
+def _ecapa() -> Callable[[object], np.ndarray]:
+    """path -> speaker embedding, on the CPU so it never competes with the voice models for VRAM."""
+    import torch
+    import torchaudio
+    from speechbrain.inference.speaker import EncoderClassifier
+    from speechbrain.utils.fetching import LocalStrategy
+
+    model = EncoderClassifier.from_hparams(source=ECAPA_MODEL, savedir=str(ROOT / "temp_files" / "ecapa"),
+                                           run_opts={"device": "cpu"}, local_strategy=LocalStrategy.COPY)
+
+    def embed(path) -> np.ndarray:
+        audio, sr = _mono(path)
+        wave = torchaudio.functional.resample(torch.from_numpy(audio)[None], sr, 16000)
+        with torch.no_grad():
+            return model.encode_batch(wave).squeeze().numpy()
+    return embed
+
+
+def _mono(path) -> Tuple[np.ndarray, int]:
+    import soundfile as sf
+
+    audio, sr = sf.read(str(path), dtype="float32")
+    return (audio.mean(axis=1) if audio.ndim > 1 else audio), sr
+
+
+def _cosine(a: np.ndarray, b: np.ndarray) -> float:
+    return float(np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b)))
+
+
+def _round(value) -> float:
+    return round(float(value), 3)
+
+
 # ----------------------------------------------------------------------------------
 
-BENCHMARKS = {"speech": benchmark_speech, "review": benchmark_review, "clip": benchmark_clip, "facts": benchmark_facts}
+BENCHMARKS = {"speech": benchmark_speech, "review": benchmark_review, "clip": benchmark_clip, "facts": benchmark_facts,
+              "speaker": benchmark_speaker}
 
 
 def main() -> None:
