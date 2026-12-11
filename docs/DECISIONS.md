@@ -1,0 +1,590 @@
+# Decision log
+
+Every significant choice made while building the Michael & Dwight reel pipeline, with the
+evidence it rests on. New entries go at the end; "Current state" is kept up to date. Measurements
+were taken on the machine described in D1 unless stated otherwise.
+
+## Current state (2026-12-09)
+
+- `generate_video("How does ChatGPT actually work?", ["michael", "dwight"], 45)` produces a
+  complete reel locally. Test reels: `outputs/how_does_chatgpt_actually_work_v1.mp4` (51.6 s),
+  `_v2.mp4` (37.7 s), `_v3.mp4` (40.4 s, the best so far), each with its `_script.json`.
+- Models in use: Qwen3-14B Q4_K_M via Ollama (writer; thinking mode for the fact check and
+  comedy review), Qwen3-TTS 1.7B VoiceDesign + Base, faster-whisper base, SDXL-Turbo, CLIP.
+- Designed voices: `public/media/voices/designed/michael.wav`, `dwight.wav` (D5).
+- `.env`: `OLLAMA_MODEL_NAME` changed from `llama3.2:latest` to `qwen3:14b` (D3).
+- Tests: 176 passing (`python scripts/check.py`). Nothing has been committed to git yet.
+- Not yet tested in a full run: the comedy editor in thinking mode and the code-aware fact
+  check input (D23), the layers-card layout in a real reel (D22).
+- Next fixes: the open list in D24.
+
+---
+
+## D1. Hardware and model budget (2026-12-09)
+
+**Machine (measured):** NVIDIA RTX 3060 Laptop GPU, **6 GB VRAM** (`nvidia-smi`), 15.2 GB RAM,
+AMD Ryzen 7 6800HS (8 cores), 333 GB free disk, Python 3.11.9, torch 2.11.0+cu126 with CUDA
+available, Ollama 0.20.5, FFmpeg 7.1 (bundled with `imageio-ffmpeg`).
+
+**Decision:** models take turns on the GPU (LLM → unload → diffusion → unload → TTS), as the
+pipeline already did. Nothing can share 6 GB: Qwen3-TTS alone used 5.8–5.9 GB while designing
+voices (`nvidia-smi` during the run).
+
+---
+
+## D2. Characters: personalities from the show, voices and faces made from scratch
+
+**Decision:** Michael and Dwight are added in `config/characters.py` as personas (the writing:
+Dunder Mifflin, "False.", beets, "that's what she said"...), with **voices designed from a text
+description** (Qwen3-TTS VoiceDesign) and **looks drawn by the rig** (navy suit + blue tie;
+mustard short-sleeve shirt, glasses, centre parting). No actor's recording or face is used.
+
+**Evidence / reasons:**
+- The goal says "use only authorised voice references". `public/media/voices/` contains
+  `michael.wav`, `dwight.wav` and `originals/` cut from the show (`misc/audio_cutter.py` reads
+  `voices/originals/<voice>.wav`): recordings of the actors, which nobody here has the right to clone.
+- The old committed reel (`outputs/how_dns_works.mp4`) used `public/media/avatars/michael.png`
+  / `dwight.png`, caricatures of the actors' faces. The rig avoids reproducing a real person's likeness.
+- **Collision found:** the voice path was `public/media/voices/<key>.wav`, so adding a `michael`
+  key would have silently cloned the show clip. Designed voices now live in
+  `public/media/voices/designed/` (`VOICE_DIR`); the show clips are left untouched and never read.
+
+---
+
+## D3. Script-writing LLM: Qwen3-14B (Q4_K_M), not the models already installed
+
+**Decision:** `qwen3:14b` via Ollama, non-thinking mode. `.env` was changed from
+`llama3.2:latest` to `qwen3:14b`.
+
+**Evidence:**
+- `.env` set `OLLAMA_MODEL_NAME='llama3.2:latest'` (3B), overriding the code default `qwen3:14b`.
+- Installed alternatives tested. `qwen2.5-coder:14b` dry run (8 min 55 s) produced a generic,
+  humourless script with no core idea: *"Exactly! It's a neural network, Michael. Think of it as a
+  complex system that mimics how the human brain works."* No character voice, never mentions
+  next-word prediction. Rejected: it is a code model.
+- Qwen3-14B on the same topic: a hook ("ChatGPT is just a fancy autocomplete, right?"), Dwight's
+  "False." correction, next-word prediction, attention with a highlighter analogy (see D12).
+- Speed: ~6 tokens/s (32 tokens in 5.2 s) because 9 GB of weights only partly fit in 6 GB VRAM.
+  A script with revisions takes ~15 min. Accepted: the goal ranks quality over speed. Qwen3-8B
+  would fit fully on the GPU but is weaker at instruction-following and humour.
+
+---
+
+## D4. Downloads: IPv4-only fetcher, resumable, checksum-verified
+
+**Decision:** model weights fetched with `curl -4 -C -` into the Hugging Face cache, then
+verified against their SHA-256 (the blob name). `ollama pull` replaced by downloading the
+official `Qwen/Qwen3-14B-GGUF` file and `ollama create` with Qwen3's chat template.
+
+**Evidence:**
+- `ollama pull qwen3:14b`: 0 of 9.28 GB after several minutes; Ollama log:
+  `read tcp [2409:…]->[2606:4700:…]:443: wsarecv: An existing connection was forcibly closed`.
+- Hugging Face CDN: `curl -6` → exit 6 (fails); `curl -4` → 206, 5 MB at ~330 KB/s. Python's
+  downloader stalled for 30+ min with `Read timed out`.
+- A first imported GGUF had template `{{ .Prompt }}` and capabilities `completion` only (no chat
+  roles, no `think=false`). Recreated with the ChatML template → capabilities `completion, thinking`;
+  a test call returned a clean answer with no reasoning text.
+
+**Incident:** `Qwen3-TTS-VoiceDesign/model.safetensors` failed to load (`invalid JSON in header`).
+Its first 1.35 GB were zeros: a pre-allocated `.incomplete` file left by an interrupted download
+the night before, which curl resumed after. Fixed by re-fetching that byte range; both files
+then matched their SHA-256 (`391e8db2…`, `836b7b35…`). The Base TTS model was also verified.
+
+**Bug fixed in repo:** `scripts/download_models.py` used `*fp16.safetensors` for SDXL-Turbo,
+which also matches the 6.94 GB single-file checkpoint that diffusers never loads. Now
+`*/*fp16.safetensors` (only the diffusers folders).
+
+---
+
+## D5. Voices: Qwen3-TTS VoiceDesign once, then Base cloning per line
+
+**Decision:** kept the existing Qwen3-TTS design (VoiceDesign creates a reference clip from a
+description, best of 4 takes by Whisper; Base clones it for every line with per-take QA).
+No other local TTS was downloadable in reasonable time over this connection (D4), and
+Qwen3-TTS is the only installed model that can both design a new voice and clone it.
+
+**Evidence (designed reference clips, librosa pyin):**
+
+| voice | median f0 | IQR | pitch spread | Whisper |
+|---|---|---|---|---|
+| Michael | 196 Hz | 160–238 Hz | 5.6 semitones | 100% heard, 2.6 w/s |
+| Dwight | 119 Hz | 100–140 Hz | 4.3 semitones | 100% heard, 2.6 w/s |
+
+Distinct as designed: Michael a bright, animated tenor; Dwight a lower, flatter, clipped baritone.
+Designing both took 26 min (once; cached afterwards).
+
+---
+
+## D6. Word-match QA: numbers spoken as words
+
+**Decision:** the aligner merges Whisper's split thousands groups ("100" + ",000") and reads
+"a hundred/thousand" as "one hundred/thousand".
+
+**Evidence:** first full reel: line 6 flagged "only 80% of words heard" and retaken. Transcribing
+the take gave *"About 100 ,000. Then it picks one, adds it, and does it all again."*: every word
+was there. After the fix the same input scores 1.0 (regression test
+`test_a_hundred_thousand_split_by_whisper_counts_as_heard`).
+
+---
+
+## D7. Lip-sync: shorter lip closures, lower open threshold
+
+**Decision:** m/b/p closures get 0.35 of a vowel's share of the word; the mouth opens above 16%
+(was 22%) of the line's loud level. Two new visemes: `smile` (e/i/y) and `teeth` (f/v).
+
+**Evidence (mouth track of the 7-line test reel, 30 fps):** before, the mouth was closed 45–50%
+of speaking frames (e.g. "map" spent ⅔ of the word with lips shut). After: closed 38% (includes
+real pauses), wide 35%, small 10%, round 8%, smile 8%, teeth 2%; 6.1 shape changes/s, close to the
+syllable rate of speech (~4–6/s).
+
+---
+
+## D8. Animation: head, gaze and brows move independently; sticker cut-out look
+
+**Decision:** the rig draws body, head and arms as separate layers. The speaker nods into loud
+syllables, raises their brows on the loudest, tilts the head by emotion, alternates gaze between
+camera and partner, and punches in (+12% size) on shocked/excited lines. Listeners nod along or
+tilt. Characters get a white 7 px cut-out border and a soft shadow.
+
+**Evidence:** before, the whole sprite moved as one piece (sway, bob, scale), which looks
+like a cut-out PNG sliding around. Contact sheets of the new poses show tilt, brows and gaze
+changing while the body stays still (`test_head_motion_moves_only_the_head`). Over busy
+Minecraft footage the characters blended into the background; the sticker border separates them.
+Cost: ~0.3 s per new pose, cached.
+
+---
+
+## D9. Music: composed locally when none is supplied
+
+**Decision:** `services/music.py` synthesises a 96 BPM lo-fi loop (chords, bass, drums), used
+when `public/media/music/` is empty; ducked under speech as before.
+
+**Evidence:** `public/media/music/` does not exist, so every reel so far had no music. Downloading
+tracks raises licensing questions and needs the (slow) network; a composed loop has neither
+problem. Check: librosa beat tracking measures 95.7 BPM; edges are silent so the loop is seamless.
+
+---
+
+## D10. Sound design: boom on shocked lines
+
+**Decision:** a synthesised sub-bass "boom" lands under every shocked line (scene plan `sound`),
+on top of the existing whoosh (cards) and pop (speaker change).
+
+**Evidence:** the brainrot format punctuates reveals with a hit. The test checks its spectral
+peak is below 150 Hz, so it is felt under speech without masking it.
+
+---
+
+## D11. Background slice: brightest and most colourful of 8 candidates
+
+**Decision:** instead of a random start, sample 8 slices (3 frames each) and keep the one whose
+darkest frame is brightest and most colourful.
+
+**Evidence:** the first full reel landed on a night section of the Minecraft footage; the frames
+were nearly black behind the cards. Picking costs ~4 s. Test: a video that is black for 30 s and
+then colourful → a start of ≥ 30 s is always chosen.
+
+---
+
+## D12. Scene planning as its own stage
+
+**Decision:** `core/scene_plan.py` turns each line into a beat (gesture, listener reaction,
+framing, sound, visual, caption emphasis, estimated length), saved as `<topic>_scenes.json`.
+The animator, captions and renderer read it.
+
+**Evidence:** these choices were spread across the animator (gesture and reaction tables) and the
+renderer (boom), so no single place decided how a line is performed, and nothing could be inspected.
+
+---
+
+## D13. Captions: key terms always coloured
+
+**Decision:** words from the topic and on-screen cards (max 3 per line, longest first) stay in a
+mint keyword colour in every caption style and pop bigger (132%) when spoken.
+
+**Evidence:** on the test script it picks *chatgpt*, *next/word*, *token*, *score*: the words
+that carry the idea. Uncapped, one line got 6 key terms, which would make nothing stand out.
+
+---
+
+## D14. Comedy pass: punch-up notes from a "head writer" persona
+
+**Decision:** after structure and facts pass, a separate call names up to 4 flat or
+out-of-character lines with replacements.
+
+**Evidence (first Qwen3-14B run):** it correctly found the weak lines (e.g. Dwight saying
+Michael's catchphrase "That's what she said."), but the full-script rewrite it triggered
+broke the structure and was discarded, so no punch-up landed. → see D15.
+
+---
+
+## D15. Targeted fixes instead of whole-script rewrites
+
+**Decision:** (a) punch-ups replace only the named lines' text (`apply_punch_ups`); (b) a stretch
+of more than 3 lines under one card gets one new VISUAL from a small "one VISUAL for these
+lines" request (`_fill_visual_gaps`). Both are kept only if the structure is no worse and the
+fact check passes on the changed script.
+
+**Evidence (first Qwen3-14B run, "How does ChatGPT actually work?"):** three whole-script
+revisions in a row (11:32, 11:35, 11:38) still left *"One VISUAL stays on screen for 4 lines"*;
+the punch-up rewrite (3 min 40 s) *"would have broken the structure"* and was thrown away.
+A targeted swap cannot change the line count, speakers or visuals, and saves a ~4 min call.
+A replacement may grow to 2x the line (min 14, max 30 words): the first limit (1.6x) rejected a
+reasonable 5 → 11-word punch-up in tests.
+
+## D16. Writer guard-rails from the first Qwen3 script
+
+**Decision:** (a) each character's signature lines are marked "ONLY <name> ever says them";
+(b) a new review rule: a speaker with 4+ lines may not play more than half of them with one emotion.
+
+**Evidence:** in the same script Dwight closed with *"That's what she said."* (Michael's
+catchphrase), and Dwight played 4 of his 6 lines "annoyed". The old rule (no emotion 3 times in
+a row) never fired because his lines alternate with Michael's. One emotion means one face, one
+gesture and one sampling tier for the voice, so it looked and sounded flat.
+
+## D17. Fact checker: thinking mode, asker lines marked, pictures out, "it's fine" rows dropped
+
+**Decision:** the fact check uses Qwen3 with thinking enabled (`chat_model(thinking=True)`, 8192
+reply tokens); asker lines are labelled `(ASKER)`; painted pictures are checked by caption only;
+rows whose verdict says the item is correct / a joke / "could be more precise" are discarded.
+
+**Evidence (first full reel, 12:09):** 12 "problems", of which none was a real error. Four were
+Michael's deliberate wrong guesses that Dwight corrects (lines 1, 3, 7, 11), four called the
+analogy pictures "metaphors", one flagged the joke, and three said outright *"This is correct and
+not misleading"*. The writer then attempted a full fact-fix rewrite (3 min 23 s), which was
+rejected, so the script's real weaknesses were never addressed either.
+
+## D18. First full reel: what was measured, and what changed because of it
+
+`generate_video("How does ChatGPT actually work?", ["michael", "dwight"], 45)` →
+`outputs/how_does_chatgpt_actually_work.mp4`, built in 35 min (script 19, pictures 4, voices 8,
+animation + render 8). 1080x1920, 30 fps, H.264 + AAC 44.1 kHz, **-14.2 LUFS**, LRA 2.3 LU,
+51.6 s, 12 lines, 99% of words heard by Whisper.
+
+| problem seen | evidence | change |
+|---|---|---|
+| visual gap filler failed | the model answered `<VISUAL type="layers">A · B · C</VISUAL>`; " · " was not a step separator, so the card had 1 step and was rejected | flow/layers steps may also be separated by `·`, `•`, `\|`, `;` |
+| reel 15% over target | 139 words → 51.6 s (2.7 words/s incl. pauses); the cap was 9 lines x 16 = 144 words | word budget = duration x 2.7 (45 s → 122 words, min 75%) |
+| picture prompts cut mid-phrase | "A massive glowing brain composed entirely of" (7-word cap meant for 3-5-word search queries) | cap raised to 24 words |
+| SDXL slow to load (≈2 min) | the 9 GB LLM was still resident (10 min keep-alive) | the LLM is unloaded before painting |
+| captions described pictures | "A giant keyboard with glowing suggestions" | review rule: a caption sharing ≥60% of its words with the picture description is flagged; prompt asks for the lesson |
+| Dwight said "That's what she said." again | the prompt rule alone did not hold | D19 |
+| vague mechanism ("learns patterns", "deep learning") | no mention of tokens, transformers or attention mechanics | prompt: name the real mechanism with expert terms, each explained plainly |
+
+## D19. Borrowed catchphrases are checked, and fixed line by line
+
+**Decision:** a deterministic review rule flags a line where a character says another
+character's signature line (3+ words, so "False." stays usable by anyone). Those lines are sent
+to the comedy editor as MUST FIX, and punch-ups are applied one at a time, each kept only if it
+does not add a structural issue.
+
+**Evidence:** in the first full reel the editor proposed 4 punch-ups (including line 8, the
+borrowed catchphrase), but they were tested as one batch; one longer Michael line pushed the
+asker's word share over 42%, so all four were discarded, including the fix.
+
+## D20. Pace-only retakes capped at two takes
+
+**Decision:** a line whose only fault is pace gets one retake, then its best take is kept
+(the clean-up slows rushed lines by up to 22%). Missing words and junk sounds still get every retake.
+
+**Evidence:** lines 5, 8 and 11 (excited/shocked, "lively" sampling) took 4 takes each at
+5.2–7.1 words/s and never passed: about 4 minutes of GPU time for no improvement.
+
+## D21. Fact findings are fixed line by line (`core/targeted_fixes.py`)
+
+**Decision:** each flagged LINE gets one request for a corrected line in the speaker's voice
+(≤ 30 words); each flagged VISUAL one request for a corrected tag of the same type. Kept if the
+structure is no worse and the fact check then finds fewer problems.
+
+**Evidence (v2 reel, 12:54):** with D17 in place the fact check found exactly one real error:
+Dwight answers Michael's "giant lookup table of all possible sentences?" with "Exactly." The
+whole-script fix (3 min 17 s) "would have broken the structure" and was rejected, so the
+wrong claim shipped in v2. The same pattern as D15: targeted edits cannot disturb the rest.
+
+## D22. v2 reel evaluation
+
+`outputs/how_does_chatgpt_actually_work.mp4` (v1 kept as `..._v1.mp4`): 37.7 s, 9 lines,
+100% of words heard, -14.3 LUFS, built in 31.5 min.
+
+Better than v1: the picture caption teaches ("Guess the next word"); real mechanism on screen
+(flow "User inputs text → Model calculates probabilities → Picks most likely next word"; layers
+Transformer / Attention / Tokens; keypoint); the catchphrase rule caught Dwight's borrowed line in
+the draft; the ending is a callback ("I knew it all along").
+
+Defects → changes:
+
+| defect | evidence | change |
+|---|---|---|
+| layers card text collided ("Transformerhandles") and was cut ("smallest units of") | contact sheet frame 7 | rows with details are a near-full-width stack; the name column fits the longest name (font shrinks to fit), details wrap to two lines and shrink before being ellipsised |
+| unreadable toy code card | `class LanguageModel` with a 90-character dict line; the "too big for a phone" issue survived 3 revisions | code still too big after the revisions is dropped with its highlights; the visual-gap fill gives those lines a new card |
+| wrong "Exactly." shipped | fact finding not applied | D21 |
+
+## D23. Reviewer input and reviewer model, from the v3 run
+
+**Decisions:** (a) the fact checker sees code in a fenced block with its real line breaks;
+(b) the comedy editor uses the same thinking model as the fact checker.
+
+**Evidence (v3, 13:32):** the only fact finding was *"The pipe operator (|) is not valid Python
+syntax"*. The pipes came from `_numbered` joining code lines with " | ", not from the code.
+That false finding rejected all punch-ups. Separately, the non-thinking editor proposed garbled
+replacements (*"No. That's what said. False."*).
+
+## D24. v3 reel evaluation (`outputs/how_does_chatgpt_actually_work_v3.mp4`)
+
+40.4 s, 11 lines, 99% of words heard, -14.2 LUFS, built in 20.5 min (the voice cache and the
+2-take pace cap made voicing ~2 min instead of ~8).
+
+Better than v2: the script names the real mechanism (transformer, attention as a spotlight,
+"input text is tokenized → attention weights are calculated → next token is predicted"); the
+revision loop reached 0 issues and 0 fact problems; Michael says his own catchphrase; picture
+captions teach ("Predicting next token", "Attention mechanism").
+
+**Still wrong in v3. These are the next fixes, not done yet:**
+- Keypoint card: the model separated bullets with "·", so everything became one headline,
+  cut off at "Uses attention to". The parser should split keypoint bullets on "·" / "•" like flow steps.
+- Flow card steps are cut to one line ("Attention weights are"). Steps should wrap or shrink like the new layers card.
+- Toy code (`model = Transformer()`) still appears on a non-coding topic; the prompt rule alone
+  does not stop it. Candidate: drop code cards for topics where the reviewer says code adds nothing.
+- Dwight's last line "No. That's what said. False." is garbled (from the writer's revision, not
+  the punch-up) and "a memory of every book ever written" overstates what the model stores. A
+  final "read-aloud sanity" check, or the thinking comedy pass (D23b, not yet run), should catch both.
+- The reel is 40 s for a 45 s target; within budget (75-100%) but at the short end.
+
+## D25. Setup workarounds made permanent
+
+**Decision:** the one-off fixes from D4 now live in the repo instead of a temp folder:
+`scripts/download_models.py` verifies every large file against its SHA-256 and has `--ipv4`
+(IPv4-only resolution, plain HTTPS instead of Xet) and `--writer` (download the Qwen3-14B GGUF
+and `ollama create qwen3:14b` with `config/ollama/qwen3.Modelfile`).
+
+**Evidence:** a corrupted model file (1.35 GB of zeros) only showed up as a load error 20 min
+into voice design; with verification it is reported at download time. `download_models.py --ipv4`
+re-verified all five repos on this machine in 33 s with "checksums ok".
+
+## D26. Default cast: Rex and Otto, original characters (2026-12-10)
+
+**Reversed the same day:** the owner did not ask for this switch. The default cast is `michael`, `dwight` again.
+
+**Decision:** the default cast is Rex (smoothie-truck hype-man; asks) and Otto (worn-out night-shift
+data-centre technician; explains). They replace the sitcom duo as the default, because those are
+well-known copyrighted characters. The old Rex and Otto were still close to that pair (a branch
+manager and a rule-quoting colleague), so personas, voices, looks and catchphrases were rewritten.
+
+**Evidence:** pose sheets of both characters in six poses: silhouettes differ at a glance (curly
+orange hair and teal hoodie against a bald head, white mustache and purple cardigan).
+
+## D27. Character drawing: smooth shapes, real hands, bigger on screen
+
+**Decision:** smooth (Catmull-Rom) shoulders, hands with thumbs and knuckles, curly hair as one
+outlined mop, new hoodie and cardigan outfits; speaker scale 0.98 -> 1.14, listener 0.80 -> 0.92.
+
+**Evidence:** the preview contact sheet showed boxy shoulders, ball hands and about 500 px of empty
+gameplay between captions and heads; the new stage check fills the 760 px layer without clipping.
+
+## D28. The D24 list
+
+| D24 problem | change | check |
+|---|---|---|
+| keypoint bullets on one row | one-row keypoints over 6 words split on `·` `•` `\|` | `KeypointRowTests` |
+| flow steps cut to one line | steps shrink, then wrap to two lines | `FlowCardTests` and a rendered card |
+| toy code on non-coding topics | the model is asked once whether the topic shows code; if not, code is banned and dropped | `CodeOnScreenTests` |
+| garbled closing line | a final read-aloud check rewrites lines that do not make sense | `ReadAloudTests` |
+
+## D29. v4 reel evaluation (`outputs/how_does_chatgpt_actually_work_v4.mp4`), first with Rex and Otto
+
+49.2 s, 13 lines, 97% of words heard, -14.3 LUFS, LRA 2.5 LU, built in 43 min (script 30, pictures 1,
+voices 4, render 7). Fact check: 0 problems.
+
+| defect | evidence | change |
+|---|---|---|
+| one card on screen for 28 s | "Could not add a visual for lines 1-6"; the single request was not retried | up to 3 tries per card, two passes over long stretches; unusable replies are logged |
+| flat jokes | "It's a neural network trained on 570 gigabytes of text - like if the internet had a caffeine addiction" | the brief now includes a short original example (microwaves) as a quality bar |
+| read-aloud check made lines worse | its "problems" only quoted the lines back; "I'm on my break." became "I'm on shift break." | rows that quote the line back are ignored |
+| four bare catchphrases as filler | lines 7, 8, 12 and 13 | review rule: at most one bare catchphrase |
+| picture copied from the prompt | the robot librarian is the brief's own example | new example, marked "invent your own" |
+| gibberish writing in a picture | "a spotlight shining on different parts of a sentence" | review rule: no written things in painted pictures |
+| white bars beside pictures | square 768x768 picture in a wide card | pictures are now 896x576 |
+| dark gameplay | near-black frames in the contact sheet | gamma 1.2, brightness +0.02 |
+
+## D30. v5 reel evaluation (`outputs/how_does_chatgpt_actually_work_v5.mp4`)
+
+42.8 s, 8 lines, 100% of words heard, -14.1 LUFS, peak -1.4 dBFS, built in 29 min. Better than v4:
+the longest card is 12 s (was 28), pictures have no wide white bars, the gameplay is bright.
+
+| defect | evidence | change |
+|---|---|---|
+| all 4 punch-ups rejected | e.g. "the first AI that only knows mangoes and bankruptcy!" "would break the structure" | asker share 42% -> 48%; punched-up scripts may run 15% over the word budget |
+| vague explanations | "It's more like a complex system that learns patterns in language" | review rule for phrases that name no mechanism (explainer lines only) |
+| layer card unreadable on a phone | text about 24 px high in the 1080 px frame | up to 4 rows: name (42 px) above detail (36 px) |
+| arms frozen for a whole line | 10 frames over 1 s with the same arms | arms alternate between the planned gesture and a follow-up every 1.3 s |
+
+## D31. Less memory for the script model (2026-12-10)
+
+**Decision:** each revision sends only the latest draft back (not every earlier one), and the context
+window drops from 16384 to 12288 tokens.
+
+**Evidence:** Claude Code stopped the v6 run and the Ollama server because the machine (15.6 GB RAM) was
+critically low on memory. Qwen3-14B keeps about 160 KB of state per context token (estimated from its
+published shape: 40 layers x 8 heads x 128 x 2 x 2 bytes), so 4096 fewer tokens saves about 0.6 GB.
+Not yet measured in a run.
+
+## D32. Reference study
+
+brainrot.mov (readable): scripts of about 45 s, hook-middle-CTA structure, karaoke and bold-pop captions,
+two-speaker dialogue, 1080p. infosec_peter and ai__peter: login wall, no video readable, so their pacing,
+editing and sound could not be compared. Our 45 s target, hook-first two-speaker scripts and caption
+styles match what is stated; we end on a punchline instead of a call to action.
+
+## D33. Cast on screen: speaker plates (`--presence plates`)
+
+**Decision:** Claude does not draw, render or animate Michael, Dwight, Jim, Pam or Oscar as figures (they are
+copyrighted characters) and does not clone the actors' voices. The cast is not replaced: the plates show each
+character's name, colour, live voice waveform and reactions. The existing rig, looks, assets and the
+`animated` default are unchanged.
+
+**Consequence, unfinished against the goal:** expressions, gestures and lip-sync for the Office cast are not
+provided by the plates. Jim, Pam and Oscar have no look, so a cast that includes them always gets plates.
+
+**Evidence:** stills for 2, 3, 4 and 5 characters: no overlap, all inside the frame (`SpeakerPlateTests`).
+
+## D34. Jim, Pam and Oscar; relationships; group scenes
+
+**Decision:** three new characters (persona and designed voice), pair dynamics in `config/relationships.py` that go
+into the writer's prompt, a review rule that everyone in a group of 3+ says at least two lines, and personal
+listener reactions (`PERSONAL_REACTIONS`).
+
+**Evidence:** in the first still of a five-person scene all four listeners "stare at camera". After the change the same
+moment shows sighs / stares at camera / nods along / rolls eyes. The new voices are not designed yet.
+
+## D35. Interrupted reels continue (`core/reel_job.py`)
+
+**Decision:** the best draft and the finished script are saved per request under `temp_files/jobs/`; the same request
+continues from there, and a finished reel clears them. `--start-fresh` ignores them.
+
+**Evidence:** the v6 run of 04:52 was stopped while writing and left nothing to continue from; the script is the
+longest stage (30 of 43 min in v4). Tested with saved, cleared and damaged files (`JobRecoveryTests`); not yet
+with a real interrupted run.
+
+## D36. Ollama started with a compressed context cache
+
+**Decision:** `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q8_0` when starting the server. These are set for that
+process only, not saved on the machine.
+
+**Evidence:** the previous run was stopped for low memory (D31). The saving has not been measured yet.
+
+## D37. v6 run: what its log and preview showed
+
+The v6 run (Michael and Dwight) wrote its script (35 min) and was then stopped by Claude Code because the machine was
+low on memory, just after the picture model loaded. There is no v6 video.
+
+| problem | evidence | change | check |
+|---|---|---|---|
+| captions cut at an apostrophe | a picture caption came out as "It" | a tag attribute ends on the quote it opened with | `ScriptPolishTests` |
+| all 4 punch-ups rejected | 2 "too long", 2 "would break the structure" | the comedy editor sees each line's word limit | tests; not yet a real run |
+| a fact fix thrown away | 1 finding fixed, 2 new nitpicks elsewhere counted against it | only the corrected places count | `test_targeted_fixes` |
+| card title ran past both edges | "HOW IT PREDICTS THE NEXT WORD" in the preview | titles shrink to fit | preview frames and a test |
+| captions jumped to two rows | "USING PROBABILITIES BASED" | about 20 letters per row at size 80 | preview frames and a test |
+| faint listener reactions | preview frames | larger, brighter text | preview frames |
+
+## D38. Memory check before painting; outputs are never overwritten
+
+**Decision:** pictures are skipped, with a warning, unless 9 GB of RAM is free; those cards become text cards. New reels and
+scripts get a numbered name if the file exists. Scene plans still overwrite the previous one.
+
+**Evidence:** 3.9 GB was free while the script model ran and about 8 GB after Ollama was shut down, so with the usual
+programs open pictures will usually be skipped. The 9 GB threshold is an estimate from the model's weights (about 7 GB).
+
+## D39. Diagrams light up step by step
+
+**Decision:** flow and layers cards light up one step at a time (at least 1 s each), ending on the complete card; a card
+that is on screen too briefly for that just shows everything.
+
+**Evidence:** in the v6 preview five cards covered 51 s, so each sat unchanged for about 10 s. Checked in preview frames and
+`SteppedDiagramTests`. Text-only cards still do not move.
+
+## D40. v6 reel evaluation (`outputs/how_does_chatgpt_actually_work_v6.mp4`), first with speaker plates
+
+41.9 s, 10 lines, 100% of words heard, 11 takes, -14.3 LUFS, LRA 2.5 LU, peak -1.4 dBFS. Built in 248 s from the saved
+script (writing it took 35 min). Median pitch 233 Hz (Michael) and 127 Hz (Dwight); pauses between lines 0.12-0.35 s.
+This was also the first real test of resuming: the script was not rewritten.
+
+| defect | evidence | change |
+|---|---|---|
+| finished job's progress not cleared | skipping pictures changed `drawn_visuals_only`, which is part of the job's ID | a separate flag; regression test |
+| glaring background | the picker favoured the brightest slice: white snow | scores exposure and penalises near-white; test |
+| no painted pictures | 8.2 GB of RAM free, 9 GB needed | none: needs more free memory |
+| two text cards static for 8-9 s | report: 0-9.1 s and 26.7-34.8 s | open; they replaced the two pictures |
+| flat jokes | "No. You were right about the autocomplete part." | open; the punch-up fix (D37) has not been in a real run yet |
+| pauses of 0.12 s | line start and end times in the report | open; check by ear |
+
+## D41. New direction: the Stone Head and the Seagull (2026-12-10)
+
+**Decision:** the owner picked an original pair: a deadpan moai and a frantic gull living on its head. The Office cast and
+defaults stay saved. Figures are painted in an emoji style (`services/figures.py`), on their own stage
+(`services/perched_stage.py`), with a hill-and-sea backdrop (`--theme island`) and a layout for tall characters
+(`--layout tall`). A line with no words is a silent stare: cards clear, music stops, the camera pushes in.
+
+**Evidence:** owner's feedback on the first test: "it is funny", but the moai should look like the emoji, the placement needed
+thought, and the voice should be deeper. In the first test the statue's mouth was about 1800 px down the 1920 px frame, under
+Instagram's caption; it is now at about 1510 px. The voice went from 92 Hz to 77 Hz (3 semitones, played slower like a tape). The gull's lines
+measure 365 and 417 Hz.
+
+## D42. Stone Head and Seagull: approved look and voice (2026-12-10)
+
+**Decision:** gameplay fills the background while the two explain a topic (`--theme minecraft --layout tall`). The moai is
+Google's Noto emoji (assets/emoji, licence kept there) with only its mouth animated. The gull is our own drawing in that style.
+Cards use chat bubbles and icons. The moai's voice is played 1 semitone lower (`deepen_semitones=1`).
+
+**Evidence:** owner's feedback: a hand-drawn moai was "very weird looking" and "should look EXACTLY like the meme"; with the emoji it
+is "much better"; the hill-and-sea backdrop "completely missed" the gameplay format; at 3 semitones (64-78 Hz) the voice
+was "too deep"; at 1 semitone (80-85 Hz) it is "fine now". Latest reel: `outputs/phone_listening_v2.mp4`, 49.1 s.
+Three of its moai lines did not pass the automatic voice check (lines 2, 4 and 8).
+
+## D43. Measured evidence for the project's claims; local by default, cloud optional (2026-12-11)
+
+**Decision:** scripts are written by the local model unless `LLM_PROVIDER=groq` (needs `GROQ_API_KEY`).
+`scripts/benchmark.py` measures the quality checks and writes `docs/benchmark.json`.
+
+**Evidence:**
+- Speech check: 384 of 400 deliberately damaged recordings rejected (99 words missing, 93 garbled, 92 cut short, 100 wrong
+  line, out of 100 each); 0 of 100 undamaged lines rejected. Those 100 had passed the check once before, so 0 is a floor.
+- Review loop: over 21 logged runs with at least one revision, 3.29 issues in the first draft against 1.05 in the best version;
+  17 improved, 8 reached zero. The logs mix different models and versions of the rules.
+- CLIP: accepted 43 of 43 cached figures, rejected 40 of 40 gameplay frames. An easy test: most figures had passed it before,
+  and gameplay looks nothing like a diagram. It does not show that CLIP picks the right diagram.
+- Fact check: 12 of 12 planted errors caught, no findings on the 12 correct versions (local Qwen3-14B, thinking). A small set
+  with obvious errors, so subtle mistakes are untested. The cloud writer has not been run.
+
+## D44. Choosing the characters; the Office cast drawn (2026-12-11)
+
+**Decision:** without `--cast`, a menu asks who is in the reel (`core/cast_picker.py`); names or numbers. The menu
+is `ROSTER` in `config/characters.py`, grouped by show, so a new character appears in it by being listed there. Scripts and
+scheduled runs, where nobody can answer, still get Michael and Dwight.
+Jim, Pam and Oscar now have a drawn look, and Creed is new. This replaces D33 for them: they are simple cartoons drawn by the
+rig, with designed voices. The show recordings in `public/media/` are still not used.
+A reel has at most two characters (`MAX_CAST`), at the owner's request; more is an error, also for saved scripts.
+
+**Evidence:** owner: "keep only 2 conversing. do not want more than 2". In a test reel the four new voices were heard
+100% by Whisper. All four are inside their pitch range.
+
+## D45. Pictures for Michael, Dwight, Jim and Creed; the recordings stay unused (2026-12-11)
+
+**Decision:** characters with a picture in `public/media/avatars/` are animated from it (`services/avatars.py`): the mouth is
+painted out and redrawn for each lip-sync shape, the eyes blink, and the head tilts and nods. Arms and eyebrows do not move.
+Pam's and Oscar's pictures were generated by the owner and cut out with `scripts/cut_out_avatar.py`.
+The recordings in `public/media/voices/originals/` are not cloned; designed voices stay.
+
+**Evidence:** owner: "use the avatar pictures". Owner also said the recordings are impressions by someone who agreed.
+Transcribing all four showed, for Michael, Jim and Creed, 8-12 minutes of scenes with other characters answering, and for
+Dwight a one-minute monologue from the show. That does not look like one person's impressions.
+
+## D46. Smoother lip-sync and larger characters (2026-12-11)
+
+**Decision:** picture characters no longer switch between six mouth shapes. The lips ease from one shape to the next
+(`lipsync.blended`), open further on loud syllables, and start 50 ms before the sound; the jaw drops with them and the mouth is
+drawn in the picture's colours (`services/avatar_mouth.py`). Characters are about 18-22% larger: speaker 1.14 -> 1.34,
+listener 0.92 -> 1.12.
+
+**Evidence:** owner: "the lip sync looks a little unnatural", "make the characters a little larger". In the Creed and Jim
+reel the mouth was 1 frame late; now it is 0 frames off and follows the sound more closely (correlation 0.63 -> 0.69). In the
+other two reels the colours of ties and scenery are too close to the mouth's for this measurement to be trusted.
