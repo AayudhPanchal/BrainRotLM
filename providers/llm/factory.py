@@ -1,20 +1,66 @@
-"""Resolve the configured LLM provider."""
+"""The chat model that writes scripts, checks facts and judges images: Ollama (local, the default) or Groq.
 
+The local model shares a 6 GB GPU with the voice models,
+so release_llm() unloads it from VRAM once the script and cards are done.
+"""
+
+import logging
 from typing import Optional
 
+from langchain_core.language_models import BaseChatModel
+
 from config.settings import settings
-from contracts.llm_contract import LLM
+
+log = logging.getLogger(__name__)
 
 
-def get_llm_provider(temperature: Optional[float] = None) -> LLM:
-    """Return an LLM provider.
+THINKING_REPLY_TOKENS = 8192     # room for the reasoning plus the answer
 
-    ``settings.LLM_PROVIDER`` wins if set; otherwise CLOUD -> Groq, LOCAL -> Ollama.
-    """
-    temperature = settings.SCRIPT_TEMPERATURE if temperature is None else temperature
-    choice = settings.llm_provider
-    if choice == "groq":
-        from providers.llm.groq_llm import GroqLLMProvider
-        return GroqLLMProvider(temperature=temperature)
-    from providers.llm.ollama_llm import OllamaLLMProvider
-    return OllamaLLMProvider(temperature=temperature)
+
+def chat_model(temperature: Optional[float] = None, thinking: bool = False) -> BaseChatModel:
+    """The configured chat model. `thinking` lets it reason before answering: slower, but more careful,
+    which is worth it for reviews (docs/DECISIONS.md, D17); the writer answers directly."""
+    if temperature is None:
+        temperature = settings.SCRIPT_TEMPERATURE
+    if settings.LLM_PROVIDER == "groq":
+        return _groq_model(temperature, thinking)
+    return _ollama_model(temperature, thinking)
+
+
+def _groq_model(temperature: float, thinking: bool) -> BaseChatModel:
+    from langchain_groq import ChatGroq
+
+    log.info(f"LLM: Groq {settings.GROQ_MODEL_NAME} (cloud)")
+    reasoning = {"reasoning_effort": "medium" if thinking else "low"} if "gpt-oss" in settings.GROQ_MODEL_NAME else {}
+    return ChatGroq(api_key=settings.GROQ_API_KEY, model=settings.GROQ_MODEL_NAME, temperature=temperature,
+                    max_tokens=THINKING_REPLY_TOKENS, **reasoning)
+
+
+def _ollama_model(temperature: float, thinking: bool) -> BaseChatModel:
+    from langchain_ollama import ChatOllama
+
+    log.info(f"LLM: Ollama {settings.OLLAMA_MODEL_NAME} at {settings.OLLAMA_BASE_URL}"
+             + (" (thinking)" if thinking else ""))
+    return ChatOllama(
+        base_url=settings.OLLAMA_BASE_URL,
+        model=settings.OLLAMA_MODEL_NAME,
+        temperature=temperature,
+        reasoning=thinking,                   # the reasoning is kept out of the answer text
+        num_ctx=settings.OLLAMA_CONTEXT_TOKENS,
+        num_predict=THINKING_REPLY_TOKENS if thinking else settings.OLLAMA_MAX_REPLY_TOKENS,
+        keep_alive=settings.OLLAMA_KEEP_ALIVE,
+    )
+
+
+def release_llm() -> None:
+    """Unload the local model from GPU memory (Ollama reloads it on the next request)."""
+    if settings.LLM_PROVIDER != "ollama":
+        return
+    import requests
+
+    try:
+        requests.post(f"{settings.OLLAMA_BASE_URL}/api/generate",
+                      json={"model": settings.OLLAMA_MODEL_NAME, "keep_alive": 0}, timeout=30)
+        log.info("LLM unloaded from the GPU")
+    except requests.RequestException as e:
+        log.debug(f"Could not unload the LLM ({e}); Ollama frees it after its keep-alive anyway")

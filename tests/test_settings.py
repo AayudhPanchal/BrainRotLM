@@ -1,8 +1,6 @@
-"""Settings: the LLM that will be used is validated at start-up."""
+"""Settings: everything is local by default."""
 
 import unittest
-
-from pydantic import ValidationError
 
 from config.settings import SettingValidator
 
@@ -14,17 +12,22 @@ def make(**env):
 
 class SettingsTests(unittest.TestCase):
 
-    def test_provider_resolution(self):
-        self.assertEqual(make(ENV="LOCAL").llm_provider, "ollama")
-        self.assertEqual(make(ENV="CLOUD", GROQ_API_KEY="k").llm_provider, "groq")
-        self.assertEqual(make(ENV="LOCAL", LLM_PROVIDER="groq", GROQ_API_KEY="k").llm_provider, "groq")
+    def test_defaults_are_local(self):
+        settings = make()
+        self.assertTrue(settings.OLLAMA_BASE_URL.startswith("http://localhost"))
+        self.assertEqual(settings.IMAGE_SOURCE, "generate")
 
-    def test_groq_without_key_fails_fast(self):
-        with self.assertRaises(ValidationError):
-            make(ENV="LOCAL", LLM_PROVIDER="groq")
+    def test_the_writer_is_local_unless_asked_otherwise(self):
+        self.assertEqual(make().LLM_PROVIDER, "ollama")
+        self.assertEqual(make().llm_model, make().OLLAMA_MODEL_NAME)
+        self.assertEqual(make(LLM_PROVIDER="groq", GROQ_API_KEY="test").llm_model, make().GROQ_MODEL_NAME)
 
-    def test_cloud_no_longer_requires_pinecone(self):
-        make(ENV="CLOUD", GROQ_API_KEY="k")  # reels don't use a vector store
+    def test_the_cloud_writer_needs_a_key(self):
+        with self.assertRaises(ValueError):
+            make(LLM_PROVIDER="groq", GROQ_API_KEY=None)
+
+    def test_env_overrides_the_model(self):
+        self.assertEqual(make(OLLAMA_MODEL_NAME="llama3.2:latest").OLLAMA_MODEL_NAME, "llama3.2:latest")
 
 
 if __name__ == "__main__":
