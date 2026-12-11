@@ -1,10 +1,10 @@
 {
   "review": {
-    "runs": 23,
-    "revised_runs": 21,
-    "mean_issues_in_draft": 3.29,
-    "mean_issues_in_best": 1.05,
-    "improved": 17,
+    "runs": 25,
+    "revised_runs": 23,
+    "mean_issues_in_draft": 3.22,
+    "mean_issues_in_best": 1.09,
+    "improved": 18,
     "reached_zero": 8
   },
   "speech": {
@@ -30,5 +30,69 @@
     "caught": 12,
     "missed": [],
     "false_alarms": 0
+  },
+  "speaker": {
+    "model": "speechbrain/spkrec-ecapa-voxceleb",
+    "lines": 106,
+    "voices": {
+      "creed": {
+        "lines": 3,
+        "mean": 0.649,
+        "p5": 0.541,
+        "min": 0.524,
+        "mean_to_other_voices": 0.148
+      },
+      "dwight": {
+        "lines": 16,
+        "mean": 0.8,
+        "p5": 0.728,
+        "min": 0.703,
+        "mean_to_other_voices": 0.242
+      },
+      "gull": {
+        "lines": 29,
+        "mean": 0.611,
+        "p5": 0.477,
+        "min": 0.435,
+        "mean_to_other_voices": 0.116
+      },
+      "jim": {
+        "lines": 6,
+        "mean": 0.653,
+        "p5": 0.477,
+        "min": 0.426,
+        "mean_to_other_voices": 0.228
+      },
+      "michael": {
+        "lines": 17,
+        "mean": 0.73,
+        "p5": 0.582,
+        "min": 0.57,
+        "mean_to_other_voices": 0.257
+      },
+      "oscar": {
+        "lines": 3,
+        "mean": 0.827,
+        "p5": 0.747,
+        "min": 0.733,
+        "mean_to_other_voices": 0.249
+      },
+      "pam": {
+        "lines": 6,
+        "mean": 0.745,
+        "p5": 0.698,
+        "min": 0.697,
+        "mean_to_other_voices": 0.134
+      },
+      "stone": {
+        "lines": 26,
+        "mean": 0.793,
+        "p5": 0.667,
+        "min": 0.657,
+        "mean_to_other_voices": 0.268
+      }
+    },
+    "mean_own": 0.721,
+    "closest_reference_is_own": 1.0
   }
 }

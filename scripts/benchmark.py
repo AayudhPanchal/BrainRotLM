@@ -236,7 +236,7 @@ def _voiced_lines() -> List[Tuple[str, pathlib.Path]]:
     from services.qwen_tts_generator import VoiceGenerator
 
     cache = ROOT / "temp_files" / "line_cache"
-    scripts = [*(ROOT / "outputs").glob("*_script.json"), *(ROOT / "temp_files" / "jobs").glob("*/script.json")]
+    scripts = [*(ROOT / "outputs").glob("*_script*.json"), *(ROOT / "temp_files" / "jobs").glob("*/script.json")]
     found = {}
     for path in scripts:
         for line in DialogueScript.from_json(str(path)).lines:
