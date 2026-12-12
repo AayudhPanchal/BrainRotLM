@@ -47,7 +47,16 @@ class ReportTests(unittest.TestCase):
         report = build_report(self.script, self.audio, [], {}, preview=False)
         self.assertEqual((report["summary"]["voiced_lines"], report["summary"]["passed_qa"],
                           report["summary"]["voice_fallbacks"]), (2, 1, 1))
-        self.assertTrue(any("Line 2" in w and "voice fallback, best of 4 takes" in w for w in report["warnings"]))
+        self.assertTrue(any("Line 2" in w and "voice fallback, best of 4 takes" in w and "heard 80%" in w
+                            for w in report["warnings"]))
+
+    def test_a_designed_line_under_the_original_source_is_a_fallback_not_a_pass(self):
+        self.audio.lines[0].qa = {"passed_qa": True, "mode": "clone", "requested_source": "original",
+                                  "voice_source": "original", "ref_clip": 1}
+        self.audio.lines[1].qa = {"passed_qa": True, "mode": "clone", "requested_source": "original",
+                                  "voice_source": "designed", "fallback_reason": "no take from recording clips 1-2 passed"}
+        summary = build_report(self.script, self.audio, [], {}, preview=False)["summary"]
+        self.assertEqual((summary["passed_qa"], summary["voice_fallbacks"], summary["lines_from_recordings"]), (1, 1, 1))
 
     def test_rescue_mode_is_a_fallback_even_when_the_take_passed(self):
         self.audio.lines[0].qa = {"passed_qa": True, "mode": "rescue", "takes": 3}

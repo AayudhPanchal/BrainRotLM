@@ -57,7 +57,7 @@ def build_report(script, audio, cues, stage_seconds: Dict[str, float], preview: 
             warnings.append(f"Line {line.index + 1} ({line.speaker}): only {line.match_ratio:.0%} of words heard")
         if not preview and qa.get("words_per_second", 0) > WARN_PACE:
             warnings.append(f"Line {line.index + 1} ({line.speaker}): fast delivery, {qa['words_per_second']} words/s")
-        fallback = voice_fallback(qa)
+        fallback = voice_fallback(entry)       # the entry still has words_heard; qa no longer does
         if fallback:
             warnings.append(f"Line {line.index + 1} ({line.speaker}): voice fallback, {fallback}")
 
@@ -82,7 +82,7 @@ def build_report(script, audio, cues, stage_seconds: Dict[str, float], preview: 
             "avg_words_heard": round(sum(heard) / len(heard), 2) if heard else 0,
             "total_takes": sum(l.get("takes", 1) for l in lines),
             "voiced_lines": len(voiced),
-            "passed_qa": sum(bool(entry["passed_qa"]) and entry.get("mode") != "rescue" for entry in voiced),
+            "passed_qa": sum(voice_fallback(entry) is None for entry in voiced),      # no fallback of any kind
             "voice_fallbacks": sum(voice_fallback(entry) is not None for entry in voiced),
             "lines_from_recordings": sum(entry.get("voice_source") == "original" for entry in voiced),
         },
