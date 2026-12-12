@@ -15,7 +15,7 @@ from config.settings import SettingValidator
 from core.reel_report import voice_fallback
 from services import original_voices, qwen_tts_generator as tts, voice_prep
 from services.line_cache import LineCache
-from services.original_voices import ReferenceClip, VoiceManifest
+from services.original_voices import MissingRecordings, ReferenceClip, VoiceManifest
 from tests.test_voice_batching import SR, stub_reference, take
 
 Line = namedtuple("Line", "speaker emotion text")
@@ -39,7 +39,8 @@ class DefaultSourceTests(unittest.TestCase):
 
 
 class ChainTests(unittest.TestCase):
-    """Up to TAKES_PER_CLIP takes from the best clip, then the next clip, then the designed voice."""
+    """Up to TAKES_PER_CLIP takes from the best reference, then the next; then the closest take is kept.
+    Never the designed voice."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -70,30 +71,43 @@ class ChainTests(unittest.TestCase):
         self.assertEqual((qa["voice_source"], qa["ref_clip"], qa["speaker_similarity"]), ("original", 1, 0.8))
         self.assertIsNone(voice_fallback(qa))
 
-    def test_a_wrong_sounding_voice_tries_the_next_clip_then_the_designed_voice(self):
-        qa = self.run_with(lambda ref: take(), lambda ref: 0.5)
+    def test_a_wrong_sounding_voice_tries_the_next_reference_then_keeps_the_closest_take(self):
+        similarities = iter([0.50, 0.55, 0.52, 0.51, 0.60, 0.66, 0.58, 0.57])
+        qa = self.run_with(lambda ref: take(), lambda ref: next(similarities))
         sources = [(r.source, r.clip) for r in self.calls]
-        self.assertEqual(sources, [("original", 1)] * tts.TAKES_PER_CLIP + [("original", 2)] * tts.TAKES_PER_CLIP
-                         + [("designed", 0)])
-        self.assertEqual(qa["voice_source"], "designed")
-        self.assertIn("clips 1-2", qa["fallback_reason"])
-        self.assertIn("designed voice", voice_fallback(qa))
+        self.assertEqual(sources, [("original", 1)] * tts.TAKES_PER_CLIP + [("original", 2)] * tts.TAKES_PER_CLIP)
+        self.assertEqual((qa["voice_source"], qa["ref_clip"], qa["speaker_similarity"]), ("original", 2, 0.66))
+        self.assertTrue(qa["below_voice_threshold"])
+        self.assertIn("closest take from the recordings", voice_fallback(qa))
 
     def test_the_transcript_must_match_too(self):
-        qa = self.run_with(lambda ref: take(heard=0.4, n_words=10) if ref.source == "original" else take(),
-                           lambda ref: 0.9)
-        self.assertEqual(qa["voice_source"], "designed")
+        qa = self.run_with(lambda ref: take(heard=0.6, n_words=10), lambda ref: 0.9)
+        self.assertEqual(len(self.calls), 2 * tts.TAKES_PER_CLIP)
+        self.assertTrue(qa["below_voice_threshold"])
+
+    def test_a_take_whisper_understood_beats_a_closer_sounding_one_it_did_not(self):
+        heard = iter([0.6, 1.0] + [0.6] * 6)
+        similarities = iter([0.69, 0.5] + [0.69] * 6)
+        qa = self.run_with(lambda ref: take(heard=next(heard), n_words=10), lambda ref: next(similarities))
+        self.assertEqual((qa["speaker_similarity"], qa["words_heard"]), (0.5, 1.0))
 
     def test_the_second_clip_can_save_the_line(self):
         qa = self.run_with(lambda ref: take(), lambda ref: 0.75 if ref.clip == 2 else 0.5)
         self.assertEqual((qa["voice_source"], qa["ref_clip"], qa["takes"]), ("original", 2, tts.TAKES_PER_CLIP + 1))
 
-    def test_characters_without_recordings_use_the_designed_voice_and_say_so(self):
+    def test_a_character_without_recordings_stops_the_reel(self):
         self.vg._manifests = {"michael": None}
-        qa = self.run_with(lambda ref: take(), lambda ref: 0.9)
-        self.assertEqual([r.source for r in self.calls], ["designed"])
-        self.assertEqual(qa["fallback_reason"], "no usable recordings of this character")
-        self.assertIn("designed voice", voice_fallback(qa))
+        with self.assertRaises(MissingRecordings):
+            self.run_with(lambda ref: take(), lambda ref: 0.9)
+        self.assertEqual(self.calls, [])
+
+    def test_the_pipeline_checks_the_cast_before_writing(self):
+        from core.dialogue_pipeline import check_recordings
+        with mock.patch.object(original_voices, "has_recording", side_effect=lambda voice: voice == "michael"):
+            check_recordings(["michael"])
+            with self.assertRaises(MissingRecordings) as err:
+                check_recordings(["michael", "pam"])
+        self.assertIn("pam", str(err.exception))
 
     def test_the_designed_source_never_reads_recordings(self):
         vg = tts.VoiceGenerator(voice_source="designed")
@@ -150,11 +164,12 @@ class ManifestTests(unittest.TestCase):
         np.save(os.path.join(folder, "centroid.npy"), np.ones(4) / 2)
         with open(os.path.join(folder, "manifest.json"), "w", encoding="utf-8") as f:
             json.dump({"version": original_voices.MANIFEST_VERSION, "centroid": "centroid.npy", "threshold": 0.64,
-                       "speech_minutes": 5.1, "clips": [{"file": "clip_1.wav", "text": "hi", "seconds": 6.0,
-                                                          "sha256": "abc"}]}, f)
+                       "speech_minutes": 5.1,
+                       "references": [{"file": "reference_1.wav", "text": "hi there", "seconds": 24.0, "sha256": "abc"}],
+                       "clips": [{"file": "clip_1.wav", "text": "hi", "seconds": 6.0, "sha256": "def"}]}, f)
         loaded = original_voices.load_manifest("michael")
-        self.assertEqual((len(loaded.clips), loaded.threshold, loaded.clips[0].text), (1, 0.64, "hi"))
-        self.assertTrue(loaded.clips[0].path.endswith(os.path.join("michael", "clip_1.wav")))
+        self.assertEqual((len(loaded.clips), loaded.threshold, loaded.clips[0].text), (1, 0.64, "hi there"))
+        self.assertTrue(loaded.clips[0].path.endswith(os.path.join("michael", "reference_1.wav")))
 
 
 class ReferenceSelectionTests(unittest.TestCase):
@@ -183,6 +198,25 @@ class ReferenceSelectionTests(unittest.TestCase):
         self.assertEqual(len(held_out), 40)
         self.assertAlmostEqual(threshold, float(np.percentile(held_out, 5)))
         self.assertGreaterEqual(sum(h >= threshold for h in held_out), 38)
+
+    def test_the_owners_span_moves_to_whole_words_and_the_nearest_sentence_end(self):
+        words = [(0.2, 0.5, "Sometimes"), (0.5, 0.9, "I"), (0.9, 1.4, "start."), (28.0, 29.5, "Improversation."),
+                 (30.0, 31.0, "I"), (31.0, 31.8, "tell."), (34.5, 35.0, "Next")]
+        start, end, text = voice_prep.span_reference(words, (0.0, 30.0))
+        self.assertAlmostEqual(start, 0.2 - voice_prep.EDGE_PAD)
+        self.assertAlmostEqual(end, 29.5 + voice_prep.EDGE_PAD)            # 29.5 is nearer 30 than 31.8
+        self.assertEqual(text, "Sometimes I start. Improversation.")
+
+    def test_the_span_says_which_voice_is_the_character(self):
+        a, b = np.array([1.0, 0.0, 0.0]), np.array([0.0, 1.0, 0.0])
+        segments = [self.segment(0, 2, b), self.segment(3, 5, b)] + [self.segment(10 + i, 11 + i, a) for i in range(4)]
+        kept = voice_prep.main_voice(segments, span=(0.0, 6.0))      # the owner points at the less frequent voice
+        self.assertEqual([s.start for s in kept], [0, 3])
+
+    def test_clips_join_into_references_of_about_25_seconds(self):
+        clips = [voice_prep.Window([self.segment(0, seconds)]) for seconds in (11, 11, 10, 9, 6)]
+        groups = voice_prep.group_into_references(clips)
+        self.assertEqual([[c.end for c in group] for group in groups], [[11, 11], [10, 9]])     # 6 more s would pass 25 s
 
     def test_the_best_windows_rank_high_on_similarity_snr_and_confidence(self):
         windows = [voice_prep.Window([self.segment(0, 4, confidence=c)], snr_db=snr, similarity=sim)

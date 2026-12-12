@@ -309,6 +309,10 @@ class DialogueReelPipeline:
         from services.dialogue_video import DialogueVideoRenderer
 
         timer = StageTimer()
+        if self.voice_source == "original" and not preview:     # before minutes of writing
+            speakers = script.cast if script else (cast or DEFAULT_CAST)
+            check_cast_size(speakers)
+            check_recordings(speakers)
         wrote_script = script is None
         with timer("script"):
             script = self._script(topic, cast, duration, script)
@@ -366,10 +370,11 @@ class DialogueReelPipeline:
             log.warning("Step 3/4: PREVIEW - skipping TTS, estimating timings")
             return silent_preview(script.lines, audio_path)
         log.info("Step 3/4: voicing the dialogue")
-        from services.voice_design import ensure_voices
-        ensure_voices(script.cast)      # the designed voice is also every original voice's fallback
         if self.voice_source == "original":
             self._prepare_recordings(script.cast)
+        else:
+            from services.voice_design import ensure_voices
+            ensure_voices(script.cast)
         return self.voice.generate_dialogue(script.lines, audio_path)
 
     @staticmethod
@@ -394,6 +399,16 @@ class DialogueReelPipeline:
     def _default_output_path(script: DialogueScript, preview: bool) -> str:
         suffix = "_preview" if preview else ""
         return unused_path(os.path.join(settings.OUTPUT_DIR, f"{slugify(script.topic)}{suffix}.mp4"))
+
+
+def check_recordings(cast: List[str]) -> None:
+    """With --voice-source original every cast member speaks only in its own recorded voice, so each needs one."""
+    from services.original_voices import MissingRecordings, has_recording
+
+    missing = [voice for voice in cast if not has_recording(voice)]
+    if missing:
+        raise MissingRecordings(f"No recording for {', '.join(missing)} in {settings.ORIGINALS_DIR}: add "
+                                f"<name>.wav there, or use --voice-source designed.")
 
 
 def generate_video(topic: str, characters: Optional[List[str]] = None, duration: float = 45,

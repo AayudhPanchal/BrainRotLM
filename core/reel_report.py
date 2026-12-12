@@ -11,8 +11,8 @@ be audited (or a regression spotted) without re-listening to it:
 
 Every voiced line either passed every check (Whisper heard the words, natural pace, clean pauses,
 and for a recording the speaker check) on its character's reference, or is listed as a fallback:
-the designed voice instead of the character's recordings, rescue mode (cloned from the speaker
-embedding alone), or its best take shipped without passing every check.
+the closest take from the recordings below the voice threshold, rescue mode (designed voices: cloned
+from the speaker embedding alone), or its best take shipped without passing every check.
 """
 
 import json
@@ -97,8 +97,8 @@ def voice_fallback(qa: Dict):
     every check passed); None if it did not."""
     if "passed_qa" not in qa:
         return None
-    if qa.get("requested_source") == "original" and qa.get("voice_source") == "designed":
-        return f"designed voice instead of the recordings: {qa.get('fallback_reason')}"
+    if qa.get("below_voice_threshold"):
+        return f"closest take from the recordings: {qa.get('fallback_reason')}"
     if qa.get("mode") == "rescue":
         return "rescue mode (cloned from the speaker embedding, not the reference clip)"
     if not qa["passed_qa"]:
