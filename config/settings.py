@@ -26,6 +26,14 @@ class SettingValidator(BaseSettings):
     IMAGE_SOURCE: str = "generate"
     IMAGE_MODEL: str = "stabilityai/sdxl-turbo"
 
+    # --- Voices ---
+    # "original": clone each character from the recordings in ORIGINALS_DIR (prepared into PRIVATE_REFS_DIR);
+    #             a character without usable recordings, or a line no take of which passes, uses the designed voice
+    # "designed": every character speaks in the voice designed from its description
+    VOICE_SOURCE: Literal["original", "designed"] = "original"
+    ORIGINALS_DIR: str = "public/media/voices/originals"
+    PRIVATE_REFS_DIR: str = "private_refs"
+
     # --- Files ---
     IMAGE_CACHE_DIR: str = "public/media/images"
     TEMP_DIR: str = "temp_files"

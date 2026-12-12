@@ -18,6 +18,8 @@ python-dotenv==1.2.2
 # --- Voice: cloning, alignment, clean-up ---
 qwen-tts==0.1.1
 faster-whisper==1.2.1           # word timestamps for subtitles + take QA
+speechbrain==1.1.2              # ECAPA speaker check: does a cloned take sound like the recordings? (CPU)
+demucs==4.0.1                   # separates the voice from music/background when preparing recordings
 soundfile==0.13.1
 librosa==0.11.0
 scipy==1.17.1
@@ -36,6 +38,3 @@ imageio-ffmpeg==0.6.0           # bundled FFmpeg fallback when ffmpeg isn't on P
 
 # --- System ---
 psutil==7.2.2                   # RAM guard while the voice models load
-
-# --- Optional: scripts/benchmark.py speaker (ECAPA speaker similarity, CPU) ---
-#   pip install speechbrain==1.1.2
