@@ -21,24 +21,31 @@ def take(heard=1.0, rate=3.0, junk=-40.0, n_words=3):
                     words_heard=heard, rate=rate, artifact_db=junk)
 
 
+def stub_reference(test):
+    """No designed clip on disk: its id is the voice name and its 'clip' a placeholder."""
+    for name, value in (("_designed_reference_id", staticmethod(lambda voice: voice)),
+                        ("_prepare_reference", lambda self, voice: (f"{voice}.wav", "reference text"))):
+        patcher = mock.patch.object(tts.VoiceGenerator, name, value)
+        patcher.start()
+        test.addCleanup(patcher.stop)
+
+
 class VoiceLinesTests(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.vg = tts.VoiceGenerator(use_cache=True)
+        self.vg = tts.VoiceGenerator(use_cache=True, voice_source="designed")
         self.vg.cache = LineCache(self.tmp.name)
         self.calls = []
         # The cache key normally includes the reference clip's size and date; no clip is needed here.
-        reference_id = mock.patch.object(tts.VoiceGenerator, "_reference_id", staticmethod(lambda voice: voice))
-        reference_id.start()
-        self.addCleanup(reference_id.stop)
+        stub_reference(self)
 
     def tearDown(self):
         self.tmp.cleanup()
 
     def run_with(self, lines, script):
         """script(call_number, items) -> list of Takes for that batch."""
-        def fake_record(items, voice, tier, rescue=False):
+        def fake_record(items, voice, reference, tier, rescue=False):
             self.calls.append((voice, tier, [text for text, _ in items], rescue))
             return script(len(self.calls), items), SR
         with mock.patch.object(self.vg, "_record_takes", side_effect=fake_record):

@@ -9,9 +9,10 @@ be audited (or a regression spotted) without re-listening to it:
     visuals   what was shown when
     warnings  anything that fell short of the quality bar, including every voice fallback
 
-Every voiced line either passed every check (Whisper heard the words, natural pace, clean pauses)
-on its character's reference clip, or is listed as a fallback: voiced in rescue mode (cloned from
-the speaker embedding alone), or shipped as its best take without passing every check.
+Every voiced line either passed every check (Whisper heard the words, natural pace, clean pauses,
+and for a recording the speaker check) on its character's reference, or is listed as a fallback:
+the designed voice instead of the character's recordings, rescue mode (cloned from the speaker
+embedding alone), or its best take shipped without passing every check.
 """
 
 import json
@@ -83,6 +84,7 @@ def build_report(script, audio, cues, stage_seconds: Dict[str, float], preview: 
             "voiced_lines": len(voiced),
             "passed_qa": sum(bool(entry["passed_qa"]) and entry.get("mode") != "rescue" for entry in voiced),
             "voice_fallbacks": sum(voice_fallback(entry) is not None for entry in voiced),
+            "lines_from_recordings": sum(entry.get("voice_source") == "original" for entry in voiced),
         },
         "warnings": warnings,
         "lines": lines,
@@ -91,10 +93,12 @@ def build_report(script, audio, cues, stage_seconds: Dict[str, float], preview: 
 
 
 def voice_fallback(qa: Dict):
-    """How a voiced line fell short of the normal path (cloned from the reference clip, every check
-    passed); None if it did not."""
+    """How a voiced line fell short of the normal path (cloned from the requested source's reference,
+    every check passed); None if it did not."""
     if "passed_qa" not in qa:
         return None
+    if qa.get("requested_source") == "original" and qa.get("voice_source") == "designed":
+        return f"designed voice instead of the recordings: {qa.get('fallback_reason')}"
     if qa.get("mode") == "rescue":
         return "rescue mode (cloned from the speaker embedding, not the reference clip)"
     if not qa["passed_qa"]:

@@ -26,6 +26,7 @@ from core.script_model import MAX_DIAGRAM_STEPS, DialogueLine, DialogueScript, p
 from core.reel_job import ReelJob
 from core.reel_report import StageTimer, write_report
 from providers.llm.factory import release_llm
+from services.memory_guard import free_memory, require_free_ram
 from core.script_review import ScriptRequirements
 
 log = logging.getLogger(__name__)
@@ -79,12 +80,14 @@ class DialogueReelPipeline:
     """Heavy models (LLM client, TTS) are created lazily so a saved script can
     be rendered without an LLM, and a dry run never loads the TTS model."""
 
-    def __init__(self, reuse_voices: bool = True, drawn_visuals_only: bool = False, start_fresh: bool = False):
+    def __init__(self, reuse_voices: bool = True, drawn_visuals_only: bool = False, start_fresh: bool = False,
+                 voice_source: Optional[str] = None):
         self.drawn_visuals_only = drawn_visuals_only   # no pictures at all: every card is drawn
         self._skip_pictures = drawn_visuals_only       # also set when there is no memory for them
         self.generate_pictures = settings.IMAGE_SOURCE == "generate"
         self.start_fresh = start_fresh     # ignore the progress saved by an interrupted run
         self.reuse_voices = reuse_voices   # reuse cached line audio when text/voice/emotion are unchanged
+        self.voice_source = voice_source or settings.VOICE_SOURCE     # "original" recordings or "designed" voices
         self._writer: Optional[DialogueWriter] = None
         self._voice = None
         self._images = None
@@ -103,7 +106,7 @@ class DialogueReelPipeline:
     def voice(self):
         if self._voice is None:
             from services.qwen_tts_generator import VoiceGenerator
-            self._voice = VoiceGenerator(use_cache=self.reuse_voices)
+            self._voice = VoiceGenerator(use_cache=self.reuse_voices, voice_source=self.voice_source)
         return self._voice
 
     @property
@@ -320,16 +323,19 @@ class DialogueReelPipeline:
             needs_pictures = any(visual.kind == "image" for visual in script.visuals)
             if needs_pictures and not self._skip_pictures and not self._can_paint():
                 self._skip_pictures = True
+        self._between_stages("visuals", preview)
         with timer("visuals"):
             log.info("Step 2/4: preparing visuals")
             cards = self.render_cards(script)
         release_llm()   # the LLM's VRAM is needed by the voice models
 
+        self._between_stages("voice", preview)
         with timer("voice"):
             audio = self._voice_track(script, preview)
         cues = self.time_cards(cards, audio.lines, audio.duration)
 
         output_path = output_path or self._default_output_path(script, preview)
+        self._between_stages("render", preview)
         with timer("render"):
             log.info("Step 4/4: rendering")
             renderer = DialogueVideoRenderer(theme=theme, work_dir=settings.TEMP_DIR,
@@ -361,8 +367,28 @@ class DialogueReelPipeline:
             return silent_preview(script.lines, audio_path)
         log.info("Step 3/4: voicing the dialogue")
         from services.voice_design import ensure_voices
-        ensure_voices(script.cast)
+        ensure_voices(script.cast)      # the designed voice is also every original voice's fallback
+        if self.voice_source == "original":
+            self._prepare_recordings(script.cast)
         return self.voice.generate_dialogue(script.lines, audio_path)
+
+    @staticmethod
+    def _prepare_recordings(cast: List[str]) -> None:
+        """Turn the recordings of cast members not prepared yet into reference clips (services/voice_prep.py)."""
+        from services.original_voices import needing_preparation
+        from services.voice_prep import prepare
+
+        for voice in needing_preparation(cast):
+            prepare(voice)
+            free_memory()
+
+    @staticmethod
+    def _between_stages(stage: str, preview: bool) -> None:
+        """The last stage's models are gone: free their memory, and stop if too little RAM is left
+        (a preview loads no models)."""
+        free_memory()
+        if not preview:
+            require_free_ram(stage)
 
     @staticmethod
     def _default_output_path(script: DialogueScript, preview: bool) -> str:

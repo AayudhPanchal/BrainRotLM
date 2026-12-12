@@ -3,9 +3,9 @@
 BrainRotLM — Automated Short-Form Video Generator
 
 Turns any topic into a "brain rot" explainer reel: two animated cartoon
-characters talk it through (written by a local LLM), in their own designed
-voices, over gameplay footage with diagrams/code cards and karaoke subtitles.
-Everything runs locally.
+characters talk it through (written by a local LLM), in voices cloned from
+their recordings (or designed ones), over gameplay footage with diagrams/code
+cards and karaoke subtitles. Everything runs locally.
 
 Usage:
     python main.py --topic "How DNS works"                          # pick the characters from a menu
@@ -27,6 +27,7 @@ import sys
 from config.reel_style import (CAPTION_STYLES, DEFAULT_CAPTIONS, DEFAULT_LAYOUT, DEFAULT_PRESENCE, LAYOUTS,
                                PRESENCES)
 from config.characters import CHARACTERS, DEFAULT_CAST
+from config.settings import settings
 
 from core.cast_picker import ask_for_cast, menu, parse_cast
 from core.dialogue_pipeline import generate_video  # noqa: E402,F401  (python API)
@@ -96,6 +97,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--presence", default=DEFAULT_PRESENCE, choices=PRESENCES,
                         help="How the cast appears: animated = drawn figures, plates = animated name plates "
                              f"(default: {DEFAULT_PRESENCE})")
+    parser.add_argument("--voice-source", default=settings.VOICE_SOURCE, choices=["original", "designed"],
+                        help="original = clone each character from its recordings in public/media/voices/originals/ "
+                             "(prepared automatically; falls back to the designed voice per line, logged in the QA "
+                             "report); designed = the voices designed from the characters' descriptions "
+                             "(default: original)")
     parser.add_argument("--start-fresh", action="store_true",
                         help="Ignore the progress saved by an interrupted run of the same reel")
     parser.add_argument("--output", "-o", help="Output MP4 path (default: outputs/<topic>.mp4)")
@@ -125,7 +131,8 @@ def run(args, parser) -> None:
     cast = script.cast if script else choose_cast(args)
     pipeline = DialogueReelPipeline(reuse_voices=not args.fresh_voices,
                                     drawn_visuals_only=args.drawn_visuals_only,
-                                    start_fresh=args.start_fresh)
+                                    start_fresh=args.start_fresh,
+                                    voice_source=args.voice_source)
 
     if args.dry_run:
         script = script or pipeline.write_script(args.topic, cast, args.duration)

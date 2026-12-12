@@ -1,6 +1,15 @@
 """
 Voice cloning with Qwen3-TTS (Base model), for narration and dialogue.
 
+What a line is cloned from depends on the voice source (--voice-source):
+
+    original   the character's recordings, prepared as reference clips (services/voice_prep.py).
+               A take is accepted only if Whisper hears the script AND its ECAPA similarity to the
+               character's average voice is at least the threshold calibrated on held-out recordings.
+               Up to TAKES_PER_CLIP takes from the best clip, then as many from the next clip, then
+               the designed voice. Every fallback is recorded in the line's QA (and the reel report).
+    designed   the voice designed from the character's description (services/voice_design.py).
+
 Dialogue lines go through a small "studio" chain so the result sounds like a
 clean, natural recording rather than raw model output:
 
@@ -30,6 +39,8 @@ from services import audio_cleanup, word_aligner
 from core.scene_plan import SILENT_BEAT_SECONDS, is_silent_beat
 from services.dialogue_audio import DialogueAudio, LineAudio
 from services.line_cache import LineCache
+from services.original_voices import VoiceManifest, load_manifest
+from services.speaker_check import SpeakerEncoder, similarity
 from services.voice_effects import deepened
 from services.word_aligner import WordTiming
 
@@ -73,6 +84,8 @@ MAX_ATTEMPTS = 4
 RESCUE_FROM_ROUND = 3        # later rounds use speaker-embedding cloning (see VoiceGenerator)
 CATASTROPHIC_HEARD = 0.5     # a take this unintelligible switches its line to rescue mode at once
 MIN_SHIPPABLE_HEARD = 0.5    # below this after every attempt, the reel is not rendered
+TAKES_PER_CLIP = 4          # takes from one recording clip before the next one is tried
+ORIGINAL_CLIPS_TRIED = 2    # the best clip, then the next; after that the line uses the designed voice
 REFERENCE_SECONDS = 30.0    # clone references are trimmed to ~this length (faster, same voice)
 NATURAL_PACE = 2.7          # words/s the reference excerpt should have (clones copy its tempo)
 
@@ -142,26 +155,73 @@ class Take:
 
 
 @dataclass
+@dataclass(frozen=True)
+class Reference:
+    """What a take is cloned from: one of the character's recording clips, or its designed voice."""
+    source: str             # "original" or "designed"
+    clip: int               # rank of the recording clip (1 = best); 0 for the designed voice
+    wav: str
+    text: str
+    takes: int              # how many takes this reference gets
+
+
+@dataclass
 class _LineProgress:
-    """A line being voiced: its best take so far, and whether it needs another."""
+    """A line being voiced: which reference it is on, its best take there, and whether it needs another."""
+    references: List[Reference]
+    stage: int = 0
     best: Optional[Take] = None
-    takes: int = 0
+    best_similarity: Optional[float] = None
+    takes: int = 0          # all takes of the line, on every reference
+    stage_takes: int = 0
     rescue: bool = False
     last_heard: Optional[float] = None
     done: bool = False
+    fallback_reason: Optional[str] = None
 
-    def add(self, take: Take, attempt: int) -> None:
-        self.takes = attempt
+    @property
+    def reference(self) -> Reference:
+        return self.references[self.stage]
+
+    def add(self, take: Take, speaker_similarity: Optional[float] = None, threshold: Optional[float] = None) -> None:
+        self.takes += 1
+        self.stage_takes += 1
+        if self.reference.source == "original":
+            self._add_original(take, speaker_similarity, threshold)
+        else:
+            self._add_designed(take)
+
+    def _add_original(self, take: Take, speaker_similarity: float, threshold: float) -> None:
+        """Accepted only if Whisper heard the script and the voice is the character's; a take that
+        only misses the pace is kept after MAX_PACE_ONLY_TAKES, as with designed voices."""
+        sounds_right = speaker_similarity >= threshold
+        if sounds_right and (self.best is None or take.score > self.best.score):
+            self.best, self.best_similarity = take, speaker_similarity
+        pace_is_all_that_is_left = (self.best is not None and self.best.only_misses_pace
+                                    and self.stage_takes >= MAX_PACE_ONLY_TAKES)
+        if (sounds_right and take.ok) or pace_is_all_that_is_left:
+            self.done = True
+        elif self.stage_takes >= self.reference.takes:
+            self._next_reference(take, speaker_similarity, threshold)
+
+    def _next_reference(self, take: Take, speaker_similarity: float, threshold: float) -> None:
+        self.fallback_reason = (f"no take from recording clips 1-{self.reference.clip} passed "
+                                f"(last: {take.describe()}, similarity {speaker_similarity:.2f} vs {threshold:.2f})")
+        self.stage += 1
+        self.best, self.best_similarity, self.stage_takes, self.last_heard = None, None, 0, None
+
+    def _add_designed(self, take: Take) -> None:
         if self.best is None or take.score > self.best.score:
             self.best = take
         # Missing exactly as many words again, with clean pace and pauses, means Whisper
         # can't spell a term, not that the voice got it wrong: stop retaking.
         recogniser_limit = take.only_misses_words and self.last_heard == take.words_heard
-        pace_is_all_that_is_left = self.best.only_misses_pace and attempt >= MAX_PACE_ONLY_TAKES
+        pace_is_all_that_is_left = self.best.only_misses_pace and self.stage_takes >= MAX_PACE_ONLY_TAKES
         self.last_heard = take.words_heard
         if take.words_heard < CATASTROPHIC_HEARD:
             self.rescue = True
-        self.done = take.ok or recogniser_limit or pace_is_all_that_is_left
+        self.done = (take.ok or recogniser_limit or pace_is_all_that_is_left
+                     or self.stage_takes >= self.reference.takes)
 
 
 class VoicingError(RuntimeError):
@@ -171,9 +231,12 @@ class VoicingError(RuntimeError):
 class VoiceGenerator:
     """Qwen3-TTS voice cloning of each character's reference voice (see config/characters.py)."""
 
-    def __init__(self, use_cache: bool = True):
+    def __init__(self, use_cache: bool = True, voice_source: Optional[str] = None):
         self._model = None
-        self._prompt_cache: Dict[str, list] = {}
+        self._prompt_cache: Dict[tuple, list] = {}
+        self.voice_source = voice_source or settings.VOICE_SOURCE
+        self.speakers = SpeakerEncoder()        # CPU; loaded on the first take from a recording
+        self._manifests: Dict[str, Optional[VoiceManifest]] = {}
         self.cache = LineCache(os.path.join(settings.TEMP_DIR, "line_cache"), enabled=use_cache)
 
     @property
@@ -190,10 +253,39 @@ class VoiceGenerator:
         return self._model
 
     @staticmethod
-    def _reference_id(voice: str) -> str:
-        """Changes whenever the source clip or the excerpt-selection settings change."""
+    def _designed_reference_id(voice: str) -> str:
+        """Changes whenever the designed clip or the excerpt-selection settings change."""
         stat = os.stat(character(voice).voice_path)
         return f"{voice}:{stat.st_size}:{int(stat.st_mtime)}:{REFERENCE_SECONDS}:{NATURAL_PACE}"
+
+    def reference_id(self, voice: str) -> str:
+        """The voice-cache key's reference part: the voice source and what the line may be cloned from.
+        For recordings: the clips' and threshold's hash, the fallback rules, and the designed voice behind them."""
+        manifest = self.manifest(voice)
+        if manifest is None:
+            return self._designed_reference_id(voice)
+        return (f"original:{voice}:{manifest.refs_hash}:{TAKES_PER_CLIP}x{ORIGINAL_CLIPS_TRIED}:"
+                + self._designed_reference_id(voice))
+
+    def manifest(self, voice: str) -> Optional[VoiceManifest]:
+        """The character's prepared recordings when the voice source is "original" (None otherwise)."""
+        if self.voice_source != "original":
+            return None
+        if voice not in self._manifests:
+            self._manifests[voice] = load_manifest(voice)
+            if self._manifests[voice] is None:
+                log.warning(f"{voice}: no usable recordings; every line uses the designed voice")
+        return self._manifests[voice]
+
+    def references(self, voice: str) -> List[Reference]:
+        """What a line of `voice` is cloned from, in the order tried."""
+        designed = Reference("designed", 0, *self._prepare_reference(voice), takes=MAX_ATTEMPTS)
+        manifest = self.manifest(voice)
+        if manifest is None:
+            return [designed]
+        clips = [Reference("original", rank, clip.path, clip.text, takes=TAKES_PER_CLIP)
+                 for rank, clip in enumerate(manifest.clips[:ORIGINAL_CLIPS_TRIED], start=1)]
+        return clips + [designed]
 
     # ------------------------------------------------------------------
     # Reference voices
@@ -262,7 +354,7 @@ class VoiceGenerator:
         t1 = (words[b].end + words[b + 1].start) / 2 if b + 1 < len(words) else total
         return audio[int(t0 * sr): int(t1 * sr)], " ".join(w.word for w in words[a: b + 1])
 
-    def _voice_prompt(self, voice: str, rescue: bool = False):
+    def _voice_prompt(self, voice: str, reference: Reference, rescue: bool = False):
         """Clone prompt for a voice (cached; reference encoding is expensive).
 
         Default ("in-context") cloning continues from the reference audio + its
@@ -271,9 +363,9 @@ class VoiceGenerator:
         repeat reference words. Rescue mode clones from the speaker embedding only:
         slightly less character-specific prosody, but it can't loop on the reference.
         """
-        key = (voice, rescue)
+        key = (voice, reference.source, reference.clip, rescue)
         if key not in self._prompt_cache:
-            ref_audio, ref_text = self._prepare_reference(voice)
+            ref_audio, ref_text = reference.wav, reference.text
             if rescue:
                 self._prompt_cache[key] = self.model.create_voice_clone_prompt(
                     ref_audio=ref_audio, x_vector_only_mode=True)
@@ -343,12 +435,12 @@ class VoiceGenerator:
     # ------------------------------------------------------------------
 
     def _cache_key(self, line) -> str:
-        return self.cache.key(line.text, line.speaker, line.emotion, self._reference_id(line.speaker))
+        return self.cache.key(line.text, line.speaker, line.emotion, self.reference_id(line.speaker))
 
     def _profile(self, emotion: str) -> Tuple[str, float]:
         return EMOTION_PROFILES.get(emotion, EMOTION_PROFILES["neutral"])
 
-    def _record_takes(self, items: List[Tuple[str, str]], voice: str, tier: str,
+    def _record_takes(self, items: List[Tuple[str, str]], voice: str, reference: Reference, tier: str,
                       rescue: bool = False) -> Tuple[List[Take], int]:
         """Voice several (text, spoken_text) items in one batch; QA each resulting take."""
         temperature, top_p = SAMPLING_TIERS[tier]
@@ -356,7 +448,7 @@ class VoiceGenerator:
         wavs, sr = self.model.generate_voice_clone(
             text=[spoken for _, spoken in items],
             language="English",
-            voice_clone_prompt=self._voice_prompt(voice, rescue) * len(items),
+            voice_clone_prompt=self._voice_prompt(voice, reference, rescue) * len(items),
             temperature=temperature, top_k=80, top_p=top_p, repetition_penalty=1.05,
             do_sample=True,
             max_new_tokens=int(12 * (max(1, longest) / 1.4 + 2)),  # 12 codec frames/s, generous floor
@@ -392,19 +484,21 @@ class VoiceGenerator:
     def voice_lines(self, lines) -> Dict[int, Tuple[np.ndarray, int, List[WordTiming], dict]]:
         """Voice every line (index -> audio, sr, words, qa), reusing the cache.
 
-        Uncached lines are grouped by (voice, sampling tier, mode) and voiced in
-        batches; lines whose take fails QA are re-voiced together in the next
-        round, up to MAX_ATTEMPTS takes each. A line switches to rescue mode
-        (speaker-embedding cloning) after a catastrophic take or from round
-        RESCUE_FROM_ROUND. The best take per line wins.
+        Uncached lines are grouped by (voice, reference, sampling tier, mode) and
+        voiced in batches; lines whose take fails QA are re-voiced together in the
+        next round. A line moves on to its next reference (next recording clip, then
+        the designed voice) when the current one has had its takes. On the designed
+        voice it switches to rescue mode (speaker-embedding cloning) after a
+        catastrophic take or from its RESCUE_FROM_ROUND-th take.
 
         Raises VoicingError if a line is still unintelligible after every attempt;
         such lines are never cached.
         """
         results, pending = self._cached_lines(lines)
-        progress = {i: _LineProgress() for i in pending}
+        progress = {i: _LineProgress(self.references(lines[i].speaker)) for i in pending}
         sr = SAMPLE_RATE
-        for attempt in range(1, MAX_ATTEMPTS + 1):
+        rounds = TAKES_PER_CLIP * ORIGINAL_CLIPS_TRIED + MAX_ATTEMPTS
+        for attempt in range(1, rounds + 1):
             if not pending:
                 break
             pending, sr = self._voice_round(lines, pending, progress, attempt)
@@ -432,32 +526,41 @@ class VoiceGenerator:
     def _voice_round(self, lines, pending: List[int], progress: Dict[int, _LineProgress],
                      attempt: int) -> Tuple[List[int], int]:
         """Voice every pending line once; return the lines that need another take."""
-        if attempt >= RESCUE_FROM_ROUND:
-            for i in pending:
-                # Rescue mode trades some character fidelity for robustness, so it is only
-                # for intelligibility problems (missing words / junk), never for pace alone.
-                if not progress[i].best.only_misses_pace:
-                    progress[i].rescue = True
+        for i in pending:
+            line = progress[i]
+            # Rescue mode trades some character fidelity for robustness, so it is only for
+            # intelligibility problems (missing words / junk) on the designed voice, never for pace alone.
+            if (line.reference.source == "designed" and line.stage_takes + 1 >= RESCUE_FROM_ROUND
+                    and line.best is not None and not line.best.only_misses_pace):
+                line.rescue = True
 
         retakes, sr = [], SAMPLE_RATE
-        for (voice, tier, rescue), batch in self._batches(lines, pending, progress):
-            log.info(f"Voicing {len(batch)} {voice} line(s) [{tier}]"
+        for (voice, reference, tier, rescue), batch in self._batches(lines, pending, progress):
+            log.info(f"Voicing {len(batch)} {voice} line(s) [{tier}] from "
+                     + (f"recording clip {reference.clip}" if reference.source == "original" else "the designed voice")
                      + (" (rescue mode)" if rescue else "")
-                     + (f", retake round {attempt}" if attempt > 1 else ""))
+                     + (f", round {attempt}" if attempt > 1 else ""))
             items = [(lines[i].text, self._spoken_text(lines[i])) for i in batch]
-            takes, sr = self._record_takes(items, voice, tier, rescue)
+            takes, sr = self._record_takes(items, voice, reference, tier, rescue)
+            manifest = self.manifest(voice)
             for i, take in zip(batch, takes):
-                progress[i].add(take, attempt)
+                if reference.source == "original":
+                    voice_match = similarity(self.speakers.embed(take.audio, sr), manifest.centroid)
+                    progress[i].add(take, voice_match, manifest.threshold)
+                else:
+                    progress[i].add(take)
                 if not progress[i].done:
-                    log.warning(f"  line {i + 1} needs a retake: {take.describe()}")
+                    log.warning(f"  line {i + 1} needs a retake: {take.describe()}"
+                                + (f", voice match {voice_match:.2f} (needs {manifest.threshold:.2f})"
+                                   if reference.source == "original" else ""))
                     retakes.append(i)
         return retakes, sr
 
     def _batches(self, lines, pending: List[int], progress: Dict[int, _LineProgress]):
-        """Yield ((voice, sampling tier, rescue mode), up to BATCH_SIZE line indices)."""
-        groups: Dict[Tuple[str, str, bool], List[int]] = {}
+        """Yield ((voice, reference, sampling tier, rescue mode), up to BATCH_SIZE line indices)."""
+        groups: Dict[Tuple[str, Reference, str, bool], List[int]] = {}
         for i in pending:
-            key = (lines[i].speaker, self._profile(lines[i].emotion)[0], progress[i].rescue)
+            key = (lines[i].speaker, progress[i].reference, self._profile(lines[i].emotion)[0], progress[i].rescue)
             groups.setdefault(key, []).append(i)
         for key, members in groups.items():
             for start in range(0, len(members), BATCH_SIZE):
@@ -475,7 +578,7 @@ class VoiceGenerator:
                 unusable.append(f"line {i + 1} ({lines[i].speaker}): {lines[i].text!r} - {take.describe()}")
                 continue
             audio, words, qa = self._finish(take, sr, line_progress.takes)
-            qa["mode"] = "rescue" if line_progress.rescue else "clone"
+            qa.update(self._voice_record(lines[i].speaker, line_progress))
             self.cache.put(self._cache_key(lines[i]), audio, sr, words, qa)
             results[i] = (audio, sr, words, qa)
         if unusable:
@@ -483,6 +586,19 @@ class VoiceGenerator:
                                "the script JSON and re-run with --script-file (other lines are cached):\n  "
                                + "\n  ".join(unusable))
         return results
+
+    def _voice_record(self, voice: str, line: _LineProgress) -> dict:
+        """What the line was cloned from, for the QA report; a designed line under the "original"
+        source says why it fell back."""
+        reference = line.reference
+        record = {"mode": "rescue" if line.rescue else "clone", "requested_source": self.voice_source,
+                  "voice_source": reference.source}
+        if reference.source == "original":
+            record.update(ref_clip=reference.clip, speaker_similarity=round(float(line.best_similarity), 3),
+                          similarity_threshold=round(self.manifest(voice).threshold, 3))
+        elif self.voice_source == "original":
+            record["fallback_reason"] = line.fallback_reason or "no usable recordings of this character"
+        return record
 
     def generate_dialogue(self, lines, output_path=None, lead_in=0.15, tail=0.6) -> DialogueAudio:
         """Voice every line with its speaker's clone and stitch them into one track.
@@ -502,7 +618,8 @@ class VoiceGenerator:
         for i, line in enumerate(lines):
             audio, line_sr, words, qa = voiced[i]
             audio = _at_rate(audio, line_sr, sr)
-            audio, words = deepened(audio, sr, words, character(line.speaker).voice.deepen_semitones)
+            if qa.get("voice_source", "designed") == "designed":     # the pitch change is part of a designed voice
+                audio, words = deepened(audio, sr, words, character(line.speaker).voice.deepen_semitones)
             if i > 0:
                 pause = self._pause_before(line, previous=lines[i - 1])
                 track.append(_silence(pause, sr))
