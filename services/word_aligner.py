@@ -197,11 +197,12 @@ def _spoken_numbers(tokens: List[str]) -> List[str]:
 
 
 def _merge_digit_groups(whisper_words):
-    """Whisper splits "100,000" into "100" + ",000": join them back into one number token."""
+    """Whisper splits "100,000" into "100" + ",000", and "192.0.2.1" into "192" + ".0" + ".2" + ".1":
+    join them back into one number token."""
     merged = []
     for start, end, word in whisper_words:
-        is_thousands_group = re.fullmatch(r",\d{3}[.,!?]*", word.strip()) is not None
-        if merged and is_thousands_group and re.search(r"\d$", merged[-1][2].strip()):
+        is_continuation = re.fullmatch(r"[,.]\d+[.,!?]*", word.strip()) is not None
+        if merged and is_continuation and re.search(r"\d$", merged[-1][2].strip()):
             previous_start, _, previous_word = merged[-1]
             merged[-1] = (previous_start, end, previous_word.strip() + word.strip())
         else:

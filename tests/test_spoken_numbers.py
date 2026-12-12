@@ -32,6 +32,15 @@ class HeardNumberTests(unittest.TestCase):
         heard, total = self.heard("try 8.8.8.8 now", [(0, 0.3, "try"), (0.3, 1.5, "8.8.8.8"), (1.5, 1.8, "now")])
         self.assertEqual(heard, total)
 
+    def test_an_ip_address_whisper_splits_into_pieces_is_still_heard(self):
+        heard, total = self.heard("like 192.0.2.1.", [(0, 0.3, "like"), (0.3, 0.8, "192"), (0.8, 1.0, " .0"),
+                                                      (1.0, 1.2, " .2"), (1.2, 1.5, " .1.")])
+        self.assertEqual(heard, total)
+
+    def test_an_extra_octet_is_caught(self):
+        heard, total = self.heard("like 8.8.8.8 now", [(0, 0.3, "like"), (0.3, 1.5, "8.8.8.8.8"), (1.5, 1.8, "now")])
+        self.assertLess(heard, total)
+
     def test_a_garbled_ip_address_costs_one_word_per_digit(self):
         heard, total = self.heard("type 142.250.179.174 every time",
                                   [(0, 0.3, "type"), (0.3, 1.0, "142.250"), (1.0, 1.3, "every"), (1.3, 1.6, "time")])
