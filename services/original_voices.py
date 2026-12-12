@@ -6,7 +6,9 @@ services/voice_prep.py turns that recording into a few short, clean reference cl
 private_refs/<key>/manifest.json. Both folders are gitignored: the voice actors agreed to the use
 of their voices in this project, not to publishing the recordings (docs/DECISIONS.md, D48).
 
-    clips       3-12 s of the character alone, best first, each with its Whisper transcript
+    references  the best clips joined into ~25 s references, best first, each with its exact transcript;
+                cloning tries them in turn
+    clips       the 3-12 s pieces they are made of
     centroid    the average ECAPA embedding of the character's speech
     threshold   a cloned take must be at least this similar to the centroid; the 5th percentile of
                 held-out real segments, each compared with the centroid of the others
@@ -22,7 +24,11 @@ import numpy as np
 
 from config.settings import settings
 
-MANIFEST_VERSION = 1
+MANIFEST_VERSION = 2
+
+
+class MissingRecordings(RuntimeError):
+    """A character has no usable recordings, and the voice source says to use only recordings."""
 
 
 @dataclass(frozen=True)
@@ -36,7 +42,7 @@ class ReferenceClip:
 @dataclass(frozen=True)
 class VoiceManifest:
     voice: str
-    clips: List[ReferenceClip]
+    clips: List[ReferenceClip]      # the references cloning tries, best first
     centroid: np.ndarray
     threshold: float
     speech_minutes: float
@@ -68,14 +74,16 @@ def load_manifest(voice: str) -> Optional[VoiceManifest]:
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
     folder = os.path.dirname(path)
+    if data.get("version") != MANIFEST_VERSION:
+        return None
     clips = [ReferenceClip(os.path.join(folder, clip["file"]), clip["text"], clip["seconds"], clip["sha256"])
-             for clip in data["clips"]]
-    if data.get("version") != MANIFEST_VERSION or not clips:
+             for clip in data["references"]]
+    if not clips:
         return None
     return VoiceManifest(voice=voice, clips=clips, centroid=np.load(os.path.join(folder, data["centroid"])),
                          threshold=float(data["threshold"]), speech_minutes=float(data["speech_minutes"]))
 
 
 def needing_preparation(voices: List[str]) -> List[str]:
-    """Characters that have a recording but no prepared manifest yet."""
-    return [voice for voice in voices if has_recording(voice) and not os.path.isfile(manifest_path(voice))]
+    """Characters that have a recording but no current manifest yet."""
+    return [voice for voice in voices if has_recording(voice) and load_manifest(voice) is None]

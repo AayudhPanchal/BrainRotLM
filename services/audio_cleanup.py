@@ -173,15 +173,19 @@ def artifact_level(audio: np.ndarray, sr: int, words: Sequence,
     return worst - speech_db
 
 
-def clean_reference(audio: np.ndarray, sr: int, head: float = 0.25, tail: float = 0.7) -> np.ndarray:
+def clean_reference(audio: np.ndarray, sr: int, head: float = 0.25, tail: float = 0.7,
+                    denoise: bool = True) -> np.ndarray:
     """Prepare a reference clip for voice cloning.
 
-    1. Denoise (stronger than per-line: the clip is long and has real pauses).
+    1. Denoise (stronger than per-line: the clip is long and has real pauses). Off for a person's
+       recording: its texture is part of the voice the clone should copy.
     2. Fade the edges and pad with silence. The clone *continues* from the end
        of the reference, so a clip that stops mid-word (Dwight's ends on
        "chande-") makes every generated line start with a stray fragment.
     """
-    audio = reduce_noise(high_pass(audio, sr), sr, reduction_db=20.0, noise_percentile=10.0)
+    audio = high_pass(audio, sr)
+    if denoise:
+        audio = reduce_noise(audio, sr, reduction_db=20.0, noise_percentile=10.0)
     fade = int(sr * 0.03)
     if len(audio) > 2 * fade:
         ramp = np.linspace(0.0, 1.0, fade, dtype=np.float32)
