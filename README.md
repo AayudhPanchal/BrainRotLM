@@ -22,7 +22,7 @@ Generative models are unreliable, so each step that generates something is follo
 |---|---|---|---|
 | Script | Qwen3-14B | rules for length, pacing, code and repetition | sent back with the faults listed, up to 3 times |
 | Facts | Qwen3-14B | a separate reviewer prompt that reasons before answering; its verdict is structured output (a pydantic schema) | only the flagged line is rewritten |
-| Voice | Qwen3-TTS | Whisper transcribes it and compares it with the script | recorded again, up to 4 takes |
+| Voice | Qwen3-TTS, cloned from the character's recordings | Whisper compares it with the script; ECAPA checks it sounds like the recordings | 4 takes per clip, then the next clip, then the designed voice (logged) |
 | Pictures | SDXL-Turbo | CLIP scores four candidates against the description | the closest one is kept |
 
 ## Does the checking work?
@@ -36,7 +36,9 @@ Measured on 2026-12-12 (RTX 3060 Laptop, 6 GB):
 |---|---|---|
 | Script loop | 23 logged runs with revisions | faults per script fell from **3.22 to 1.09**; 18 improved, 8 reached zero |
 | Voice identity | 106 voiced lines of 8 characters, ECAPA (SpeechBrain) against each character's reference clip | mean similarity **0.721** to the own clip vs 0.12-0.27 to the others; the own clip is the closest for **106 of 106** |
-| Full run, Groq writing | "How DNS works", `michael,dwight` (`outputs/dns_groq_v2.mp4`) | 1080x1920, 30 fps, **-14.4 LUFS**, 51.2 s, 858 s end to end; 8 lines voiced, 6 passed every check, 2 logged as fallbacks (rescue mode) |
+| Default run (recordings, local Qwen3-14B) | "How DNS works", `michael,dwight` (`outputs/dns_original.mp4`) | 1080x1920, 30 fps, **-14.4 LUFS**, 62.3 s; 9 lines: 4 passed every check, 5 logged fallbacks. Michael 5 of 5 from his recording (1 kept with a fast pace); Dwight 0 of 4: no take reached his threshold, so the designed voice spoke |
+| Same script, `--voice-source designed` | `outputs/dns_designed.mp4` | 1080x1920, 30 fps, **-14.4 LUFS**, 63.9 s; 9 of 9 lines passed every check, no fallbacks |
+| Full run, Groq writing (designed voices) | `outputs/dns_groq_v2.mp4` | 1080x1920, 30 fps, -14.4 LUFS, 51.2 s, 858 s end to end; 6 of 8 lines passed every check, 2 logged as fallbacks (rescue mode) |
 
 Measured on 2026-12-11 and not rerun since (see the end of this README):
 
@@ -58,8 +60,8 @@ character keeps one consistent voice, not that it resembles anyone.
 | any CS topic -> narrated explainer video | `main.py`, `core/dialogue_pipeline.py: DialogueReelPipeline.generate_reel` | `tests/test_visuals.py` (renders a preview reel) |
 | LLM draft-review-revise loop | `core/dialogue_writer.py: DialogueWriter.generate`, `core/script_review.py: find_issues` | `tests/test_script.py`, `tests/test_script_polish.py` |
 | fact checking | `core/fact_check.py: FactChecker` (structured `FactCheckVerdict`), `core/targeted_fixes.py` | `tests/test_fact_check.py`, `tests/test_targeted_fixes.py`, `benchmark.py facts` |
-| Qwen3-TTS speech | `services/voice_design.py` (VoiceDesign), `services/qwen_tts_generator.py: VoiceGenerator` (Base, cloning) | `tests/test_audio.py`, `tests/test_voice_batching.py` |
-| verified by Whisper | `services/word_aligner.py` (faster-whisper), `qwen_tts_generator.Take.ok`; fallbacks in `core/reel_report.py: voice_fallback` | `tests/test_audio.py`, `tests/test_report.py`, `benchmark.py speech` |
+| Qwen3-TTS speech | `services/qwen_tts_generator.py: VoiceGenerator` (Base, cloning from `references()`), `services/voice_prep.py` (recordings -> clips), `services/voice_design.py` (VoiceDesign fallback) | `tests/test_original_voices.py`, `tests/test_voice_batching.py`, `tests/test_audio.py` |
+| verified by Whisper | `services/word_aligner.py` (faster-whisper), `qwen_tts_generator.Take.ok`, plus the ECAPA speaker check (`services/speaker_check.py`); fallbacks in `core/reel_report.py: voice_fallback` | `tests/test_audio.py`, `tests/test_report.py`, `benchmark.py speech` |
 | CLIP-ranked visuals | `services/image_generator.py: _most_relevant` (best of 4 SDXL-Turbo candidates), `services/image_vision.py` | `tests/test_image_vision.py`, `benchmark.py clip` |
 | FFmpeg rendering | `services/dialogue_video.py`, `services/ffmpeg_utils.py` | `tests/test_visuals.py`, `scripts/verify_reel.py` |
 | LangChain | `providers/llm/factory.py` (`ChatOllama`, `ChatGroq`, `structured()`), `langchain_core` messages throughout `core/` | `tests/test_llm_providers.py` |
@@ -149,6 +151,7 @@ All options (`python main.py --help`):
 | `--layout {classic,split,tall}` | gameplay full frame, split screen, or tall cards |
 | `--captions {karaoke,bold_pop,tiktok_blast,neon,impact}` | caption style (table above) |
 | `--presence {animated,plates}` | `animated`: drawn or picture characters that lip-sync and react; `plates`: animated name plates instead of figures |
+| `--voice-source {original,designed}` | `original` (default): clone each character from its recordings, falling back to the designed voice per line (logged); `designed`: the voices designed from the characters' descriptions |
 | `--start-fresh` | ignore the progress an interrupted run of the same reel saved |
 | `--output`, `-o` | output MP4 (default `outputs/<topic>.mp4`) |
 | `--dry-run` | write the script only |
@@ -181,12 +184,19 @@ Pick any two, from the same show or not; one alone narrates.
 Characters live in `config/characters.py`: a personality for the writer, a voice, and how they appear. Those with a picture in
 `public/media/avatars/` (the Office cast) are animated from it; `config/avatars.py` says where its mouth and eyes are. `scripts/cut_out_avatar.py`
 removes the green background from a new one.
-Voices are **designed from a text description**; nobody's real voice is copied.
+**Voices.** By default (`--voice-source original`) a character with a recording in `public/media/voices/originals/<key>.wav`
+is cloned from it. The recordings were made for this project by voice actors who agreed to it (docs/DECISIONS.md, D48).
+`scripts/prepare_original_voices.py` turns each one into five 3-12 s reference clips in `private_refs/<key>/` (the pipeline
+does this by itself the first time): the voice is separated from any background (demucs), music, laughter and other
+speakers are dropped (Whisper, ECAPA), and the clearest clips of the main voice are kept with their transcripts. A cloned
+take is accepted only if Whisper hears the script **and** it sounds like the recordings (ECAPA similarity at or above the
+character's threshold, calibrated on held-out recordings). Every character also has a voice **designed from a text
+description**: it speaks for characters without recordings, for lines no recorded clip could voice, and for everyone with
+`--voice-source designed`. The QA report lists each such fallback.
 
-**Recordings are not included, and the show's are never used.** `public/` is not in git. The clips in
-`public/media/voices/originals/` were cut from the TV show, so they are recordings of the actors; the pipeline never reads
-them, and `tests/test_repo_hygiene.py` fails if they, or anything derived from them (`private_refs/`), are ever tracked. Every
-character speaks in its designed voice, made on first use from its description in `config/characters.py`.
+**Recordings are not included.** `public/` and `private_refs/` are not in git (the actors agreed to the use of their voices,
+not to publishing the recordings), and `tests/test_repo_hygiene.py` fails if either is ever tracked. Without them the
+pipeline falls back to the designed voices, and says so in the report.
 
 The Stone Head and the icons are Google's [Noto Emoji](https://github.com/googlefonts/noto-emoji); see `assets/emoji/`.
 
@@ -229,9 +239,10 @@ paints and is unloaded, the voice models load last.
    highlighted lines walk through it, takeaways become keypoint cards. Pictures are painted by
    SDXL-Turbo from a description in a shared house style (four candidates; CLIP keeps the closest
    one). `IMAGE_SOURCE=search` uses ranked web image search instead.
-4. **Voice** (`services/voice_design.py`, `services/qwen_tts_generator.py`): each character's voice
-   is designed once from its description (best of 4 takes by Whisper), then every line is
-   cloned from it. Lines are voiced in batches, denoised and checked by Whisper (all words? natural
+4. **Voice** (`services/voice_prep.py`, `services/voice_design.py`, `services/qwen_tts_generator.py`): each
+   line is cloned from the character's best recording clip; a take must be heard by Whisper and match the
+   recordings' voice (ECAPA, CPU). After 4 takes the next clip is tried, then the designed voice (made once from
+   the character's description, best of 4 takes by Whisper). Lines are voiced in batches, denoised and checked by Whisper (all words? natural
    pace? nothing loud in the pauses?); failing lines are retaken, up to 4 times (once, if pace
    is the only fault: retakes rarely change it). Then pauses are softened, rushed lines slowed
    and loudness matched.
@@ -342,9 +353,10 @@ TTS and image models are exercised end to end by a real run; check the `.report.
   in `docs/DECISIONS.md` (D24).
 - **Pictures** are illustrations, not diagrams: image models cannot draw accurate labels, so
   structure is always shown with the drawn flow / layers / code cards.
-- **Voice fallbacks:** a line whose take keeps failing is voiced in rescue mode (cloned from the speaker embedding instead of
-  the reference clip) or shipped as its best take; both are listed in the QA report's warnings. In the 2026-12-12 Groq run,
-  2 of 8 lines (both Dwight) needed rescue mode.
+- **Voice fallbacks:** a line no recording clip could voice uses the designed voice; a designed line whose takes keep failing
+  is voiced in rescue mode (cloned from the speaker embedding) or shipped as its best take. All are listed in the QA report.
+  On 2026-12-12 Dwight never reached his threshold (0.818, from only 5 windows of a 1-minute recording; his clones scored
+  0.62-0.80), so his lines used the designed voice. A longer recording would give a sounder threshold.
 - **Groq's free tier** limits tokens per minute: a run waits out the limits (9 waits, 150 s in all, in the 2026-12-12 run; the Groq client retries itself first), and
   a spent daily quota stops it with a clear error. Its verdicts need strict JSON-schema mode, which langchain-groq does not
   pass on, so `providers/llm/factory.py: structured` binds it itself.

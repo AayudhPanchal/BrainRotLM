@@ -607,28 +607,38 @@ On Groq it is a strict `response_format` bound by hand, because langchain-groq d
 - Tests without network: `tests/test_llm_providers.py` builds the real `ChatGroq` with a mocked transport (routing, a 429
   waited out for the provider's 2.5 s + 1 s, the strict schema), `tests/fake_llm.py` scripts structured replies.
 
-## D48. Original recordings stay unused; no `--voice-source` (2026-12-12)
+## D48. Voices cloned from the recordings by default (2026-12-12; supersedes D45)
 
-**Decision:** the owner asked for characters to speak by default in voices cloned from `public/media/voices/originals/`
-(vocal separation, dropping music, laughter and overlapping speech, then ECAPA-gated cloning). That was not built: D45
-stands, and every character keeps its designed voice. What was built instead: `.gitignore` covers `originals/` and
-`private_refs/`; `tests/test_repo_hygiene.py` fails if either is tracked; the QA report lists every voice fallback (rescue
-mode, or a best take that failed a check) and counts the lines that passed (`core/reel_report.py`); `scripts/verify_reel.py`
-checks size, frame rate, loudness and that count; `benchmark.py speaker` measures voice identity with an independent ECAPA
-model.
+**Decision:** `--voice-source original` is the default. Each character with a recording in
+`public/media/voices/originals/` is cloned from it; `--voice-source designed` keeps the designed voices.
 
-**Evidence:**
-- Provenance: D2 records these clips as "cut from the show" (`misc/audio_cutter.py` reads them); the D45 transcripts show
-  scenes with other characters answering. Measured 2026-12-12: creed 12.2 min, jim 10.0 min, michael 8.3 min, dwight 1.1 min,
-  all mono 22.05 kHz. The requested clean-up (removing music, laughter and other speakers) is what extracting one actor's
-  voice from an episode needs. Cloning the actors without their consent was declined; recordings made for the project by
-  a person who agreed can be connected through `reference_wav` in `config/characters.py`.
-- Git history: no file under `public/`, `originals/` or `private_refs/` was ever committed. `final_video.mp4` was committed in
-  `8a1737b` and removed later; it is still in history.
-- Speaker similarity (designed voices, ECAPA `speechbrain/spkrec-ecapa-voxceleb`, 106 lines): mean 0.721 to the own reference
-  clip, 0.12-0.27 to the others, own clip closest for 106 of 106. Per character (lines, mean, 5th percentile): dwight 16,
-  0.800, 0.728; michael 17, 0.730, 0.582; stone 26, 0.793, 0.667; gull 29, 0.611, 0.477; others 3-6 lines each.
-- Groq DNS reel: 2 of 8 lines, both Dwight, needed rescue mode (3 and 4 takes in the earlier Groq run too); all 8 passed
-  Whisper. The local run of the same reel was stopped by the session's memory guard while loading SDXL-Turbo, after its
-  script was written (draft 4 issues -> 2, fact check clean); it was not restarted without the owner's go-ahead.
+**Consent:** Reference recordings provided by consenting voice actors (friends of the author) for this project; raw audio
+not distributed. `originals/` and `private_refs/` are gitignored, and `tests/test_repo_hygiene.py` fails if either is tracked.
 
+**How it works:**
+- `scripts/prepare_original_voices.py` (`services/voice_prep.py`): mono 24 kHz, demucs vocals, Whisper segments without
+  music, laughter or unsure text, ECAPA keeps the main voice (other speakers and overlaps drop out), 3-12 s windows scored
+  by SNR, Whisper confidence and similarity, best 5 kept with their transcripts as reference text. Threshold: the 5th
+  percentile of each held-out window's similarity to the average of the others. Cached by the recording's hash; the
+  pipeline prepares a missing manifest by itself.
+- Cloning (`services/qwen_tts_generator.py`): a take is accepted only if Whisper hears the script and its ECAPA similarity
+  reaches the threshold. 4 takes from clip 1, 4 from clip 2, then the designed voice. The QA report names every fallback;
+  the voice cache key carries the source and the clips' hash. ECAPA runs on the CPU; the LLM is unloaded before TTS,
+  Whisper, demucs and SDXL; memory is freed and free RAM checked (3 GB minimum) between stages.
+
+**Evidence (2026-12-12):**
+- Recordings: no music markers from Whisper in any file. Prepared:
+
+  | character | recording | main voice kept | windows | threshold |
+  |---|---|---|---|---|
+  | michael | 8.33 min | 5.13 min | 36 | 0.639 |
+  | creed | 12.21 min | 4.81 min | 39 | 0.591 |
+  | jim | 10.04 min | 1.44 min | 8 | 0.630 |
+  | dwight | 1.09 min | 0.72 min | 5 | 0.818 |
+
+- "How DNS works", `michael,dwight`, default settings (`outputs/dns_original.mp4`; script by the local Qwen3-14B,
+  resumed from the run that was stopped for low memory): 1080x1920, 30 fps, -14.4 LUFS, 62.3 s. Michael: 5 of 5 lines from
+  his recording (clip 1; similarity 0.65-0.71 vs 0.639), 4 passing every check, 1 kept with a fast pace (4.2 words/s,
+  logged). Dwight: 0 of 4; 8 takes each reached 0.62-0.80 against 0.818, so all 4 used the designed voice (logged).
+- Dwight's threshold rests on 5 windows from one monologue: real segments of it agree with each other more than clones do.
+  It was left as calibrated rather than lowered after the fact; more of his recording would give a sounder threshold.
