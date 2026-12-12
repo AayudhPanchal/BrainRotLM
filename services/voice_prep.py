@@ -49,14 +49,16 @@ REFERENCE_SECONDS = 25.0
 REFERENCE_GAP = 0.35            # silence between the clips of a reference
 CLEAN_RECORDING_SNR_DB = 15.0   # above this (median), clips are cut from the recording, not the vocals stem
 WHISPER_MODEL = "small"         # base misheard reference words ("Should a burn..."), and cloning follows the text
-EDGE_PAD = 0.12                 # seconds kept before the first word and after the last
+EDGE_PAD = 0.12                 # seconds kept before the first word and after the last (never into a neighbour)
+REFERENCE_LEVEL_DB = -26.0      # every clip and reference part is levelled to this speech RMS: the recordings peak
+                                # ~24 dB above their speech, so -26 keeps every peak under -1 dBFS, unlimited
 SAME_SPEAKER_DISTANCE = 0.65        # cosine distance at which two segments count as different voices
 THRESHOLD_PERCENTILE = 5
 SCORE_WEIGHTS = {"similarity": 0.4, "snr": 0.3, "confidence": 0.3}
 _NOT_SPEECH = re.compile(r"♪|\[[^\]]*\]|\([^)]*\)|\b(?:ha){2,}\b|\bmusic\b|\blaugh", re.I)
 SETTINGS_ID = json.dumps([MANIFEST_VERSION, MIN_SECONDS, MAX_SECONDS, MAX_GAP, REFERENCE_CLIPS, REFERENCES,
                           REFERENCE_SECONDS, CLEAN_RECORDING_SNR_DB, WHISPER_MODEL, EDGE_PAD,
-                          SAME_SPEAKER_DISTANCE, THRESHOLD_PERCENTILE, SCORE_WEIGHTS, REFERENCE_SPANS, SPAN_END_SLACK])
+                          SAME_SPEAKER_DISTANCE, THRESHOLD_PERCENTILE, SCORE_WEIGHTS, REFERENCE_SPANS, SPAN_END_SLACK, REFERENCE_LEVEL_DB])
 
 
 @dataclass
@@ -118,8 +120,8 @@ def prepare(voice: str) -> Optional[str]:
     encoder = SpeakerEncoder()
     for segment in segments:
         segment.embedding = encoder.embed(_cut(vocals, segment.start, segment.end), SAMPLE_RATE)
-    span = REFERENCE_SPANS.get(voice)
-    voice_segments = main_voice(segments, span)
+    spans = REFERENCE_SPANS.get(voice, [])
+    voice_segments = main_voice(segments, spans)
     dropped["other_speakers"] = len(segments) - len(voice_segments)
 
     windows = join_into_windows(voice_segments)
@@ -136,9 +138,9 @@ def prepare(voice: str) -> Optional[str]:
         window.similarity = similarity(window.embedding, average)
     chosen = best_windows(windows, REFERENCE_CLIPS)
     clean = float(np.median([w.snr_db for w in windows])) >= CLEAN_RECORDING_SNR_DB
-    chosen_span = span_reference(words, span) if span else None
-    _write(voice, out_path, digest, mix if clean else vocals, chosen, average, threshold, held_out, chosen_span,
-           clip_audio="recording" if clean else "vocals stem", reference_span=list(span) if span else None,
+    chosen_spans = [span_reference(words, span) for span in spans]
+    _write(voice, out_path, digest, mix if clean else vocals, chosen, average, threshold, held_out, chosen_spans,
+           clip_audio="recording" if clean else "vocals stem", reference_spans=[list(span) for span in spans],
            speech_minutes=sum(s.seconds for s in voice_segments) / 60, source_minutes=len(mix) / SAMPLE_RATE / 60,
            dropped=dropped, windows=len(windows))
     memory_guard.free_memory()
@@ -197,9 +199,9 @@ def transcribe(vocals: np.ndarray):
     return kept, dropped, every_word
 
 
-def main_voice(segments: List[Segment], span: Optional[Tuple[float, float]] = None) -> List[Segment]:
+def main_voice(segments: List[Segment], spans: List[Tuple[float, float]] = ()) -> List[Segment]:
     """The segments spoken by the character: the cluster of speaker embeddings that the owner's reference
-    span falls in, or without a span the voice heard most. Other characters answering, and segments where
+    spans fall in, or without spans the voice heard most. Other characters answering, and segments where
     voices overlap, fall into other clusters."""
     if len(segments) < 2:
         return list(segments)
@@ -208,7 +210,7 @@ def main_voice(segments: List[Segment], span: Optional[Tuple[float, float]] = No
     labels = fcluster(linkage(np.stack([s.embedding for s in segments]), method="average", metric="cosine"),
                       t=SAME_SPEAKER_DISTANCE, criterion="distance")
     in_span = [label for segment, label in zip(segments, labels)
-               if span and segment.start < span[1] and segment.end > span[0]]
+               if any(segment.start < end and segment.end > start for start, end in spans)]
     character = np.bincount(in_span).argmax() if in_span else np.bincount(labels).argmax()
     return [segment for segment, label in zip(segments, labels) if label == character]
 
@@ -224,7 +226,11 @@ def span_reference(words: List[Tuple[float, float, str]], span: Tuple[float, flo
     else:
         last = max(i for i, w in enumerate(inside) if w[1] <= end + 0.5)
     chosen = inside[:last + 1]
-    return max(0.0, chosen[0][0] - EDGE_PAD), chosen[-1][1] + EDGE_PAD, " ".join(w[2] for w in chosen)
+    before = [w for w in words if w[1] <= chosen[0][0]]
+    after = [w for w in words if w[0] >= chosen[-1][1]]
+    cut_start = max(0.0, chosen[0][0] - EDGE_PAD, before[-1][1] + 0.02 if before else 0.0)
+    cut_end = min(chosen[-1][1] + EDGE_PAD, after[0][0] - 0.02 if after else float("inf"))
+    return cut_start, cut_end, " ".join(w[2] for w in chosen)
 
 
 def join_into_windows(segments: List[Segment]) -> List[Window]:
@@ -312,15 +318,16 @@ def _is_current(path: str, digest: str) -> bool:
     return data.get("source_sha256") == digest and data.get("settings") == SETTINGS_ID
 
 
-def _write(voice, out_path, digest, source, chosen, average, threshold, held_out, span=None, **stats) -> None:
+def _write(voice, out_path, digest, source, chosen, average, threshold, held_out, spans=(), **stats) -> None:
     """Clips, references and the manifest. `source` is what the clips are cut from (recording or vocals);
-    `span` (start, end, text), the owner's choice, becomes the only reference when given."""
+    `spans` [(start, end, text)], the owner's choice, are joined into the only reference when given."""
     folder = os.path.dirname(out_path)
     os.makedirs(folder, exist_ok=True)
     clips, pieces = [], {}
     for rank, window in enumerate(chosen, start=1):
         name = f"clip_{rank}.wav"
-        pieces[id(window)] = _cut(source, max(0.0, window.start - EDGE_PAD), window.end + EDGE_PAD)
+        pieces[id(window)] = audio_cleanup.level_speech(
+            _cut(source, max(0.0, window.start - EDGE_PAD), window.end + EDGE_PAD), SAMPLE_RATE, REFERENCE_LEVEL_DB)
         sf.write(os.path.join(folder, name), audio_cleanup.clean_reference(pieces[id(window)], SAMPLE_RATE,
                                                                            denoise=False), SAMPLE_RATE)
         clips.append({"file": name, "text": window.text, "seconds": round(window.end - window.start, 2),
@@ -328,16 +335,18 @@ def _write(voice, out_path, digest, source, chosen, average, threshold, held_out
                       "whisper_confidence": round(window.confidence, 3), "similarity": round(window.similarity, 3),
                       "score": round(window.score, 3), "sha256": _sha256(os.path.join(folder, name))})
     references = []
-    if span:
-        start, end, text = span
-        audio = _cut(source, start, end)
+    gap = np.zeros(int(REFERENCE_GAP * SAMPLE_RATE), np.float32)
+    if spans:
+        parts = [audio_cleanup.level_speech(_cut(source, start, end), SAMPLE_RATE, REFERENCE_LEVEL_DB)
+                 for start, end, _ in spans]          # each part levelled, so joined parts match too
+        audio = np.concatenate([piece for part in parts for piece in (part, gap)][:-1])
         sf.write(os.path.join(folder, "reference_1.wav"), audio_cleanup.clean_reference(audio, SAMPLE_RATE,
                                                                                        denoise=False), SAMPLE_RATE)
-        references.append({"file": "reference_1.wav", "text": text, "seconds": round(end - start, 2),
-                           "span": [round(start, 2), round(end, 2)],
+        references.append({"file": "reference_1.wav", "text": " ".join(text for _, _, text in spans),
+                           "seconds": round(len(audio) / SAMPLE_RATE, 2),
+                           "spans": [[round(start, 2), round(end, 2)] for start, end, _ in spans],
                            "sha256": _sha256(os.path.join(folder, "reference_1.wav"))})
-    gap = np.zeros(int(REFERENCE_GAP * SAMPLE_RATE), np.float32)
-    for number, group in enumerate([] if span else group_into_references(chosen), start=1):
+    for number, group in enumerate([] if spans else group_into_references(chosen), start=1):
         name = f"reference_{number}.wav"
         audio = np.concatenate([part for window in group for part in (pieces[id(window)], gap)][:-1])
         sf.write(os.path.join(folder, name), audio_cleanup.clean_reference(audio, SAMPLE_RATE, denoise=False),

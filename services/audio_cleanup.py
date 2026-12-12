@@ -132,13 +132,32 @@ def match_loudness(audio: np.ndarray, sr: int, words: Sequence, target_db: float
     """Scale so the *speech* (not the silence) sits at target_db RMS, then soft-limit peaks."""
     mask = _speech_mask(len(audio), sr, words, pad=0.0)
     speech = audio[mask] if mask.any() else audio
-    gain = _db_to_gain(target_db - _rms_db(speech))
-    out = audio * gain
-    # Soft limiter: linear below 0.7, smoothly saturating above (no hard clipping).
-    knee = 0.7
+    return _soft_limit(audio * _db_to_gain(target_db - _rms_db(speech)))
+
+
+def speech_level_db(audio: np.ndarray, sr: int, floor_db: float = 35.0) -> float:
+    """RMS of the speech alone: 20 ms frames within `floor_db` of the loudest frame (pauses don't count)."""
+    frame = max(1, int(sr * 0.02))
+    n = len(audio) // frame
+    if n == 0:
+        return _rms_db(audio)
+    rms = np.sqrt(np.mean(audio[: n * frame].reshape(n, frame) ** 2, axis=1) + 1e-12)
+    loud = rms >= rms.max() * _db_to_gain(-floor_db)
+    return float(20 * np.log10(np.sqrt(np.mean(rms[loud] ** 2)) + 1e-12))
+
+
+def level_speech(audio: np.ndarray, sr: int, target_db: float = -20.0) -> np.ndarray:
+    """`audio` with its speech at `target_db` RMS, whatever level it was recorded at; peaks soft-limited.
+    Reference clips are levelled this way so no character's reference is much louder or quieter than another's."""
+    return _soft_limit(audio * _db_to_gain(target_db - speech_level_db(audio, sr)))
+
+
+def _soft_limit(out: np.ndarray, knee: float = 0.7) -> np.ndarray:
+    """Linear below `knee`, smoothly saturating above (no hard clipping)."""
+    out = np.array(out, dtype=np.float32)
     over = np.abs(out) > knee
     out[over] = np.sign(out[over]) * (knee + (1 - knee) * np.tanh((np.abs(out[over]) - knee) / (1 - knee)))
-    return out.astype(np.float32)
+    return out
 
 
 def artifact_level(audio: np.ndarray, sr: int, words: Sequence,

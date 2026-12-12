@@ -210,7 +210,7 @@ class ReferenceSelectionTests(unittest.TestCase):
     def test_the_span_says_which_voice_is_the_character(self):
         a, b = np.array([1.0, 0.0, 0.0]), np.array([0.0, 1.0, 0.0])
         segments = [self.segment(0, 2, b), self.segment(3, 5, b)] + [self.segment(10 + i, 11 + i, a) for i in range(4)]
-        kept = voice_prep.main_voice(segments, span=(0.0, 6.0))      # the owner points at the less frequent voice
+        kept = voice_prep.main_voice(segments, [(0.0, 6.0)])      # the owner points at the less frequent voice
         self.assertEqual([s.start for s in kept], [0, 3])
 
     def test_clips_join_into_references_of_about_25_seconds(self):
