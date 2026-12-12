@@ -17,7 +17,7 @@ from typing import Dict, List, Tuple
 REFERENCE_SPANS: Dict[str, List[Tuple[float, float]]] = {
     "michael": [(434.6, 452.5)],                    # "what is it like being single? ... the quickest results." (no "Yeah")
     "dwight": [(16.6, 43.5)],                       # "In the morning, the cops come ... I go to Berlin."
-    "creed": [(590.0, 609.5)],                      # "I've been caught several times ... a sock filled with nickels"
+    "creed": [(215.9, 231.5), (162.5, 169.4), (468.4, 476.6)],   # chairs and cults, bankruptcy, mung beans
     "jim": [(65.4, 90.2), (225.5, 235.1)],          # Secret Santa teapot, then "Big Tuna"
 }
 SPAN_END_SLACK = 3.0            # the end may move this far to finish a sentence
