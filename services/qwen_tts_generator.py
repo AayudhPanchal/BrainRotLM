@@ -58,11 +58,12 @@ SAMPLING_TIERS = {            # temperature, top_p
     "normal": (0.85, 0.90),
     "lively": (0.95, 0.95),
 }
-# Cloning a person's recording: less randomness keeps the takes closer to the recorded voice.
+# Cloning a person's recording: a little calmer than designed voices keeps the takes close to the
+# recorded voice; the owner approved the voices at 0.60-0.72 and asked for more expression, hence these.
 ORIGINAL_SAMPLING_TIERS = {   # temperature, top_p
-    "calm":   (0.60, 0.85),
-    "normal": (0.65, 0.85),
-    "lively": (0.72, 0.88),
+    "calm":   (0.68, 0.88),
+    "normal": (0.76, 0.90),
+    "lively": (0.86, 0.93),
 }
 # emotion -> (sampling tier, pause before the line when the speaker changes, s)
 EMOTION_PROFILES = {
