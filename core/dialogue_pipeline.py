@@ -14,7 +14,7 @@ Models run one at a time on the GPU: the LLM is unloaded before the voice models
 import logging
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import List, Optional, Tuple
 
 from config.reel_style import DEFAULT_CAPTIONS, DEFAULT_LAYOUT, DEFAULT_PRESENCE
@@ -27,6 +27,7 @@ from core.reel_job import ReelJob
 from core.reel_report import StageTimer, write_report
 from providers.llm.factory import release_llm
 from services.memory_guard import free_memory, require_free_ram
+from services.spoken_numbers import say_numbers
 from core.script_review import ScriptRequirements
 
 log = logging.getLogger(__name__)
@@ -364,18 +365,21 @@ class DialogueReelPipeline:
         return self.write_script(topic, cast or DEFAULT_CAST, duration)
 
     def _voice_track(self, script: DialogueScript, preview: bool):
+        """The dialogue track. Numbers are voiced as words (cards keep their digits), so the
+        captions show what is said and the speech check hears every digit."""
         audio_path = os.path.join(settings.TEMP_DIR, "dialogue.wav")
+        lines = [replace(line, text=say_numbers(line.text)) for line in script.lines]
         if preview:
             from services.dialogue_audio import silent_preview
             log.warning("Step 3/4: PREVIEW - skipping TTS, estimating timings")
-            return silent_preview(script.lines, audio_path)
+            return silent_preview(lines, audio_path)
         log.info("Step 3/4: voicing the dialogue")
         if self.voice_source == "original":
             self._prepare_recordings(script.cast)
         else:
             from services.voice_design import ensure_voices
             ensure_voices(script.cast)
-        return self.voice.generate_dialogue(script.lines, audio_path)
+        return self.voice.generate_dialogue(lines, audio_path)
 
     @staticmethod
     def _prepare_recordings(cast: List[str]) -> None:

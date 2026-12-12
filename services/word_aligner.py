@@ -209,9 +209,25 @@ def _merge_digit_groups(whisper_words):
     return merged
 
 
+def _numbers_as_words(whisper_words):
+    """Whisper writes numbers as digits ("8.8.8.8"); lines are voiced with numbers as words
+    (services/spoken_numbers.py). Read the digits the same way, each word sharing the number's time."""
+    from services.spoken_numbers import say_numbers
+
+    expanded = []
+    for start, end, word in whisper_words:
+        if not re.search(r"\d", word):
+            expanded.append((start, end, word))
+            continue
+        parts = say_numbers(word.strip()).split()
+        for (part_start, part_end), part in zip(_spread(parts, start, end), parts):
+            expanded.append((part_start, part_end, part))
+    return expanded
+
+
 def _match_heard_words(words: List[str], whisper_words) -> Tuple[List[Optional[Span]], int]:
     """Timings for script words Whisper heard (None where it skipped them), and how many it heard."""
-    whisper_words = _merge_digit_groups(whisper_words)
+    whisper_words = _numbers_as_words(_merge_digit_groups(whisper_words))
     script = _spoken_numbers([normalize(w) for w in words])
     transcript = [normalize(w[2]) for w in whisper_words]
     times: List[Optional[Span]] = [None] * len(words)
