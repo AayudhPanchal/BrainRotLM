@@ -1,7 +1,7 @@
 """
 Topic -> two-character explainer reel.
 
-    1. Script             the writers' room (core/writers_room) or the classic writer (core/dialogue_writer.py)
+    1. Script             the room SCRIPT_WRITER names (core/writers_room), or the classic writer (core/dialogue_writer.py),
                           writes a speaker/emotion-tagged conversation + visual cues
        Scene plan         each line becomes a directed beat: gestures, reactions, framing, sound
     2. VoiceGenerator     each line voiced in its character's designed voice, stitched, word-timed
@@ -16,13 +16,13 @@ import logging
 import os
 import re
 from dataclasses import dataclass, replace
-from typing import List, Optional, Tuple
+from typing import List, Optional, Tuple, Union
 
 from config.reel_style import DEFAULT_CAPTIONS, DEFAULT_LAYOUT, DEFAULT_PRESENCE
 from config.settings import settings
 from config.characters import DEFAULT_CAST, character, check_cast_size
 from core.dialogue_writer import DialogueWriter
-from core.writers_room import WritersRoom
+from core.writers_room import SmallRoom, WritersRoom
 from core.scene_plan import SILENT_BEAT_SECONDS, SPOKEN_WORDS_PER_SECOND, is_silent_beat, plan_scenes, save_plan
 from core.script_model import MAX_DIAGRAM_STEPS, DialogueLine, DialogueScript, parse_line_numbers
 from core.reel_job import ReelJob
@@ -91,7 +91,7 @@ class DialogueReelPipeline:
         self.reuse_voices = reuse_voices   # reuse cached line audio when text/voice/emotion are unchanged
         self.voice_source = voice_source or settings.VOICE_SOURCE     # "original" recordings or "designed" voices
         self._writer: Optional[DialogueWriter] = None
-        self._room: Optional[WritersRoom] = None
+        self._room: Optional[Union[WritersRoom, SmallRoom]] = None
         self._voice = None
         self._images = None
         self._painter = None
@@ -106,10 +106,12 @@ class DialogueReelPipeline:
         return self._writer
 
     @property
-    def room(self) -> WritersRoom:
+    def room(self) -> Union[WritersRoom, SmallRoom]:
+        """The room SCRIPT_WRITER names."""
         if self._room is None:
             writer, reviewer = self._writer_and_reviewer()
-            self._room = WritersRoom(writer, reviewer_llm=reviewer)
+            room = SmallRoom if settings.SCRIPT_WRITER == "small_room" else WritersRoom
+            self._room = room(writer, reviewer_llm=reviewer)
         return self._room
 
     @staticmethod
@@ -193,7 +195,7 @@ class DialogueReelPipeline:
         return script
 
     def _write_new_script(self, topic: str, cast: List[str], req: ScriptRequirements, job: ReelJob) -> DialogueScript:
-        if settings.SCRIPT_WRITER == "writers_room":
+        if settings.SCRIPT_WRITER != "classic":
             return self.room.write(topic, cast, req, progress_file=job.room_progress)
         draft = job.saved_draft()
         if draft:

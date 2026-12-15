@@ -27,10 +27,12 @@ LINE_FIX_REQUEST = """\
 A reviewer found a problem in one line of this reel's script.
 
 Topic: {topic}
+The line before it: {before}
 The line ({speaker}): {text}
+The line after it: {after}
 Problem: {problem}
 
-Rewrite ONLY this line so it is correct, still sounds exactly like {name}
+Rewrite ONLY this line so it is correct, fits between its neighbours, still sounds exactly like {name}
 ({persona}), and is about as long ({words} words, at most {max_words}).
 Output only the new spoken line: no name label, no quotes, no tags."""
 
@@ -88,6 +90,7 @@ class TargetedFixer:
         member = CHARACTERS.get(line.speaker)
         request = LINE_FIX_REQUEST.format(
             topic=script.topic, speaker=line.speaker, text=line.text, problem=flag.problem,
+            before=_spoken_at(script, index - 1), after=_spoken_at(script, index + 1),
             name=member.name if member else line.speaker, persona=member.persona if member else "",
             words=len(line.text.split()), max_words=MAX_LINE_WORDS)
         answer = self._ask(request)
@@ -121,3 +124,10 @@ class TargetedFixer:
             log.warning(f"  fix request failed ({e})")
             return None
 
+
+def _spoken_at(script: DialogueScript, index: int) -> str:
+    """A neighbouring line as the request shows it; the script may start or end there."""
+    if not 0 <= index < len(script.lines):
+        return "(none)"
+    line = script.lines[index]
+    return f"{line.speaker}: {line.text}"

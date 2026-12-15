@@ -304,11 +304,19 @@ class ReviewTests(unittest.TestCase):
     def test_borrowed_catchphrase(self):
         script = DialogueScript("T", ["michael", "dwight"], "T",
                                 [DialogueLine("michael", "excited", "Is it magic?"),
-                                 DialogueLine("dwight", "deadpan", "That's what she said."),
-                                 DialogueLine("michael", "proud", "That's what she said!")])
+                                 DialogueLine("dwight", "deadpan", "I am Beyoncé, always."),
+                                 DialogueLine("michael", "proud", "I am Beyoncé, always.")])
         issues = [i for i in find_issues(script, self.REQ) if "catchphrase" in i]
         self.assertEqual(len(issues), 1)
         self.assertTrue(issues[0].startswith("Line 2: Dwight says Michael's"))
+
+    def test_a_worn_out_joke_is_flagged_whoever_says_it(self):
+        script = DialogueScript("T", ["michael", "dwight"], "T",
+                                [DialogueLine("michael", "proud", "Easy in, easy out. That’s what she said!"),
+                                 DialogueLine("dwight", "deadpan", "She said nothing.")])
+        issues = [i for i in find_issues(script, self.REQ) if "stock joke" in i]
+        self.assertEqual(len(issues), 1)
+        self.assertTrue(issues[0].startswith("Line 1"))
 
 
 if __name__ == "__main__":

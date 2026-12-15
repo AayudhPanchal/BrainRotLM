@@ -1,6 +1,7 @@
 """
 The last touches every script gets before it is voiced, whichever writer wrote it.
 
+    tidy_cards              both of the next two, until every card is needed and none stays up too long
     without_unwanted_code   code the topic does not need, or too big for a phone, is dropped
     fill_visual_gaps        a stretch of lines under one card gets a card of its own
     ensure_opening_visual   something is on screen from the first frame
@@ -21,6 +22,7 @@ from providers.llm.retry import invoke_with_retry
 log = logging.getLogger(__name__)
 
 VISUAL_ATTEMPTS = 3
+GAP_FILL_PASSES = 2     # each pass halves every stretch that plays under one card
 
 VISUAL_GAP_REQUEST = """\
 These lines of the script all play under one on-screen card, which is too long
@@ -32,6 +34,17 @@ Write ONE new VISUAL tag to show while they are spoken: what the viewer should
 see to understand them. Prefer type="icons", "flow", "layers" or "keypoint" (drawn, always
 correct); use type="image" only for an analogy. Same VISUAL rules as before.
 Output only the VISUAL tag."""
+
+
+def tidy_cards(llm: BaseChatModel, script: DialogueScript, req: ScriptRequirements,
+               system_prompt: str) -> DialogueScript:
+    """The script without code it should not show, and with a new card wherever one stays up too long."""
+    script = without_unwanted_code(script, req)
+    for _ in range(GAP_FILL_PASSES):
+        if not script.visual_gaps(MAX_LINES_PER_VISUAL):
+            break
+        script = fill_visual_gaps(llm, script, system_prompt)
+    return script
 
 
 def without_unwanted_code(script: DialogueScript, req: ScriptRequirements) -> DialogueScript:

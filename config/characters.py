@@ -180,9 +180,8 @@ MICHAEL = Character(
         "is the world's best boss and the funniest man alive. Desperate to be liked, "
         "confidently wrong, mispronounces and misuses big words, turns every idea "
         "into a story about himself, Jan, Toby (whom he hates), his World's Best Boss "
-        "mug or his screenplay Threat Level Midnight. Says \"that's what she said\" "
-        "at the worst moment, gets hyped way too fast, then sincerely moved when he "
-        "finally gets it, and claims he knew it all along."
+        "mug or his screenplay Threat Level Midnight. Gets hyped way too fast, then "
+        "sincerely moved when he finally gets it, and claims he knew it all along."
     ),
     color="4FC3F7",
     voice=VoiceSpec(
@@ -206,7 +205,7 @@ MICHAEL = Character(
         shirt=(238, 242, 248), jacket=(40, 52, 82), tie=(42, 92, 170),
         eye_color=(84, 60, 38), head_width=0.98, head_height=1.06,
     ),
-    catchphrases=["That's what she said!", "I am Beyoncé, always.", "No, God, no, God please no!"],
+    catchphrases=["I am Beyoncé, always.", "No, God, no, God please no!"],
 )
 
 DWIGHT = Character(

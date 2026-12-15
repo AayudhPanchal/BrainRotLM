@@ -46,22 +46,26 @@ class FactSheet(BaseModel):
         return "\n".join(f"FACT {number}: {fact.claim}" for number, fact in enumerate(self.facts, 1))
 
 
+FACT_SHEET_RULES = """\
+Write the fact sheet the script will be built on: {min_facts} to {max_facts} short claims, each
+specific and true ("your photo is copied onto three machines, so one can catch fire and you keep
+it", not "computers work together"). Together they cover what it is, what happens step by step and
+why, one surprising true number, and one mistake people make. Give each claim the number of the
+search result that supports it, or 0 if none does. Never invent a number: a number that no result
+gives must be one you are certain of."""
+
+CODE_ON_SCREEN_RULE = """\
+Also say whether a viewer would expect to SEE real source code, a query or a terminal command: yes
+for programming, algorithms, coding interviews, SQL or command-line tools; no for how a product,
+technology, AI model, natural process or everyday thing works."""
+
 REQUEST = """\
 You are researching a short explainer reel for complete beginners. Topic: {topic}
 
 Search results:
 {results}
 
-Write the fact sheet the script will be built on: {min_facts} to {max_facts} short claims, each
-specific and true ("your photo is copied onto three machines, so one can catch fire and you keep
-it", not "computers work together"). Together they cover what it is, what happens step by step and
-why, one surprising true number, and one mistake people make. Give each claim the number of the
-search result that supports it, or 0 if none does. Never invent a number: a number that no result
-gives must be one you are certain of.
-
-Also say whether a viewer would expect to SEE real source code, a query or a terminal command: yes
-for programming, algorithms, coding interviews, SQL or command-line tools; no for how a product,
-technology, AI model, natural process or everyday thing works."""
+""" + FACT_SHEET_RULES + "\n\n" + CODE_ON_SCREEN_RULE
 
 NO_RESULTS = "(none: the search was unavailable, so use your own knowledge and give every claim source 0)"
 
@@ -102,20 +106,20 @@ class Researcher:
 
     def research(self, topic: str) -> Tuple[List[Source], FactSheet]:
         sources = self.search(topic)
-        request = REQUEST.format(topic=topic, results=_numbered_sources(sources),
+        request = REQUEST.format(topic=topic, results=numbered_sources(sources),
                                  min_facts=MIN_FACTS, max_facts=MAX_FACTS)
         sheet = invoke_with_retry(structured(self.llm, FactSheet), [HumanMessage(content=request)])
-        _log_sheet(sheet, sources)
+        log_sheet(sheet, sources)
         return sources, sheet
 
 
-def _numbered_sources(sources: List[Source]) -> str:
+def numbered_sources(sources: List[Source]) -> str:
     if not sources:
         return NO_RESULTS
     return "\n".join(f"[{number}] {source.title}\n    {source.extract}" for number, source in enumerate(sources, 1))
 
 
-def _log_sheet(sheet: FactSheet, sources: List[Source]) -> None:
+def log_sheet(sheet: FactSheet, sources: List[Source]) -> None:
     log.info(f"Fact sheet: {len(sheet.facts)} facts; code on screen: {'yes' if sheet.code_on_screen else 'no'}")
     unsourced = 0
     for number, fact in enumerate(sheet.facts, 1):

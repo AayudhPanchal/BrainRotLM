@@ -14,9 +14,9 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
-from config.characters import CHARACTERS
 from core.fact_check import says_it_is_fine
 from core.script_model import DialogueScript, numbered_for_review
+from core.writers_room.cast_notes import asker_rule, personas
 from core.writers_room.research import FactSheet
 from providers.llm.factory import structured
 from providers.llm.retry import invoke_with_retry
@@ -87,7 +87,7 @@ class Critic:
 
     def review(self, script: DialogueScript, sheet: FactSheet) -> Critique:
         """The notes on `script`; none, with a warning, if the model is unavailable."""
-        system = SYSTEM.format(cast=_personas(script.cast), asker_rule=_asker_rule(script.cast), max_notes=MAX_NOTES)
+        system = SYSTEM.format(cast=personas(script.cast), asker_rule=asker_rule(script.cast), max_notes=MAX_NOTES)
         request = REQUEST.format(topic=script.topic, facts=sheet.numbered(), script=numbered_for_review(script))
         try:
             critique = invoke_with_retry(structured(self.llm, Critique),
@@ -100,14 +100,3 @@ class Critic:
         for note in notes:
             log.info(f"  - {note.as_flag()}")
         return Critique(notes=notes)
-
-
-def _personas(cast: List[str]) -> str:
-    return "\n".join(f"- {CHARACTERS[key].persona}" for key in cast)
-
-
-def _asker_rule(cast: List[str]) -> str:
-    if len(cast) == 1:
-        return ""
-    return (f"{CHARACTERS[cast[0]].name} is the ASKER (lines marked ASKER): their wrong guesses are "
-            f"deliberate. Note one only if nobody corrects it.")

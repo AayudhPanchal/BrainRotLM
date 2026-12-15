@@ -61,6 +61,7 @@ def find_issues(script: DialogueScript, req: ScriptRequirements) -> List[str]:
     issues += _quiet_cast(script)
     issues += borrowed_catchphrases(script)
     issues += _filler_catchphrases(script)
+    issues += _worn_out_jokes(script)
     issues += _vague_explanations(script)
     if req.generated_images:
         issues += _unpaintable_pictures(script)
@@ -79,6 +80,16 @@ def _filler_catchphrases(script: DialogueScript) -> List[str]:
         return []
     return [f"Lines {bare} are only a catchphrase, which is filler; replace each with a joke or reaction "
             f"that answers the line before it."]
+
+
+WORN_OUT_JOKES = ("that's what she said",)     # in 7 of ablation A1's 24 scripts; the owner rated all 7 a 1
+
+
+def _worn_out_jokes(script: DialogueScript) -> List[str]:
+    """Stock jokes nobody in the cast may use, whoever's they were."""
+    return [f'Line {i + 1} uses the stock joke "{joke}"; replace it with a joke about this topic.'
+            for i, line in enumerate(script.lines) for joke in WORN_OUT_JOKES
+            if _contains(_words(line.text), _words(joke))]
 
 
 VAGUE_PHRASES = ("complex system", "learns patterns", "learn patterns", "pattern machine", "works its magic",

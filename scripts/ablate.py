@@ -48,6 +48,7 @@ sys.path.insert(0, ROOT)
 TOPICS_FILE = os.path.join("docs", "ablations", "topics.txt")
 PROVIDERS = {"groq": {"LLM_PROVIDER": "groq"}, "local": {"LLM_PROVIDER": "ollama"}}
 
+ROOMS = ("writers_room", "small_room")      # the writers that search the web for their facts
 SAMPLING_OF_THE_14B = {"OLLAMA_TOP_P": "0.8", "OLLAMA_TOP_K": "20", "OLLAMA_REPEAT_PENALTY": "1.05"}
 
 STUDIES: Dict[str, Dict[str, Dict[str, str]]] = {
@@ -55,7 +56,12 @@ STUDIES: Dict[str, Dict[str, Dict[str, str]]] = {
         "classic": {"SCRIPT_WRITER": "classic"},
         "writers_room": {"SCRIPT_WRITER": "writers_room"},
     },
-    # A2-A5 run on the writer A1 keeps (SCRIPT_WRITER in .env); the first setting of each is today's.
+    # Does the room need five roles? The small room has three, and builds the plan on one running joke.
+    "a6_small_room": {
+        "writers_room": {"SCRIPT_WRITER": "writers_room"},
+        "small_room": {"SCRIPT_WRITER": "small_room"},
+    },
+    # A2-A5 run on the writer A6 keeps (SCRIPT_WRITER in .env); the first setting of each is today's.
     "a2_words_per_line": {
         "13": {"WORDS_PER_LINE": "13"},
         "10": {"WORDS_PER_LINE": "10"},
@@ -146,11 +152,11 @@ def run_order(study: Study) -> List[tuple]:
 
 
 def needs_internet(study: Study, setting: str) -> bool:
-    """Groq is in the cloud, and the writers' room searches the web for its facts."""
+    """Groq is in the cloud, and both rooms search the web for their facts."""
     from config.settings import settings
 
     writer = study.settings[setting].get("SCRIPT_WRITER", settings.SCRIPT_WRITER)
-    return study.provider == "groq" or writer == "writers_room"
+    return study.provider == "groq" or writer in ROOMS
 
 
 def wait_for_internet() -> None:
@@ -167,7 +173,7 @@ def wait_for_internet() -> None:
 
 
 def forget_scripts_written_offline(study: Study, setting: str, path: str) -> None:
-    """A writers' room script whose research could not search the web is not the room being tested:
+    """A room's script whose research could not search the web is not the room being tested:
     mark it failed, so the next attempt writes it again."""
     rows = load_rows(path)
     if not rows or not needs_internet(study, setting):
@@ -234,7 +240,7 @@ def unsourced_share(row: dict) -> Optional[float]:
         found = _UNSOURCED.search(warning)
         if found:
             return int(found.group(1)) / int(found.group(2))
-    return 0.0 if row.get("writer") == "writers_room" else None
+    return 0.0 if row.get("writer") in ROOMS else None
 
 
 def measures(row: dict) -> Dict[str, Optional[float]]:

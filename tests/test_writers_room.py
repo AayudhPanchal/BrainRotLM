@@ -11,7 +11,7 @@ from core.script_review import ScriptRequirements
 from core.writers_room import RoomState, WritersRoom
 from core.writers_room.critic import Critique, Note
 from core.writers_room.outline import Beat, Outline, OutlineReview, BeatNote, Outliner
-from core.writers_room.research import NO_RESULTS, Fact, FactSheet, Source, _numbered_sources, pages, search_web
+from core.writers_room.research import NO_RESULTS, Fact, FactSheet, Source, numbered_sources, pages, search_web
 from core.writers_room.room import beats_for
 from tests.fake_llm import ScriptedLLM
 from tests.test_script import CAST, make_script
@@ -131,7 +131,7 @@ class PlanningTests(unittest.TestCase):
     def test_without_search_results_the_model_is_told_to_use_its_own_knowledge(self):
         with mock.patch("ddgs.DDGS", side_effect=OSError("offline")):
             self.assertEqual(search_web("Hash maps"), [])
-        self.assertEqual(_numbered_sources([]), NO_RESULTS)
+        self.assertEqual(numbered_sources([]), NO_RESULTS)
 
 
 if __name__ == "__main__":

@@ -58,7 +58,7 @@ character keeps one consistent voice, not that it resembles anyone.
 | Claim | Where it happens | Tested by |
 |---|---|---|
 | any CS topic -> narrated explainer video | `main.py`, `core/dialogue_pipeline.py: DialogueReelPipeline.generate_reel` | `tests/test_visuals.py` (renders a preview reel) |
-| LLM writers' room (LangGraph) | `core/writers_room/room.py: WritersRoom` (research, outline, write, rules, critique, edit), `core/script_review.py: find_issues`; the classic writer is `core/dialogue_writer.py` (`SCRIPT_WRITER=classic`) | `tests/test_writers_room.py`, `tests/test_script.py`, `tests/test_script_polish.py` |
+| LLM writers' room (LangGraph) | `core/writers_room/room.py: WritersRoom` (research, outline, write, rules, critique, edit), `core/script_review.py: find_issues`; the three-role room is `core/writers_room/small_room.py` (`SCRIPT_WRITER=small_room`); the classic writer is `core/dialogue_writer.py` (`SCRIPT_WRITER=classic`) | `tests/test_writers_room.py`, `tests/test_small_room.py`, `tests/test_script.py`, `tests/test_script_polish.py` |
 | fact checking | `core/fact_check.py: FactChecker` (structured `FactCheckVerdict`), `core/targeted_fixes.py` | `tests/test_fact_check.py`, `tests/test_targeted_fixes.py`, `benchmark.py facts` |
 | Qwen3-TTS speech | `services/qwen_tts_generator.py: VoiceGenerator` (Base, cloning from `references()`), `services/voice_prep.py` (recordings -> clips), `services/voice_design.py` (VoiceDesign fallback) | `tests/test_original_voices.py`, `tests/test_voice_batching.py`, `tests/test_audio.py` |
 | verified by Whisper | `services/word_aligner.py` (faster-whisper), `qwen_tts_generator.Take.ok`, plus the ECAPA speaker check (`services/speaker_check.py`); fallbacks in `core/reel_report.py: voice_fallback` | `tests/test_audio.py`, `tests/test_report.py`, `benchmark.py speech` |
@@ -227,6 +227,8 @@ paints and is unloaded, the voice models load last.
    character and funny; an Editor rewrites only the noted lines, kept unless the Critic then finds
    more that must be fixed. The state is saved after every step, so an interrupted run continues.
    It was kept over the classic writer below by ablation A1 ([docs/ABLATIONS.md](docs/ABLATIONS.md)).
+   A smaller version with three roles (`core/writers_room/small_room.py`, `SCRIPT_WRITER=small_room`: Planner, Writer,
+   Fact checker) builds the plan on one running joke; ablation A6 will compare the two.
 2. **The classic writer** (`core/dialogue_writer.py`, `SCRIPT_WRITER=classic`; lost ablation A1, to be removed).
    **Review & revise** (`core/script_review.py`, `core/fact_check.py`): deterministic checks for
    length, visual pacing, invalid code, missing highlight lines and monotone delivery, then an
@@ -292,7 +294,8 @@ config/
   ollama/qwen3.Modelfile    chat template for importing a Qwen3 GGUF into Ollama
 core/
   dialogue_pipeline.py      orchestrates write → plan → cards → voice → animate → render; generate_video()
-  writers_room/             Researcher, Outliner, Writer, Critic/Editor as a LangGraph workflow (the default writer)
+  writers_room/             room.py: Researcher, Outliner, Writer, Critic/Editor as a LangGraph workflow (the default);
+                            small_room.py: Planner, Writer, Fact checker
   dialogue_writer.py        the classic writer: draft/review/revise loop, fact check, punch-up
   writer_prompt.py          the writer's brief and tag format, shared by both writers
   script_finishing.py       last touches every script gets: code trimmed, card gaps filled, opening card
@@ -365,7 +368,7 @@ the same topics, twice each, with blind ratings by the owner. The method, the pl
 |---|---|---|
 | `SCRIPT_WRITER` | `writers_room` | A1: scripts make more sense (3.5 against 2.67 out of 5, 12 scripts each); a narrow lead, and neither writer is funny yet (1.17 each) |
 
-Still to run: words per line (A2), the writer's and reviewers' temperatures (A3), a writer that thinks before answering
+Still to run: five roles against three (A6), words per line (A2), the writer's and reviewers' temperatures (A3), a writer that thinks before answering
 (A4) and the 8B model against the 14B (A5).
 
 ## Limitations

@@ -13,12 +13,16 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage
 from pydantic import BaseModel, Field
 
-from config.characters import CHARACTERS
+from core.script_review import ScriptRequirements
+from core.writers_room.cast_notes import personas, roles
 from core.writers_room.research import FactSheet
 from providers.llm.factory import structured
 from providers.llm.retry import invoke_with_retry
 
 log = logging.getLogger(__name__)
+
+LINES_PER_BEAT = 2      # a question and its answer
+MIN_BEATS = 3
 
 
 class Beat(BaseModel):
@@ -99,7 +103,7 @@ class Outliner:
 
     def outline(self, topic: str, cast: List[str], sheet: FactSheet, beats: int) -> Outline:
         """A checked outline: planned once, and planned again if the check finds problems."""
-        request = PLAN_REQUEST.format(beats=beats, topic=topic, cast=_personas(cast), roles=_roles(cast),
+        request = PLAN_REQUEST.format(beats=beats, topic=topic, cast=personas(cast), roles=roles(cast),
                                       facts=sheet.numbered())
         outline = self._ask(Outline, request)
         log.info(f"Outline:\n{outline.as_text()}")
@@ -117,13 +121,7 @@ class Outliner:
         return invoke_with_retry(structured(self.llm, schema), [HumanMessage(content=request)])
 
 
-def _personas(cast: List[str]) -> str:
-    return "\n".join(f"- {CHARACTERS[key].persona}" for key in cast)
-
-
-def _roles(cast: List[str]) -> str:
-    asker = CHARACTERS[cast[0]].name
-    if len(cast) == 1:
-        return f"{asker} narrates alone, asking the viewer's questions aloud and answering them."
-    explainers = " and ".join(CHARACTERS[key].name for key in cast[1:])
-    return f"{asker} asks; {explainers} explains."
+def beats_for(req: ScriptRequirements) -> int:
+    """How many beats fill the script's line budget."""
+    middle_lines = (req.min_lines + req.max_lines) / 2
+    return max(MIN_BEATS, round(middle_lines / LINES_PER_BEAT))

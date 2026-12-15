@@ -702,3 +702,32 @@ Michael asking.
 default cast already had this order; only the evaluation's rotating cast swapped them, in 8 of A1's 24 scripts. Scripts
 made from here on are therefore not directly comparable with A1's on those topics. An explicit `--cast dwight,michael`
 still does what it says.
+
+## D52. A small room with three roles, to be compared with the five-role room (2026-12-15)
+
+**Decision:** `SCRIPT_WRITER=small_room` (`core/writers_room/small_room.py`) writes a script with a Planner (facts, the
+asker's one misunderstanding and the beats, in one call), a Writer (a draft and at most one revision) and a Fact checker.
+The five-role room stays the default until ablation A6 compares them.
+
+**Why, from the logs of A1's 12 room scripts (`qwen3:14b`):**
+- The outline check found no problem in 13 of 13 checks.
+- The first revision cut the rule problems from 67 to 35 in total; only 3 of the 19 second and third revisions cut them
+  further, at about 5 minutes per script.
+- The Critic left no note on 10 scripts and one note on each of the other two. It never called a line flat, though the
+  owner rated 11 of the 12 a 1 for funny. The common fact check found 7 problems in the scripts it had passed.
+- All 12 scripts ended over the limit of 122 words (123 to 214).
+
+**What is different besides the number of roles:**
+- The joke is part of the plan. Every beat is a wrong guess that follows from one misunderstanding, and its correction
+  teaches the fact. The five-role Outliner plans "no jokes", and its Writer follows that plan beat by beat.
+- The word limit is split over the beats, and the Writer is told the limit of each line.
+- The Fact checker judges facts only, and never the asker's lines, which are wrong on purpose.
+
+**Changed for every writer:** "that's what she said" is out of Michael's persona and signature lines, and the hard rules
+flag it from anyone (it was in 7 of A1's 24 scripts, all rated 1 for funny). A flagged line is now rewritten with the lines
+before and after it in view. Because of both, A6 writes the five-role room's scripts again instead of reusing A1's.
+
+**Evidence so far:** two scripts on Groq (`gpt-oss-120b`), 102 and 107 words, 1 rule problem left in each, 79 and 145 s
+including rate-limit waits. The first lost the running joke after its first line; making the wrong guess a required
+field of every beat fixed that in the second ("How DNS works": a delivery truck from the first line to the last). Not yet run
+on `qwen3:14b`, and not rated. Tests: `tests/test_small_room.py`.

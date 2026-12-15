@@ -23,6 +23,7 @@ the code also gets a decision in [DECISIONS.md](DECISIONS.md).
 | Study | Question | Settings compared |
 |---|---|---|
 | A1 | Does the writers' room write better scripts than the classic writer? | `SCRIPT_WRITER=classic` vs `writers_room` |
+| A6 | Does the room need five roles? | `SCRIPT_WRITER=writers_room` vs `small_room` (Planner, Writer, Fact checker; D52) |
 | A2 | How long should a line be? `WORDS_PER_LINE = 13` was never measured | `WORDS_PER_LINE` 13 / 10 / 16 |
 | A3a | Is the writer's temperature 0.8 too high? | `SCRIPT_TEMPERATURE` 0.8 / 0.7 (Qwen3's advice without thinking) |
 | A3b | Is the reviewers' 0.2 too low for thinking mode? | `REVIEW_TEMPERATURE` 0.2 / 0.6 (Qwen3's advice with thinking) |
@@ -44,7 +45,7 @@ returned broken JSON (2026-12-14, 17:41-18:19), which is what the card warns of.
 `OLLAMA_REPEAT_PENALTY` now pin them; unset, each model keeps its own. A5 pins both models to the 14B's values, so
 only the size differs.
 
-A1 runs first: A2-A5 are run on whichever writer it keeps. Groq's free tier allowed only about five scripts a day
+A1 ran first and kept the writers' room. A6 runs next, and A2-A5 on whichever room it keeps. Groq's free tier allowed only about five scripts a day
 (2026-12-14), so a Groq screen of many settings takes days; A1 is settled by its local run, which covers both settings.
 
 ## Results
