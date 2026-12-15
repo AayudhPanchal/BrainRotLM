@@ -27,7 +27,8 @@ def _settings(**overrides):
     values = dict(LLM_PROVIDER="ollama", GROQ_API_KEY="test-key", GROQ_MODEL_NAME="openai/gpt-oss-120b",
                   OLLAMA_BASE_URL="http://localhost:11434", OLLAMA_MODEL_NAME="qwen3:14b",
                   OLLAMA_CONTEXT_TOKENS=12288, OLLAMA_MAX_REPLY_TOKENS=4096, OLLAMA_KEEP_ALIVE="10m",
-                  SCRIPT_TEMPERATURE=0.8)
+                  OLLAMA_TOP_P=None, OLLAMA_TOP_K=None, OLLAMA_REPEAT_PENALTY=None,
+                  SCRIPT_TEMPERATURE=0.8, THINKING_REPLY_TOKENS=8192)
     values.update(overrides)
     return patch.object(factory, "settings", type("Settings", (), values)())
 
@@ -50,6 +51,14 @@ class RoutingTests(unittest.TestCase):
         self.assertIsInstance(writer, ChatOllama)
         self.assertEqual((writer.model, writer.reasoning), ("qwen3:14b", False))
         self.assertEqual((reviewer.reasoning, reviewer.temperature), (True, 0.2))
+
+    def test_sampling_is_the_models_own_unless_pinned(self):
+        with _settings():
+            own = factory.chat_model()
+        with _settings(OLLAMA_TOP_P=0.8, OLLAMA_TOP_K=20, OLLAMA_REPEAT_PENALTY=1.05):
+            pinned = factory.chat_model(thinking=True)
+        self.assertEqual((own.top_p, own.top_k, own.repeat_penalty), (None, None, None))
+        self.assertEqual((pinned.top_p, pinned.top_k, pinned.repeat_penalty, pinned.num_predict), (0.8, 20, 1.05, 8192))
 
     def test_groq_when_configured(self):
         with _settings(LLM_PROVIDER="groq"):

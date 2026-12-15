@@ -17,7 +17,7 @@ from typing import List, Literal
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
-from core.script_model import DialogueScript
+from core.script_model import DialogueScript, numbered_for_review
 from providers.llm.factory import structured
 from providers.llm.retry import invoke_with_retry
 
@@ -71,32 +71,6 @@ class FactCheckVerdict(BaseModel):
     findings: List[FactFinding] = Field(default_factory=list)
 
 
-def _numbered(script: DialogueScript) -> str:
-    """Spoken lines (the asker's marked), then on-screen text as its own numbered section.
-    Pictures are illustrations of analogies, not claims, so only their caption is checked."""
-    asker = script.cast[0] if len(script.cast) > 1 else None
-    rows = ["SPOKEN LINES:"]
-    for i, line in enumerate(script.lines):
-        role = " (ASKER)" if line.speaker == asker else ""
-        rows.append(f"LINE {i + 1} {line.speaker}{role}: {line.text}")
-    rows += ["", "ON-SCREEN TEXT (cards, captions, code):"]
-    for k, v in enumerate(script.visuals, 1):
-        if v.kind == "highlight" or (v.kind == "image" and not v.caption):
-            continue
-        if v.kind == "flow":
-            text = f"{v.caption}: " + " -> ".join(v.content.splitlines())
-        elif v.kind == "layers":
-            text = f"{v.caption} (top to bottom): " + " / ".join(v.content.splitlines())
-        elif v.kind == "image":
-            text = f"caption of an illustration: {v.caption}"
-        elif v.kind == "code":
-            rows.append(f"VISUAL {k} [code, {v.lang}, shown at line {v.line_index + 1}]:\n```\n{v.content}\n```")
-            continue
-        else:
-            text = v.content
-        rows.append(f"VISUAL {k} [{v.kind}, shown at line {v.line_index + 1}]: " + text.replace("\n", " | "))
-    return "\n".join(rows)
-
 
 # Reviewers sometimes list things only to say they are fine; those are not findings.
 _NOT_A_PROBLEM = re.compile(
@@ -104,9 +78,14 @@ _NOT_A_PROBLEM = re.compile(
     r"|\bis a joke\b|\bcould be more precise\b", re.I)
 
 
+def says_it_is_fine(text: str) -> bool:
+    """Whether a reviewer's "correction" only says the item is fine."""
+    return bool(_NOT_A_PROBLEM.search(text))
+
+
 def real_problems(verdict: FactCheckVerdict) -> List[str]:
     """The verdict's findings as editor's notes, without those that only say an item is fine."""
-    return [finding.as_note() for finding in verdict.findings if not _NOT_A_PROBLEM.search(finding.correct)]
+    return [finding.as_note() for finding in verdict.findings if not says_it_is_fine(finding.correct)]
 
 
 class FactChecker:
@@ -129,6 +108,6 @@ class FactChecker:
     def find_problems(self, script: DialogueScript) -> List[str]:
         verdict = invoke_with_retry(structured(self.llm, FactCheckVerdict), [
             SystemMessage(content=SYSTEM.format(asker=script.cast[0] if len(script.cast) > 1 else "nobody")),
-            HumanMessage(content=REQUEST.format(topic=script.topic, script=_numbered(script))),
+            HumanMessage(content=REQUEST.format(topic=script.topic, script=numbered_for_review(script))),
         ])
         return real_problems(verdict)

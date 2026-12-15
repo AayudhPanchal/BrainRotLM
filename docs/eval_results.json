@@ -1,0 +1,97 @@
+[
+  {
+    "topic": "Binary search",
+    "cast": "michael+dwight",
+    "llm": "qwen3:14b",
+    "ok": true,
+    "seconds": 1273,
+    "lines": 7,
+    "words": 128,
+    "visuals": 4,
+    "issues_per_stage": [
+      5,
+      4
+    ],
+    "structure_issues_left": [
+      "128 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 38 spoken words (~14 s); add another VISUAL inside that stretch.",
+      "Michael (the asker) speaks 66% of the words; keep it under 48% and let the explainer carry the content.",
+      "Picture \"A person holding a giant book, slicing it in half with a sword, then slicing the half again, and again, until only one page\" contains writing (page), which the image model cannot draw; describe objects, animals or people doing something instead.",
+      "Picture \"A book being sliced in half again and again, with each half smaller than the last, until only one page remains\" contains writing (page), which the image model cannot draw; describe objects, animals or people doing something instead."
+    ],
+    "facts_unresolved": [],
+    "warnings": [],
+    "script": [
+      "michael: Binary search? Like splitting a problem into two halves? Like my screenplay Threat Level Midnight?",
+      "dwight: No, Michael. It's a search method that halves the options each time. Think of a phone book.",
+      "michael: So you check the middle? Like if I'm looking for 'Smith' and it's 'Jones,' I discard the first half like I do with Jan's emails!",
+      "dwight: Exactly. Each step cuts the possible options in half, making it super efficient.",
+      "michael: Wait, so with a million items, it finds it in just 20 steps? That's like finding my mug in 20 seconds! That's what she said.",
+      "dwight: Yes. But only if the list is sorted. Otherwise, it's useless. Requires sorted data.",
+      "michael: Oh, so it's like searching for my World's Best Boss mug and my screenplay's plot! That's what she said."
+    ]
+  },
+  {
+    "topic": "How hash tables work",
+    "cast": "dwight+michael",
+    "llm": "qwen3:14b",
+    "ok": true,
+    "seconds": 1088,
+    "lines": 8,
+    "words": 120,
+    "visuals": 5,
+    "issues_per_stage": [
+      2,
+      1,
+      2
+    ],
+    "structure_issues_left": [
+      "Lines [8] repeat an earlier line; replace each with a new step, example or detail."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "Facts check out; using the best version with 1 minor issue(s) left."
+    ],
+    "script": [
+      "dwight: I thought hash tables were for making beet hash, not for... karate.",
+      "michael: No, it's like my World's Best Boss mug! You input 'Michael' and it gives you the number... 1-800-THAT-SHE-SAID.",
+      "dwight: So you hash the key, like turning \"apple\" into 42 to store its price?",
+      "michael: Exactly! But if two keys hash to the same index, we use chaining to store both.",
+      "michael: See? We calculate the index using the hash, then append to the list... like when Jan added her email to my contacts!",
+      "dwight: So hash tables are like beet hash, but with lists and indexes instead of beets?",
+      "michael: No! They're for fast lookups, not sorting. Use a list for that.",
+      "dwight: I thought hash tables were for making beet hash, not for......."
+    ]
+  },
+  {
+    "topic": "The TCP three-way handshake",
+    "cast": "dwight",
+    "llm": "qwen3:14b",
+    "ok": true,
+    "seconds": 848,
+    "lines": 9,
+    "words": 134,
+    "visuals": 6,
+    "issues_per_stage": [
+      2,
+      1,
+      0
+    ],
+    "structure_issues_left": [
+      "134 spoken words is too long; cut to at most 122."
+    ],
+    "facts_unresolved": [],
+    "warnings": [],
+    "script": [
+      "dwight: You think TCP just says \"hello\" and connects?",
+      "dwight: False. It needs three steps to make sure both sides are ready.",
+      "dwight: First, the client says \"I want to connect\" - that's the SYN.",
+      "dwight: The server replies, \"I'm ready - here's my sequence number\" - that's SYN-ACK.",
+      "dwight: Then the client says, 'Got it - I'm ready too' - that's the final ACK. Like when I finish my karate form and signal I'm prepared for the next move.",
+      "dwight: If it only took two steps, one side might not be ready and data could be lost.",
+      "dwight: Imagine sending a package to a house where no one is home - it just sits there.",
+      "dwight: The three-way handshake ensures both sides are listening before data starts flowing.",
+      "dwight: You're thinking, \"Why not just send data?\" - because you're not a protocol."
+    ]
+  }
+]

@@ -1,0 +1,226 @@
+[
+  {
+    "topic": "Binary search",
+    "cast": "michael+dwight",
+    "llm": "qwen3:14b",
+    "writer": "writers_room",
+    "ok": true,
+    "seconds": 1760,
+    "lines": 12,
+    "words": 179,
+    "visuals": 6,
+    "issues_per_stage": [
+      6,
+      3,
+      3,
+      3
+    ],
+    "structure_issues_left": [
+      "179 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 35 spoken words (~12 s); add another VISUAL inside that stretch.",
+      "Image caption \"Compare to middle\" just describes the picture; write what the viewer learns from it in 2-5 words."
+    ],
+    "facts_unresolved": [],
+    "warnings": [],
+    "script": [
+      "michael: What even is binary search?",
+      "dwight: Binary search is a method to find a target in a sorted list by repeatedly splitting the list in half. It only works if the data is sorted first.",
+      "michael: How does it actually find the target?",
+      "dwight: It compares the target to the middle element each time. If the target is smaller, it searches the left half; if larger, the right half.",
+      "michael: What happens after each comparison?",
+      "dwight: Each step cuts the number of elements to search in half. So after one step, you're left with half the original data.",
+      "michael: Why is this faster than other methods?",
+      "dwight: Because it runs in O of log n time. This means it scales efficiently even for huge datasets, like searching through millions of items quickly.",
+      "michael: How many steps would it take for 1,000 items?",
+      "dwight: At most 10 steps. Since each step halves the data, two to the power of ten equals 1,024, so 10 steps cover up to 1,000 elements.",
+      "michael: So binary search is just... splitting the problem in half every time?",
+      "dwight: That's an efficient way to find things."
+    ]
+  },
+  {
+    "topic": "How hash tables work",
+    "cast": "dwight+michael",
+    "llm": "qwen3:14b",
+    "writer": "writers_room",
+    "ok": true,
+    "seconds": 1815,
+    "lines": 11,
+    "words": 181,
+    "visuals": 6,
+    "issues_per_stage": [
+      5,
+      2,
+      2,
+      2
+    ],
+    "structure_issues_left": [
+      "181 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 40 spoken words (~14 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 8 facts have no source"
+    ],
+    "script": [
+      "dwight: What if I think a hash table is just a list where data is stored in order?",
+      "michael: A hash table is like a dictionary. It stores data as key-value pairs. For example, 'Dwight' maps to 'Schrute Farms'.",
+      "dwight: How does the hash table know where to put each key?",
+      "michael: It uses a hash function. A rule that turns any key into a number. Which becomes an index in an array. Like 'Dwight' might hash to index 5.",
+      "dwight: What happens if two different keys hash to the same index?",
+      "michael: That's a collision. Both 'Dwight' and 'Donna' might hash to index 5. The table needs a way to handle this so both values can coexist.",
+      "dwight: How does the hash table handle collisions?",
+      "michael: It uses methods like chaining. Adding a linked list to the slot. Or open addressing. Probing nearby slots.",
+      "dwight: Why does the hash function matter for performance?",
+      "michael: A strong hash function spreads keys evenly, reducing collisions. But even with a perfect hash function, collisions are inevitable. If there are more keys than slots - this is the pigeonhole principle.",
+      "michael: That's what she said."
+    ]
+  },
+  {
+    "topic": "The TCP three-way handshake",
+    "cast": "dwight",
+    "llm": "qwen3:14b",
+    "writer": "writers_room",
+    "ok": true,
+    "seconds": 1609,
+    "lines": 10,
+    "words": 154,
+    "visuals": 6,
+    "issues_per_stage": [
+      3,
+      3,
+      3,
+      2
+    ],
+    "structure_issues_left": [
+      "154 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 34 spoken words (~12 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 8 facts have no source"
+    ],
+    "script": [
+      "dwight: Why is it called a three-way handshake if it only needs two steps?",
+      "dwight: It takes three steps: SYN, SYN-ACK, and ACK. Both sides confirm the connection and agree on parameters. Fact 2 and 6.",
+      "dwight: The first step starts the connection. The server replies with SYN-ACK to confirm it's ready. The client finishes with ACK to confirm the connection.",
+      "dwight: Why do they need to agree on sequence numbers?",
+      "dwight: To make sure data arrives in order. If they don't agree, the receiver might get a jumble of packets. Fact 3 and 8.",
+      "dwight: How does this prevent data loss?",
+      "dwight: By syncing both sides before sending data. Otherwise, you'd send packets to a device that isn't ready. Fact 4 and 5.",
+      "dwight: How many packets are actually exchanged?",
+      "dwight: Exactly three: one from the client, two from the server. That's why it's called a three-way handshake. Fact 7.",
+      "dwight: It's a three-step process, not a two-step dance. The terminology is precise."
+    ]
+  },
+  {
+    "topic": "How HTTPS encryption works",
+    "cast": "michael+dwight",
+    "llm": "qwen3:14b",
+    "writer": "writers_room",
+    "ok": true,
+    "seconds": 1550,
+    "lines": 12,
+    "words": 214,
+    "visuals": 6,
+    "issues_per_stage": [
+      4,
+      2,
+      2,
+      3
+    ],
+    "structure_issues_left": [
+      "214 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 42 spoken words (~15 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [],
+    "warnings": [],
+    "script": [
+      "michael: So HTTPS is just a fancy way of saying 'this website is secure'? Like, is it a secret club?",
+      "dwight: No. HTTPS uses encryption to scramble data so intercepted packets appear as nonsensical characters. This prevents eavesdroppers from reading your information.",
+      "michael: But how do my browser and the website agree on the secret key to scramble and unscramble data?",
+      "dwight: They perform a TLS handshake - a quick process that happens in milliseconds. They agree on a shared secret key without sending it directly.",
+      "michael: Wait, so the key is like a password? How do they keep it safe?",
+      "dwight: Public keys encrypt data, while private keys stored only on the server decrypt it. This ensures only the intended recipient can read the data.",
+      "michael: What happens if the website's security certificate expires? Does it just... stop working?",
+      "dwight: Fact: If a certificate expires, browsers may block access. Fact: Using HTTP for internal URLs can also cause mixed-content warnings.",
+      "michael: Does HTTPS protect me from everything? Like, what if my own computer has malware?",
+      "dwight: HTTPS protects data in transit from eavesdropping, but it doesn't stop malware on your device.",
+      "michael: So I can't just trust the lock icon to keep me safe from everything?",
+      "dwight: Exactly. It's a shield, not a firewall. And you're not the only one who needs to be careful."
+    ]
+  },
+  {
+    "topic": "What is a deadlock",
+    "cast": "dwight+michael",
+    "llm": "qwen3:14b",
+    "writer": "writers_room",
+    "ok": true,
+    "seconds": 1353,
+    "lines": 11,
+    "words": 176,
+    "visuals": 6,
+    "issues_per_stage": [
+      5,
+      3,
+      3,
+      2
+    ],
+    "structure_issues_left": [
+      "176 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 36 spoken words (~13 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 6 facts have no source"
+    ],
+    "script": [
+      "dwight: What is a deadlock?",
+      "michael: It's when two tasks are waiting for each other to release a resource, like two processes holding a file and neither can move. It's not a real lock, it's a system problem.",
+      "dwight: How does a deadlock happen?",
+      "michael: Four conditions must be true at once: mutual exclusion, hold and wait, no preemption, and circular wait. All four together create the deadlock.",
+      "dwight: Can you give an example?",
+      "michael: Sure. Process A needs Resource 2, but Process B has it. Process B needs Resource 1, but Process A has it. They're both stuck waiting forever.",
+      "dwight: How do you fix a deadlock?",
+      "michael: You can cancel one of the processes. That breaks the loop, but it might lose work. It's like kicking someone out of a dance to get the music going again.",
+      "dwight: Why should I care about deadlocks?",
+      "michael: Because they can happen even on your phone! If two apps need the same resource, like the camera, they could freeze. Knowing this helps you avoid system crashes.",
+      "michael: So next time your phone freezes, maybe it's not just you."
+    ]
+  },
+  {
+    "topic": "How garbage collection works",
+    "cast": "dwight",
+    "llm": "qwen3:14b",
+    "writer": "writers_room",
+    "ok": true,
+    "seconds": 1173,
+    "lines": 11,
+    "words": 168,
+    "visuals": 5,
+    "issues_per_stage": [
+      4,
+      2
+    ],
+    "structure_issues_left": [
+      "168 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 48 spoken words (~17 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "3 of 8 facts have no source"
+    ],
+    "script": [
+      "dwight: Is garbage collection something I have to do manually, like deleting files?",
+      "dwight: No. Garbage collection is automatic. The JVM handles it without you needing to intervene. It reclaims memory from objects that are no longer reachable.",
+      "dwight: How does the system know which objects to collect?",
+      "dwight: The garbage collector identifies live objects by tracing references from GC Roots. These include variables in use, stack frames, and static fields.",
+      "dwight: What happens after the system finds unreachable objects?",
+      "dwight: The garbage collector marks them as 'dead' and then sweeps them away. This ensures memory is freed without disrupting the program's active processes.",
+      "dwight: When does garbage collection actually run?",
+      "dwight: Garbage collection runs automatically when memory is low. But this can cause noticeable pauses in applications.",
+      "dwight: How much memory can garbage collection actually free?",
+      "dwight: Surprisingly, up to 90 percent of memory in a Java app can be reclaimed during a single cycle. That's why efficient memory use is so important.",
+      "dwight: So if you're not careful, you might end up in a memory dumpster fire."
+    ]
+  }
+]

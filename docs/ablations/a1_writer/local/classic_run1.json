@@ -1,0 +1,216 @@
+[
+  {
+    "topic": "Binary search",
+    "cast": "michael+dwight",
+    "llm": "qwen3:14b",
+    "writer": "classic",
+    "ok": true,
+    "seconds": 1117,
+    "lines": 8,
+    "words": 140,
+    "visuals": 4,
+    "issues_per_stage": [
+      6,
+      5,
+      4
+    ],
+    "structure_issues_left": [
+      "140 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 48 spoken words (~17 s); add another VISUAL inside that stretch.",
+      "Lines [7] repeat an earlier line; replace each with a new step, example or detail.",
+      "Picture \"A person opens a thick book to the middle, then points at the page\" contains writing (page), which the image model cannot draw; describe objects, animals or people doing something instead."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "Facts check out; using the best version with 4 minor issue(s) left."
+    ],
+    "script": [
+      "michael: Binary search is when two people search for something together, like me and Jan.",
+      "dwight: False. It's like finding a word in a dictionary by splitting the pages in half each time.",
+      "michael: So if I'm looking for 'Dwight' in a list of 100 names, I check the 50th name first? That's where Jan would be!",
+      "dwight: Exactly. If it's not there, you discard half the list and repeat - because the list is sorted, you always know which half to keep.",
+      "michael: Wait, so it can find an item in 20 steps even if there are a million items?",
+      "dwight: Yes. A common mistake is using it on unsorted data - always sort first!",
+      "michael: So binary search is when two people search... like me and Jan?",
+      "dwight: That's a misunderstanding. It's not about two people - it's about dividing the problem in half each time."
+    ]
+  },
+  {
+    "topic": "How hash tables work",
+    "cast": "dwight+michael",
+    "llm": "qwen3:14b",
+    "writer": "classic",
+    "ok": true,
+    "seconds": 1165,
+    "lines": 10,
+    "words": 175,
+    "visuals": 5,
+    "issues_per_stage": [
+      5,
+      3,
+      3,
+      2
+    ],
+    "structure_issues_left": [
+      "175 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 61 spoken words (~22 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "Facts check out; using the best version with 2 minor issue(s) left."
+    ],
+    "script": [
+      "dwight: I'm gonna hash these beets into a table for storage. That's how it works, right?",
+      "michael: It's like my phone book, but faster. I could look up Jan's number in seconds!",
+      "michael: A hash function turns the key into an array index, like \"apple\" becomes 42.",
+      "dwight: So if two beets hash to the same spot, we just stack them? Like a beet tower?",
+      "michael: Exactly! Like my linked list of Jan's phone numbers. Even if there's a collision, I manage it with style!",
+      "michael: The average time to find data is O of 1, like looking up \"Michael Scott's favorite coffee\" in one page.",
+      "dwight: So if my hash function is bad, I get too many beet towers? That's not efficient.",
+      "michael: Right! Like when I tried to hash my screenplay and it collapsed. Resize the table or use a better hash - like my karate moves!",
+      "michael: That's why I'm efficient. With the right setup, like my World's Best Boss mug, everything works!",
+      "dwight: False. Hash tables are for beet storage, not data. My cousin Mose invented them. He also knows karate."
+    ]
+  },
+  {
+    "topic": "The TCP three-way handshake",
+    "cast": "dwight",
+    "llm": "qwen3:14b",
+    "writer": "classic",
+    "ok": true,
+    "seconds": 970,
+    "lines": 8,
+    "words": 124,
+    "visuals": 5,
+    "issues_per_stage": [
+      2,
+      2,
+      2,
+      2
+    ],
+    "structure_issues_left": [
+      "124 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 36 spoken words (~13 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "Facts check out; using the best version with 2 minor issue(s) left.",
+      "Punch-up introduced factual problems; kept the previous version"
+    ],
+    "script": [
+      "dwight: You think TCP just sends data and hopes for the best?",
+      "dwight: False. It does a three-way handshake first. Question: Why?",
+      "dwight: You're thinking... wrong. Let me show you.",
+      "dwight: Imagine you're trying to talk to a friend on the phone. You say, \"Hey, can we chat?\" They say, \"Sure, I'm ready.\" You say, \"Great, I'm ready too.",
+      "dwight: It ensures both sides are ready to talk, like agreeing on a language before a conversation.",
+      "dwight: You're thinking, \"Why not just send data?\" But without this, packets could get lost or duplicated.",
+      "dwight: A common mistake is thinking the handshake is optional. It's not. Without it, your connection could be unreliable or broken.",
+      "dwight: Now you know why your browser doesn't just throw data at the internet like a confused bear."
+    ]
+  },
+  {
+    "topic": "How HTTPS encryption works",
+    "cast": "michael+dwight",
+    "llm": "qwen3:14b",
+    "writer": "classic",
+    "ok": true,
+    "seconds": 1639,
+    "lines": 11,
+    "words": 168,
+    "visuals": 5,
+    "issues_per_stage": [
+      11,
+      6,
+      4
+    ],
+    "structure_issues_left": [
+      "168 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 42 spoken words (~15 s); add another VISUAL inside that stretch.",
+      "Michael (the asker) speaks 60% of the words; keep it under 48% and let the explainer carry the content.",
+      "Michael explains things in lines [1, 3, 7, 11]; the asker should ask, guess wrong or react. Give those explanations to the explainer."
+    ],
+    "facts_unresolved": [],
+    "warnings": [],
+    "script": [
+      "michael: I thought HTTPS was just a lockbox only the website could open. Like my mug!",
+      "dwight: False. It's a mathematical lock, not a physical one. Only the server has the key.",
+      "michael: So it's like sending a locked mailbox to a friend - only they can open it! That's what she said!",
+      "dwight: Exactly. The lock uses math that's easy to apply but impossible to reverse. It's asymmetric encryption.",
+      "michael: Wait, so the browser first asks the server for a digital certificate? Like a passport, but digital!",
+      "dwight: Yes. It confirms the server is real and not a fake site. Like verifying a passport.",
+      "michael: So the encryption keys are like the Eiffel Tower made of math, not an actual tower!",
+      "dwight: Yes. 2048 bits. Makes brute-force attacks take longer than Toby's career.",
+      "michael: What about my search for 'how to make Dwight cry'? I got 10,000 hits!",
+      "dwight: Yes. All your data is protected. Including that search.",
+      "michael: So it's like my mug - once it's locked, nobody can steal the coffee inside! That's what she said!"
+    ]
+  },
+  {
+    "topic": "What is a deadlock",
+    "cast": "dwight+michael",
+    "llm": "qwen3:14b",
+    "writer": "classic",
+    "ok": true,
+    "seconds": 1328,
+    "lines": 9,
+    "words": 159,
+    "visuals": 5,
+    "issues_per_stage": [
+      8,
+      4
+    ],
+    "structure_issues_left": [
+      "159 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 41 spoken words (~15 s); add another VISUAL inside that stretch.",
+      "Dwight explains things in lines [1, 5, 9]; the asker should ask, guess wrong or react. Give those explanations to the explainer."
+    ],
+    "facts_unresolved": [],
+    "warnings": [],
+    "script": [
+      "dwight: I thought a deadlock was a lock that got hit by a bear trap and a chainsaw.",
+      "michael: No, it's when two processes need the same resource and can't move forward, like two people fighting over the last printer at Schrute Farms.",
+      "dwight: So like when I try to print beet farming manuals and you print your screenplay at the same time?",
+      "michael: Exactly! The system can't decide who goes first. It's like when I and Toby both tried to use the same coffee machine.",
+      "dwight: False. That phrase is irrelevant. I once deadlocked a bear. It was...",
+      "michael: Not relevant. I once caused a server crash by accidentally deadlocking my coffee machine. It was a disaster.",
+      "dwight: So how do we stop it?",
+      "michael: Set a timeout! If you don't get the printer in 10 seconds, you let go and try again later. It's like politely waiting your turn.",
+      "dwight: False. A deadlock is when processes lock each other. I once deadlocked a bear. It was..."
+    ]
+  },
+  {
+    "topic": "How garbage collection works",
+    "cast": "dwight",
+    "llm": "qwen3:14b",
+    "writer": "classic",
+    "ok": true,
+    "seconds": 1072,
+    "lines": 9,
+    "words": 139,
+    "visuals": 5,
+    "issues_per_stage": [
+      2,
+      2,
+      2
+    ],
+    "structure_issues_left": [
+      "139 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 38 spoken words (~14 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "Facts check out; using the best version with 2 minor issue(s) left."
+    ],
+    "script": [
+      "dwight: You think garbage collection is like cleaning up after dinner?",
+      "dwight: False. It's more like a magical janitor that finds stuff you're not using anymore.",
+      "dwight: You think you can just discard objects? No. The system decides what's 'trash' based on your references.",
+      "dwight: The system tracks your objects like a bear tracks a scent - no choice, no mercy.",
+      "dwight: Create an object, use it, then abandon it. That's when the system marks it for 'karate chop' - deletion.",
+      "dwight: You think you can just ignore it and it will go away? No. It waits for the next sweep.",
+      "dwight: If you forget to clean up, the program can run out of memory and crash.",
+      "dwight: Garbage collection isn't perfect. It can be slow, and sometimes it misses stuff.",
+      "dwight: So next time your app freezes, maybe it's not you - it's the janitor on strike."
+    ]
+  }
+]

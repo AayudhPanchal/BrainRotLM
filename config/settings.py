@@ -18,7 +18,23 @@ class SettingValidator(BaseSettings):
     OLLAMA_CONTEXT_TOKENS: int = 12288     # the longest call: a review (short prompt + 8192 reply tokens)
     OLLAMA_MAX_REPLY_TOKENS: int = 4096
     OLLAMA_KEEP_ALIVE: str = "10m"
-    SCRIPT_TEMPERATURE: float = 0.8
+    # Sampling the local model uses besides the temperature. None = the model's own (its Modelfile):
+    # qwen3:14b, imported with config/ollama/qwen3.Modelfile, has top_p 0.8, top_k 20, repeat_penalty 1.05;
+    # qwen3:8b from Ollama's library has top_p 0.95, top_k 20, repeat_penalty 1.
+    OLLAMA_TOP_P: Optional[float] = None
+    OLLAMA_TOP_K: Optional[int] = None
+    OLLAMA_REPEAT_PENALTY: Optional[float] = None
+
+    # --- Script writing (each value is an ablation's subject: docs/ABLATIONS.md) ---
+    SCRIPT_TEMPERATURE: float = 0.8        # the writer
+    REVIEW_TEMPERATURE: float = 0.2        # the reviewers, which think before answering
+    WRITER_THINKING: bool = False          # whether the writer thinks before answering too
+    THINKING_REPLY_TOKENS: int = 8192      # room for a thinking call's reasoning plus its answer
+    WORDS_PER_LINE: int = 13               # sets how many lines fill a reel of a given length
+    # "writers_room": Researcher -> Outliner -> Writer -> Critic/Editor (core/writers_room)
+    # "classic":      one writer drafts and revises, then fact check, punch-up and read-aloud passes
+    #                 (core/dialogue_writer.py); kept until an ablation compares the two
+    SCRIPT_WRITER: Literal["writers_room", "classic"] = "writers_room"
 
     # --- Pictures on cards ---
     # "generate": a local diffusion model draws each picture (fully offline)

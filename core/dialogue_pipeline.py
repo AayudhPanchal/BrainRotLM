@@ -1,7 +1,8 @@
 """
 Topic -> two-character explainer reel.
 
-    1. DialogueWriter     local LLM writes a speaker/emotion-tagged conversation + visual cues
+    1. Script             the writers' room (core/writers_room) or the classic writer (core/dialogue_writer.py)
+                          writes a speaker/emotion-tagged conversation + visual cues
        Scene plan         each line becomes a directed beat: gestures, reactions, framing, sound
     2. VoiceGenerator     each line voiced in its character's designed voice, stitched, word-timed
     3. Visuals            drawn diagrams, code cards, generated or searched pictures
@@ -21,6 +22,7 @@ from config.reel_style import DEFAULT_CAPTIONS, DEFAULT_LAYOUT, DEFAULT_PRESENCE
 from config.settings import settings
 from config.characters import DEFAULT_CAST, character, check_cast_size
 from core.dialogue_writer import DialogueWriter
+from core.writers_room import WritersRoom
 from core.scene_plan import SILENT_BEAT_SECONDS, SPOKEN_WORDS_PER_SECOND, is_silent_beat, plan_scenes, save_plan
 from core.script_model import MAX_DIAGRAM_STEPS, DialogueLine, DialogueScript, parse_line_numbers
 from core.reel_job import ReelJob
@@ -40,7 +42,6 @@ class Card:
     animate: bool       # False = swap in place (a moving code highlight)
 
 
-WORDS_PER_LINE = 13
 SHORT_CARD_STEPS = 3         # rows that stay readable on the tall layout's short cards
 MIN_STEP_SECONDS = 1.0       # a diagram's steps light up no faster than this
 MAX_STEP_SECONDS = 1.6       # ...and no slower; the complete card then stays up
@@ -63,7 +64,7 @@ def unused_path(path: str) -> str:
 
 def lines_for_duration(seconds: float, words_per_second: float = SPOKEN_WORDS_PER_SECOND) -> int:
     """About how many dialogue lines fill a reel of `seconds`."""
-    return max(6, round(seconds * words_per_second / WORDS_PER_LINE))
+    return max(6, round(seconds * words_per_second / settings.WORDS_PER_LINE))
 
 
 def layout_for(cast: List[str]) -> str:
@@ -90,6 +91,7 @@ class DialogueReelPipeline:
         self.reuse_voices = reuse_voices   # reuse cached line audio when text/voice/emotion are unchanged
         self.voice_source = voice_source or settings.VOICE_SOURCE     # "original" recordings or "designed" voices
         self._writer: Optional[DialogueWriter] = None
+        self._room: Optional[WritersRoom] = None
         self._voice = None
         self._images = None
         self._painter = None
@@ -99,9 +101,24 @@ class DialogueReelPipeline:
     @property
     def writer(self) -> DialogueWriter:
         if self._writer is None:
-            from providers.llm.factory import chat_model
-            self._writer = DialogueWriter(chat_model(), reviewer_llm=chat_model(temperature=0.2, thinking=True))
+            writer, reviewer = self._writer_and_reviewer()
+            self._writer = DialogueWriter(writer, reviewer_llm=reviewer)
         return self._writer
+
+    @property
+    def room(self) -> WritersRoom:
+        if self._room is None:
+            writer, reviewer = self._writer_and_reviewer()
+            self._room = WritersRoom(writer, reviewer_llm=reviewer)
+        return self._room
+
+    @staticmethod
+    def _writer_and_reviewer():
+        """The model that writes and the model that reviews, as the settings describe them."""
+        from providers.llm.factory import chat_model
+
+        return (chat_model(thinking=settings.WRITER_THINKING),
+                chat_model(temperature=settings.REVIEW_TEMPERATURE, thinking=True))
 
     @property
     def voice(self):
@@ -165,11 +182,7 @@ class DialogueReelPipeline:
         if script:
             log.info("Continuing an interrupted reel: its script is already written")
             return script
-        draft = job.saved_draft()
-        if draft:
-            log.info("Continuing an interrupted reel: picking up its last draft")
-        script = self.writer.generate(topic, cast, self.requirements_for(duration, cast),
-                                      saved_draft=draft, save_draft=job.save_draft)
+        script = self._write_new_script(topic, cast, self.requirements_for(duration, cast), job)
         stare = closing_stare(cast)
         if stare:
             script.lines.append(stare)
@@ -179,8 +192,17 @@ class DialogueReelPipeline:
         log.info(f"Script saved to {path} (edit it and re-run with --script-file)")
         return script
 
+    def _write_new_script(self, topic: str, cast: List[str], req: ScriptRequirements, job: ReelJob) -> DialogueScript:
+        if settings.SCRIPT_WRITER == "writers_room":
+            return self.room.write(topic, cast, req, progress_file=job.room_progress)
+        draft = job.saved_draft()
+        if draft:
+            log.info("Continuing an interrupted reel: picking up its last draft")
+        return self.writer.generate(topic, cast, req, saved_draft=draft, save_draft=job.save_draft)
+
     def _job(self, topic: str, cast: List[str], duration: float) -> ReelJob:
         request = {"topic": topic, "cast": cast, "duration": duration, "model": settings.llm_model,
+                   "writer": settings.SCRIPT_WRITER,
                    "drawn_visuals_only": self.drawn_visuals_only, "images": settings.IMAGE_SOURCE}
         job = ReelJob(os.path.join(settings.TEMP_DIR, "jobs"), slugify(topic), request)
         if self.start_fresh:

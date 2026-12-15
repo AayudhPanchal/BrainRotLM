@@ -1,0 +1,7 @@
+# The topics every ablation writes (the first six of docs/eval_topics.txt, not hand-picked)
+Binary search
+How hash tables work
+The TCP three-way handshake
+How HTTPS encryption works
+What is a deadlock
+How garbage collection works

@@ -4,6 +4,7 @@ import unittest
 
 from core.comedy_review import MAX_PUNCH_UPS, ComedyEditor, PunchUp, apply_punch_ups, usable_punch_ups
 from core.dialogue_writer import DialogueWriter
+from core.script_finishing import fill_visual_gaps
 from core.script_model import DialogueLine, DialogueScript, Visual
 from core.script_review import ScriptRequirements
 from tests.fake_llm import NO_FINDINGS, ScriptedLLM, findings, punch_ups
@@ -79,7 +80,7 @@ class VisualGapTests(unittest.TestCase):
                                  for i in range(5)],
                                 [Visual("keypoint", "Start", 0)])
         llm = ScriptedLLM('<VISUAL type="flow" caption="Steps">Ask\nHash\nFind</VISUAL>')
-        filled = DialogueWriter(llm)._fill_visual_gaps(script, system_prompt="sys")
+        filled = fill_visual_gaps(llm, script, system_prompt="sys")
         self.assertEqual([v.kind for v in filled.visuals], ["keypoint", "flow"])
         self.assertEqual(filled.visuals[1].line_index, 2)
         self.assertEqual(filled.visual_gaps(3), [])
@@ -88,7 +89,7 @@ class VisualGapTests(unittest.TestCase):
         script = DialogueScript("T", ["michael"], "T",
                                 [DialogueLine("michael", "neutral", f"Line {i}.") for i in range(5)],
                                 [Visual("keypoint", "Start", 0)])
-        filled = DialogueWriter(ScriptedLLM("I would add a diagram here."))._fill_visual_gaps(script, "sys")
+        filled = fill_visual_gaps(ScriptedLLM("I would add a diagram here."), script, "sys")
         self.assertEqual(len(filled.visuals), 1)
 
 

@@ -107,8 +107,8 @@ class ParserTests(unittest.TestCase):
 class MonologueTests(unittest.TestCase):
 
     def test_single_narrator_prompt_and_parsing(self):
-        from core.dialogue_writer import DialogueWriter
-        prompt = DialogueWriter._system_prompt(["otto"], ScriptRequirements())
+        from core.writer_prompt import system_prompt
+        prompt = system_prompt(["otto"], ScriptRequirements())
         self.assertIn("NARRATOR", prompt)
         self.assertNotIn("ASKER", prompt)
         script = parse_dialogue('<LINE speaker="??" emotion="proud">Bears eat beets.</LINE>'

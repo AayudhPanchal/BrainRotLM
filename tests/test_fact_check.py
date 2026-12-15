@@ -23,11 +23,11 @@ class FactCheckTests(unittest.TestCase):
                                  "Fact check — VISUAL 1: caption says linear -> logarithmic"])
 
     def test_visuals_get_their_own_numbered_section(self):
-        from core.fact_check import _numbered
+        from core.script_model import numbered_for_review
         from core.script_model import Visual
         script = DialogueScript("t", ["rex", "otto"], "T", list(SCRIPT.lines),
                                 [Visual("keypoint", "Sorting is O(1)", 1)])
-        text = _numbered(script)
+        text = numbered_for_review(script)
         self.assertIn("ON-SCREEN TEXT", text)
         self.assertIn("VISUAL 1 [keypoint, shown at line 2]: Sorting is O(1)", text)
 
@@ -60,12 +60,12 @@ class ReviewerInputTests(unittest.TestCase):
         self.assertEqual(len(real_problems(verdict)), 1)
 
     def test_asker_lines_are_marked_and_pictures_only_show_their_caption(self):
-        from core.fact_check import _numbered
+        from core.script_model import numbered_for_review
         from core.script_model import Visual
         script = DialogueScript("Binary search", ["rex", "otto"], "T", list(SCRIPT.lines),
                                 [Visual("image", "a giant brain made of letters", 0, caption="Halving the list"),
                                  Visual("image", "a librarian robot", 1)])
-        text = _numbered(script)
+        text = numbered_for_review(script)
         self.assertIn("LINE 1 rex (ASKER)", text)
         self.assertNotIn("otto (ASKER)", text)
         self.assertIn("caption of an illustration: Halving the list", text)
@@ -76,11 +76,11 @@ class ReviewerInputTests(unittest.TestCase):
 class CodeLayoutTests(unittest.TestCase):
 
     def test_code_keeps_its_line_breaks_for_the_reviewer(self):
-        from core.fact_check import _numbered
+        from core.script_model import numbered_for_review
         from core.script_model import Visual
         code = "model = load()\nprint(model.predict(text))"
         script = DialogueScript("T", ["rex", "otto"], "T", list(SCRIPT.lines), [Visual("code", code, 1)])
-        text = _numbered(script)
+        text = numbered_for_review(script)
         self.assertIn(code, text)
         self.assertNotIn(" | ", text)
 

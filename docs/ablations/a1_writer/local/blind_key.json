@@ -1,0 +1,122 @@
+{
+  "S01": {
+    "setting": "classic",
+    "run": 1,
+    "topic": "Binary search"
+  },
+  "S02": {
+    "setting": "classic",
+    "run": 2,
+    "topic": "Binary search"
+  },
+  "S03": {
+    "setting": "writers_room",
+    "run": 1,
+    "topic": "Binary search"
+  },
+  "S04": {
+    "setting": "writers_room",
+    "run": 2,
+    "topic": "Binary search"
+  },
+  "S05": {
+    "setting": "writers_room",
+    "run": 1,
+    "topic": "How hash tables work"
+  },
+  "S06": {
+    "setting": "classic",
+    "run": 1,
+    "topic": "How hash tables work"
+  },
+  "S07": {
+    "setting": "classic",
+    "run": 2,
+    "topic": "How hash tables work"
+  },
+  "S08": {
+    "setting": "writers_room",
+    "run": 2,
+    "topic": "How hash tables work"
+  },
+  "S09": {
+    "setting": "classic",
+    "run": 2,
+    "topic": "The TCP three-way handshake"
+  },
+  "S10": {
+    "setting": "classic",
+    "run": 1,
+    "topic": "The TCP three-way handshake"
+  },
+  "S11": {
+    "setting": "writers_room",
+    "run": 1,
+    "topic": "The TCP three-way handshake"
+  },
+  "S12": {
+    "setting": "writers_room",
+    "run": 2,
+    "topic": "The TCP three-way handshake"
+  },
+  "S13": {
+    "setting": "writers_room",
+    "run": 1,
+    "topic": "How HTTPS encryption works"
+  },
+  "S14": {
+    "setting": "classic",
+    "run": 1,
+    "topic": "How HTTPS encryption works"
+  },
+  "S15": {
+    "setting": "writers_room",
+    "run": 2,
+    "topic": "How HTTPS encryption works"
+  },
+  "S16": {
+    "setting": "classic",
+    "run": 2,
+    "topic": "How HTTPS encryption works"
+  },
+  "S17": {
+    "setting": "classic",
+    "run": 2,
+    "topic": "What is a deadlock"
+  },
+  "S18": {
+    "setting": "classic",
+    "run": 1,
+    "topic": "What is a deadlock"
+  },
+  "S19": {
+    "setting": "writers_room",
+    "run": 2,
+    "topic": "What is a deadlock"
+  },
+  "S20": {
+    "setting": "writers_room",
+    "run": 1,
+    "topic": "What is a deadlock"
+  },
+  "S21": {
+    "setting": "writers_room",
+    "run": 2,
+    "topic": "How garbage collection works"
+  },
+  "S22": {
+    "setting": "writers_room",
+    "run": 1,
+    "topic": "How garbage collection works"
+  },
+  "S23": {
+    "setting": "classic",
+    "run": 1,
+    "topic": "How garbage collection works"
+  },
+  "S24": {
+    "setting": "classic",
+    "run": 2,
+    "topic": "How garbage collection works"
+  }
+}

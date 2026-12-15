@@ -10,8 +10,8 @@ python main.py --topic "How does cloud computing work?" --cast gull,stone
 Everything runs on one laptop with a 6 GB GPU. Writing scripts can optionally use a cloud model (Groq).
 
 ```text
-topic -> draft -> review <-> revise -> fact check -> pictures -> voices -> animation -> FFmpeg -> video + quality report
-                                                       CLIP      Whisper
+topic -> research -> outline -> draft -> rules <-> revise -> critic <-> editor -> pictures -> voices -> animation -> FFmpeg -> video + quality report
+                                                                                 CLIP      Whisper
 ```
 
 ## The idea: models that check each other
@@ -20,8 +20,8 @@ Generative models are unreliable, so each step that generates something is follo
 
 | Step | Made by | Checked by | If it fails |
 |---|---|---|---|
-| Script | Qwen3-14B | rules for length, pacing, code and repetition | sent back with the faults listed, up to 3 times |
-| Facts | Qwen3-14B | a separate reviewer prompt that reasons before answering; its verdict is structured output (a pydantic schema) | only the flagged line is rewritten |
+| Script | Qwen3-14B, from a sourced fact sheet and a checked outline (the writers' room) | rules for length, pacing, code and repetition | sent back with the faults listed, up to 3 times |
+| Facts, flow, humour | Qwen3-14B | a Critic that reasons before answering and checks the facts against the fact sheet; its notes are structured output (a pydantic schema) | only the noted lines are rewritten, kept unless more is left to fix |
 | Voice | Qwen3-TTS, cloned from the character's recordings | Whisper compares it with the script; ECAPA checks it sounds like the recordings | 4 takes per clip, then the next clip, then the designed voice (logged) |
 | Pictures | SDXL-Turbo | CLIP scores four candidates against the description | the closest one is kept |
 
@@ -58,7 +58,7 @@ character keeps one consistent voice, not that it resembles anyone.
 | Claim | Where it happens | Tested by |
 |---|---|---|
 | any CS topic -> narrated explainer video | `main.py`, `core/dialogue_pipeline.py: DialogueReelPipeline.generate_reel` | `tests/test_visuals.py` (renders a preview reel) |
-| LLM draft-review-revise loop | `core/dialogue_writer.py: DialogueWriter.generate`, `core/script_review.py: find_issues` | `tests/test_script.py`, `tests/test_script_polish.py` |
+| LLM writers' room (LangGraph) | `core/writers_room/room.py: WritersRoom` (research, outline, write, rules, critique, edit), `core/script_review.py: find_issues`; the classic writer is `core/dialogue_writer.py` (`SCRIPT_WRITER=classic`) | `tests/test_writers_room.py`, `tests/test_script.py`, `tests/test_script_polish.py` |
 | fact checking | `core/fact_check.py: FactChecker` (structured `FactCheckVerdict`), `core/targeted_fixes.py` | `tests/test_fact_check.py`, `tests/test_targeted_fixes.py`, `benchmark.py facts` |
 | Qwen3-TTS speech | `services/qwen_tts_generator.py: VoiceGenerator` (Base, cloning from `references()`), `services/voice_prep.py` (recordings -> clips), `services/voice_design.py` (VoiceDesign fallback) | `tests/test_original_voices.py`, `tests/test_voice_batching.py`, `tests/test_audio.py` |
 | verified by Whisper | `services/word_aligner.py` (faster-whisper), `qwen_tts_generator.Take.ok`, plus the ECAPA speaker check (`services/speaker_check.py`); fallbacks in `core/reel_report.py: voice_fallback` | `tests/test_audio.py`, `tests/test_report.py`, `benchmark.py speech` |
@@ -210,16 +210,25 @@ such as your own voice or a voice actor who agreed to it.
 ## How it works
 
 ```text
-topic ─▶ write ─▶ review ⟲ revise ─▶ punch up ─▶ scene plan ─▶ cards ─▶ (unload LLM) ─▶ voice ─▶ animate ─▶ render ─▶ reel + QA report
+topic ─▶ research ─▶ outline ─▶ write ─▶ rules ⟲ revise ─▶ critique ⟲ edit ─▶ scene plan ─▶ cards ─▶ (unload LLM) ─▶ voice ─▶ animate ─▶ render ─▶ reel + QA report
 ```
 
 The GPU has 6 GB, so models take turns: the LLM writes and is unloaded, the diffusion model
 paints and is unloaded, the voice models load last.
 
-1. **Write** (`core/dialogue_writer.py`): a local LLM (Ollama, `qwen3:14b`) writes speaker- and
-   emotion-tagged lines with a visual scheduled roughly every two lines: hook, core idea,
-   analogy, step by step, concrete example, why it matters, punchline.
-2. **Review & revise** (`core/script_review.py`, `core/fact_check.py`): deterministic checks for
+1. **Write: the writers' room** (`core/writers_room`, a fixed LangGraph workflow, the default). A
+   Researcher searches the web and distils the results into a fact sheet, each fact naming its
+   source (or logged as unsourced). An Outliner turns the sheet into a chain of beats, each a
+   question that follows from the answer before and the answer that teaches one fact; a reviewer
+   checks the outline against the sheet once. The Writer (`qwen3:14b`) writes speaker- and
+   emotion-tagged lines from the outline, with a visual at every beat; the hard rules
+   (`core/script_review.py`) send the whole script back up to 3 times. Then a Critic checks the
+   facts against the sheet, whether each line follows from the last, and whether each line is in
+   character and funny; an Editor rewrites only the noted lines, kept unless the Critic then finds
+   more that must be fixed. The state is saved after every step, so an interrupted run continues.
+   It was kept over the classic writer below by ablation A1 ([docs/ABLATIONS.md](docs/ABLATIONS.md)).
+2. **The classic writer** (`core/dialogue_writer.py`, `SCRIPT_WRITER=classic`; lost ablation A1, to be removed).
+   **Review & revise** (`core/script_review.py`, `core/fact_check.py`): deterministic checks for
    length, visual pacing, invalid code, missing highlight lines and monotone delivery, then an
    independent fact check (Qwen3 in thinking mode; asker lines are marked so deliberate wrong
    guesses are not flagged). Problems go back to the LLM as editor's notes; the best version wins.
@@ -283,7 +292,10 @@ config/
   ollama/qwen3.Modelfile    chat template for importing a Qwen3 GGUF into Ollama
 core/
   dialogue_pipeline.py      orchestrates write → plan → cards → voice → animate → render; generate_video()
-  dialogue_writer.py        prompts + draft/review/revise loop
+  writers_room/             Researcher, Outliner, Writer, Critic/Editor as a LangGraph workflow (the default writer)
+  dialogue_writer.py        the classic writer: draft/review/revise loop, fact check, punch-up
+  writer_prompt.py          the writer's brief and tag format, shared by both writers
+  script_finishing.py       last touches every script gets: code trimmed, card gaps filled, opening card
   script_model.py           DialogueScript data model (JSON + markup round-trip)
   script_parser.py          LLM output → DialogueScript (TTS-safe text cleaning)
   script_review.py          quality checks that drive revisions
@@ -342,6 +354,19 @@ python scripts/verify_reel.py outputs/how_dns_works.mp4   # size, fps, loudness 
 
 No GPU or network is needed for the tests (one renders a 5 s preview reel with FFmpeg). The LLM,
 TTS and image models are exercised end to end by a real run; check the `.report.json`.
+
+## Why these settings
+
+Settings are chosen by ablation: one thing changes, everything else stays the same, and the difference is measured on
+the same topics, twice each, with blind ratings by the owner. The method, the planned studies and every result are in
+[docs/ABLATIONS.md](docs/ABLATIONS.md).
+
+| Setting | Chosen | Why |
+|---|---|---|
+| `SCRIPT_WRITER` | `writers_room` | A1: scripts make more sense (3.5 against 2.67 out of 5, 12 scripts each); a narrow lead, and neither writer is funny yet (1.17 each) |
+
+Still to run: words per line (A2), the writer's and reviewers' temperatures (A3), a writer that thinks before answering
+(A4) and the 8B model against the 14B (A5).
 
 ## Limitations
 

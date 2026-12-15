@@ -7,6 +7,7 @@ from dataclasses import replace
 from PIL import Image
 
 from core.dialogue_writer import DialogueWriter
+from core.script_finishing import without_unwanted_code
 from core.script_model import DialogueLine, DialogueScript, Visual
 from core.script_parser import parse_visual_tag
 from core.script_review import ScriptRequirements, find_issues
@@ -65,7 +66,7 @@ class CodeOnScreenTests(unittest.TestCase):
     def test_code_is_flagged_and_dropped_on_topics_without_any(self):
         script = _script([Visual("code", "model = Magnet()", 0), Visual("highlight", "1", 1)])
         self.assertTrue(any("no code worth showing" in issue for issue in find_issues(script, NO_CODE)))
-        self.assertEqual(DialogueWriter._without_unwanted_code(script, NO_CODE).visuals, [])
+        self.assertEqual(without_unwanted_code(script, NO_CODE).visuals, [])
 
 
 class ReadAloudTests(unittest.TestCase):

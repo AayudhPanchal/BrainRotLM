@@ -1,0 +1,229 @@
+[
+  {
+    "topic": "Binary search",
+    "cast": "michael+dwight",
+    "llm": "qwen3:14b",
+    "writer": "classic",
+    "ok": true,
+    "seconds": 2972,
+    "lines": 7,
+    "words": 136,
+    "visuals": 4,
+    "issues_per_stage": [
+      4
+    ],
+    "structure_issues_left": [
+      "136 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 41 spoken words (~15 s); add another VISUAL inside that stretch.",
+      "Michael (the asker) speaks 60% of the words; keep it under 48% and let the explainer carry the content.",
+      "Michael explains things in lines [1, 7]; the asker should ask, guess wrong or react. Give those explanations to the explainer."
+    ],
+    "facts_unresolved": [
+      "Still to review before publishing:\n  Fact check — LINE 3: Michael incorrectly states that if the middle page is Jones and he's looking for Smith, he throws out the second half. This is wrong: if the list is sorted and Jones < Smith, the second half (containing Smith) should be kept, not discarded. -> If the middle element is Jones and the target is Smith (assuming sorted order), the second half (where Smith would be) should be retained, not discarded. The search space is halved by discarding the half that cannot contain the target based on the comparison."
+    ],
+    "warnings": [
+      "Still to review before publishing:\n  Fact check — LINE 3: Michael incorrectly states that if the middle page is Jones and he's looking for Smith, he throws out the second half. This is wrong: if the list is sorted and Jones < Smith, the second half (containing Smith) should be kept, not discarded. -> If the middle element is Jones and the target is Smith (assuming sorted order), the second half (where Smith would be) should be retained, not discarded. The search space is halved by discarding the half that cannot contain the target based on the comparison."
+    ],
+    "script": [
+      "michael: I use a parrot and a magnifying glass to find a binary hidden in a room. That's binary search!",
+      "dwight: Binary search is a method to find a specific item in a sorted list by repeatedly dividing the search interval in half.",
+      "michael: So I pick the middle page, like if I'm looking for Smith and it's Jones, I throw out the second half?",
+      "dwight: Exactly. Each guess halves the remaining options. Even a million items take only 20 guesses.",
+      "michael: Wait, so it's way faster than looking one by one? Like finding a song in a library?",
+      "dwight: Yes, but only if the data is sorted. Otherwise, it's like searching a shuffled deck of cards.",
+      "michael: Ah! So binary search is just me and my parrot, magnifying glass in hand, hunting for the World's Best Boss mug! That's what she said!"
+    ]
+  },
+  {
+    "topic": "How hash tables work",
+    "cast": "dwight+michael",
+    "llm": "qwen3:14b",
+    "writer": "classic",
+    "ok": true,
+    "seconds": 1998,
+    "lines": 10,
+    "words": 168,
+    "visuals": 5,
+    "issues_per_stage": [
+      5,
+      4,
+      2
+    ],
+    "structure_issues_left": [
+      "168 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 37 spoken words (~13 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [
+      "Still to review before publishing:\n  Fact check — LINE 10: Michael incorrectly states 'False' when responding to Dwight's question about mutable keys. This contradicts the correct explanation that mutable keys can make items unreachable in a hash table. -> Michael should confirm that mutable keys can indeed make items unreachable, aligning with the caption in VISUAL 5 which correctly states 'Mutable keys become unreachable'."
+    ],
+    "warnings": [
+      "Still to review before publishing:\n  Fact check — LINE 10: Michael incorrectly states 'False' when responding to Dwight's question about mutable keys. This contradicts the correct explanation that mutable keys can make items unreachable in a hash table. -> Michael should confirm that mutable keys can indeed make items unreachable, aligning with the caption in VISUAL 5 which correctly states 'Mutable keys become unreachable'.",
+      "Punch-up introduced factual problems; kept the previous version"
+    ],
+    "script": [
+      "dwight: How do I arrange beets in a table to survive bear attacks?",
+      "michael: A hash table is like a kitchen cabinet with labeled drawers. Each item gets a specific drawer based on its name.",
+      "dwight: So I hash a beet to a number and put it in that drawer?",
+      "michael: Exactly. When you add \"apple,\" the hash function converts it to 3, and stores it in drawer 3.",
+      "dwight: If two beets hash to the same drawer, do I just stack them?",
+      "michael: We use a linked list in drawer 3 to store both. This is called chaining. No data is lost.",
+      "dwight: So I can find any beet in 1.2 steps? That's faster than my cousin Mose's beet truck!",
+      "michael: Yes, but never use a mutable beet as a key. Its hash might change, and it becomes impossible to find.",
+      "dwight: So if a beet changes its name, it can't be found?",
+      "michael: False. Hash tables are just a way to organize beets in a table, like my beet farm's inventory system. That's what I said."
+    ]
+  },
+  {
+    "topic": "The TCP three-way handshake",
+    "cast": "dwight",
+    "llm": "qwen3:14b",
+    "writer": "classic",
+    "ok": true,
+    "seconds": 1244,
+    "lines": 11,
+    "words": 158,
+    "visuals": 6,
+    "issues_per_stage": [
+      3,
+      2,
+      2,
+      3
+    ],
+    "structure_issues_left": [
+      "158 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 37 spoken words (~13 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "Facts check out; using the best version with 2 minor issue(s) left.",
+      "Punch-up introduced factual problems; kept the previous version"
+    ],
+    "script": [
+      "dwight: You think TCP just says \"hello\" once and connects?",
+      "dwight: False. It needs three steps to make sure both sides are ready.",
+      "dwight: Imagine you're at a party. You wave, they wave back, then you both shake hands.",
+      "dwight: If only one side waves, the other might wait forever or send data to no one.",
+      "dwight: You're thinking, \"What if the server sends data before the handshake?",
+      "dwight: That would be like trying to talk before the other person even waves. It's chaos.",
+      "dwight: It's like agreeing on a secret handshake with a code - both sides need to know it.",
+      "dwight: You're thinking, \"Why not just one wave?\" But then you'd be the one waiting for a reply that never comes.",
+      "dwight: You're thinking, \"What if the first message gets lost?",
+      "dwight: Then the client tries again - and the server knows to send the SYN-ACK again.",
+      "dwight: You're thinking, \"This is overkill.\" But without it, you'd be the one waiting for a reply that never comes."
+    ]
+  },
+  {
+    "topic": "How HTTPS encryption works",
+    "cast": "michael+dwight",
+    "llm": "qwen3:14b",
+    "writer": "classic",
+    "ok": true,
+    "seconds": 1538,
+    "lines": 11,
+    "words": 137,
+    "visuals": 5,
+    "issues_per_stage": [
+      3,
+      4,
+      3,
+      2
+    ],
+    "structure_issues_left": [
+      "137 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 39 spoken words (~14 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "Facts check out; using the best version with 2 minor issue(s) left.",
+      "Punch-up introduced factual problems; kept the previous version"
+    ],
+    "script": [
+      "michael: I thought HTTPS was like Morse code for coffee talks.",
+      "dwight: False. HTTPS is a secret handshake between your browser and a website.",
+      "dwight: They exchange keys over a public channel, like sharing a password in a crowded room.",
+      "michael: So the internet uses Morse code to whisper about coffee?",
+      "dwight: No. They use those keys to scramble data into gibberish, unreadable without the key.",
+      "michael: Wait, so my coffee orders are being encrypted?!",
+      "dwight: Over 90 percent of websites use HTTPS. Billions of secrets are exchanged every second.",
+      "michael: So it's like my World's Best Boss mug - everyone sees it, but only I know the secret inside! That's what she said!",
+      "dwight: HTTPS is not Morse code. It's encryption using public and private keys.",
+      "michael: Wait, so I can't even order coffee without secrets?!",
+      "dwight: You can. But your coffee order is protected from eavesdroppers."
+    ]
+  },
+  {
+    "topic": "What is a deadlock",
+    "cast": "dwight+michael",
+    "llm": "qwen3:14b",
+    "writer": "classic",
+    "ok": true,
+    "seconds": 1570,
+    "lines": 7,
+    "words": 126,
+    "visuals": 4,
+    "issues_per_stage": [
+      8,
+      6,
+      5,
+      4
+    ],
+    "structure_issues_left": [
+      "126 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 42 spoken words (~15 s); add another VISUAL inside that stretch.",
+      "Dwight (the asker) speaks 53% of the words; keep it under 48% and let the explainer carry the content.",
+      "Dwight explains things in lines [1, 5, 7]; the asker should ask, guess wrong or react. Give those explanations to the explainer."
+    ],
+    "facts_unresolved": [
+      "Still to review before publishing:\n  Fact check — LINE 6: Michael says 'use a timeout' to avoid deadlocks, but timeouts are a detection mechanism, not a prevention method. Deadlock prevention requires breaking one of the four necessary conditions (mutual exclusion, hold and wait, no preemption, circular wait). Timeouts can help detect deadlocks but do not inherently prevent them. -> Deadlock prevention techniques include avoiding circular waits, ensuring no hold-and-wait, allowing preemption, or using a resource hierarchy. Timeouts are part of deadlock detection, not prevention."
+    ],
+    "warnings": [
+      "Still to review before publishing:\n  Fact check — LINE 6: Michael says 'use a timeout' to avoid deadlocks, but timeouts are a detection mechanism, not a prevention method. Deadlock prevention requires breaking one of the four necessary conditions (mutual exclusion, hold and wait, no preemption, circular wait). Timeouts can help detect deadlocks but do not inherently prevent them. -> Deadlock prevention techniques include avoiding circular waits, ensuring no hold-and-wait, allowing preemption, or using a resource hierarchy. Timeouts are part of deadlock detection, not prevention.",
+      "Punch-up introduced factual problems; kept the previous version"
+    ],
+    "script": [
+      "dwight: I thought a deadlock was a lock that's so old it's dead. Can't open it with a key or a crowbar.",
+      "michael: No, it's when two processes block each other - like two people holding a door and neither letting go.",
+      "dwight: So, first, two people try to print the same document at the same time?",
+      "michael: Exactly! They both wait for the other to release it. Neither can move forward. It's a loop.",
+      "dwight: In 2021, deadlocks were a common cause of server crashes in cloud computing. That's a lot of broken servers!",
+      "michael: Right. To avoid it, always use a timeout. Like, if you can't print in 5 minutes, give up and let the system reset.",
+      "dwight: I once deadlocked a bear with a crowbar. It was a beautiful thing."
+    ]
+  },
+  {
+    "topic": "How garbage collection works",
+    "cast": "dwight",
+    "llm": "qwen3:14b",
+    "writer": "classic",
+    "ok": true,
+    "seconds": 1208,
+    "lines": 11,
+    "words": 156,
+    "visuals": 6,
+    "issues_per_stage": [
+      2,
+      2,
+      3,
+      2
+    ],
+    "structure_issues_left": [
+      "156 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 35 spoken words (~12 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [],
+    "warnings": [],
+    "script": [
+      "dwight: You think garbage collection is like throwing away trash? Wrong.",
+      "dwight: It's like a beet field after harvest - objects remain but are no longer cultivated.",
+      "dwight: You're thinking... a trash can? No, it's more like a forgotten suitcase.",
+      "dwight: Let me demonstrate with a beet field and a bear.",
+      "dwight: The garbage collector finds objects no one is using and deletes them to free space.",
+      "dwight: If you don't clean up, your program runs out of memory and crashes like a bear in a beet field.",
+      "dwight: False. The garbage collector handles it. Fact: Manual deletion is a novice's mistake.",
+      "dwight: What about the suitcase in the beet field?",
+      "dwight: If no one holds a reference to an object, it's like a suitcase with no handles - no one can pick it up.",
+      "dwight: The garbage collector steps in and takes it away, freeing up space.",
+      "dwight: So next time your app freezes, thank me. Or the garbage collector. Either way, it's not your fault."
+    ]
+  }
+]

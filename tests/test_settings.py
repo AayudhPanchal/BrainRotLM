@@ -26,6 +26,12 @@ class SettingsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             make(LLM_PROVIDER="groq", GROQ_API_KEY=None)
 
+    def test_the_ablated_script_settings_keep_todays_values(self):
+        settings = make()
+        self.assertEqual((settings.SCRIPT_TEMPERATURE, settings.REVIEW_TEMPERATURE, settings.WRITER_THINKING,
+                          settings.THINKING_REPLY_TOKENS, settings.WORDS_PER_LINE), (0.8, 0.2, False, 8192, 13))
+        self.assertEqual(make(WORDS_PER_LINE="10", WRITER_THINKING="true").WORDS_PER_LINE, 10)
+
     def test_env_overrides_the_model(self):
         self.assertEqual(make(OLLAMA_MODEL_NAME="llama3.2:latest").OLLAMA_MODEL_NAME, "llama3.2:latest")
 

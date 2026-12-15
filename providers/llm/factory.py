@@ -15,9 +15,6 @@ from config.settings import settings
 log = logging.getLogger(__name__)
 
 
-THINKING_REPLY_TOKENS = 8192     # room for the reasoning plus the answer
-
-
 def chat_model(temperature: Optional[float] = None, thinking: bool = False) -> BaseChatModel:
     """The configured chat model. `thinking` lets it reason before answering: slower, but more careful,
     which is worth it for reviews (docs/DECISIONS.md, D17); the writer answers directly."""
@@ -34,7 +31,7 @@ def _groq_model(temperature: float, thinking: bool) -> BaseChatModel:
     log.info(f"LLM: Groq {settings.GROQ_MODEL_NAME} (cloud)")
     reasoning = {"reasoning_effort": "medium" if thinking else "low"} if "gpt-oss" in settings.GROQ_MODEL_NAME else {}
     return ChatGroq(api_key=settings.GROQ_API_KEY, model=settings.GROQ_MODEL_NAME, temperature=temperature,
-                    max_tokens=THINKING_REPLY_TOKENS, **reasoning)
+                    max_tokens=settings.THINKING_REPLY_TOKENS, **reasoning)
 
 
 def _ollama_model(temperature: float, thinking: bool) -> BaseChatModel:
@@ -48,7 +45,10 @@ def _ollama_model(temperature: float, thinking: bool) -> BaseChatModel:
         temperature=temperature,
         reasoning=thinking,                   # the reasoning is kept out of the answer text
         num_ctx=settings.OLLAMA_CONTEXT_TOKENS,
-        num_predict=THINKING_REPLY_TOKENS if thinking else settings.OLLAMA_MAX_REPLY_TOKENS,
+        num_predict=settings.THINKING_REPLY_TOKENS if thinking else settings.OLLAMA_MAX_REPLY_TOKENS,
+        top_p=settings.OLLAMA_TOP_P,              # None leaves each to the model's own setting
+        top_k=settings.OLLAMA_TOP_K,
+        repeat_penalty=settings.OLLAMA_REPEAT_PENALTY,
         keep_alive=settings.OLLAMA_KEEP_ALIVE,
     )
 

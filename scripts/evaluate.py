@@ -5,6 +5,7 @@ End-to-end quality evaluation over a list of topics.
     python scripts/evaluate.py "How DNS works" "Binary search" ...
     python scripts/evaluate.py --file topics.txt [--preview]
     python scripts/evaluate.py --file topics.txt --dry-run --out docs/eval_results.json
+    python scripts/evaluate.py --file topics.txt --dry-run --out docs/eval_results.json --resume
 
 Each topic is rendered with a rotating cast; the QA reports are summarised
 into outputs/evaluation.json (or --out) and a table. Exits non-zero if any reel failed
@@ -28,11 +29,19 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 os.chdir(ROOT)
 
-CASTS = [["michael", "dwight"], ["dwight", "michael"], ["dwight"]]
+# The first of a cast asks, the rest explain: Michael is always the one who asks Dwight (D51).
+CASTS = [["michael", "dwight"], ["michael", "dwight"], ["dwight"]]
 
 
-# The writer logs "Draft: 14 lines, 120 words, 7 visuals, 3 issue(s)", then one such row per revision.
+# Both writers log "Draft: 14 lines, 120 words, 7 visuals, 3 issue(s)", then one such row per revision.
+WRITER_LOGGERS = ("core.dialogue_writer", "core.writers_room")
 _STAGE = re.compile(r"^(Draft|Revision \d+): (\d+) lines, (\d+) words, (\d+) visuals, (\d+) issue\(s\)")
+
+
+def is_unresolved_fact(warning: str) -> bool:
+    """A factual problem the writer could not fix: the classic writer's "Fact check" findings,
+    or the writers' room's unresolved wrong_fact notes."""
+    return "Fact check" in warning or ("Unresolved" in warning and "wrong_fact" in warning)
 
 
 class WriterLog(logging.Handler):
@@ -51,20 +60,27 @@ class WriterLog(logging.Handler):
             self.warnings.append(message)
 
 
-def evaluate_scripts(topics):
-    """Write each topic's script and measure the draft-review-revise loop. No audio, no video."""
+def evaluate_scripts(topics, written=None):
+    """Write each topic's script and measure the draft-review-revise loop. No audio, no video.
+    `written`: rows of an earlier run by topic; those topics are kept, not written again."""
+    written = written or {}
     from config.settings import settings
     from core.dialogue_pipeline import DialogueReelPipeline
     from core.script_review import find_issues
 
     pipeline = DialogueReelPipeline(start_fresh=True)
-    writer_log = logging.getLogger("core.dialogue_writer")
+    writer_logs = [logging.getLogger(name) for name in WRITER_LOGGERS]
     rows = []
     for i, topic in enumerate(topics):
+        if topic in written:
+            rows.append(written[topic])
+            yield rows
+            continue
         cast = CASTS[i % len(CASTS)]
-        row = {"topic": topic, "cast": "+".join(cast), "llm": settings.llm_model}
+        row = {"topic": topic, "cast": "+".join(cast), "llm": settings.llm_model, "writer": settings.SCRIPT_WRITER}
         captured = WriterLog()
-        writer_log.addHandler(captured)
+        for writer_log in writer_logs:
+            writer_log.addHandler(captured)
         started = time.time()
         try:
             script = pipeline.write_script(topic, cast)
@@ -73,16 +89,25 @@ def evaluate_scripts(topics):
                        words=script.word_count, visuals=len(script.visuals),
                        issues_per_stage=captured.stages,
                        structure_issues_left=remaining,
-                       facts_unresolved=[w for w in captured.warnings if "Fact check" in w],
+                       facts_unresolved=[w for w in captured.warnings if is_unresolved_fact(w)],
                        warnings=captured.warnings,
                        script=[f"{line.speaker}: {line.text}" for line in script.lines])
         except Exception as e:
             logging.getLogger("evaluate").error(f"{topic}: {type(e).__name__}: {e}")
             row.update(ok=False, error=f"{type(e).__name__}: {e}", trace=traceback.format_exc(limit=3))
         finally:
-            writer_log.removeHandler(captured)
+            for writer_log in writer_logs:
+                writer_log.removeHandler(captured)
         rows.append(row)
         yield rows
+
+
+def scripts_written(path):
+    """The topics an earlier run of --dry-run wrote successfully, with their rows."""
+    if not os.path.isfile(path):
+        return {}
+    with open(path, encoding="utf-8") as f:
+        return {row["topic"]: row for row in json.load(f) if row.get("ok")}
 
 
 def print_script_table(rows):
@@ -144,6 +169,8 @@ def main() -> int:
     parser.add_argument("--preview", action="store_true", help="skip TTS (fast layout/visual check)")
     parser.add_argument("--dry-run", action="store_true", help="write the scripts only and measure the writing loop")
     parser.add_argument("--out", help="where to save the results (default: outputs/evaluation.json)")
+    parser.add_argument("--resume", action="store_true",
+                        help="with --dry-run: keep the scripts already written in --out, write only the rest")
     args = parser.parse_args()
     topics = list(args.topics)
     if args.file:
@@ -160,7 +187,8 @@ def main() -> int:
     out = args.out or os.path.join("outputs", "evaluation.json")
     if args.dry_run:
         rows = []
-        for rows in evaluate_scripts(topics):           # saved after every topic
+        written = scripts_written(out) if args.resume else None
+        for rows in evaluate_scripts(topics, written):           # saved after every topic
             with open(out, "w", encoding="utf-8") as f:
                 json.dump(rows, f, indent=2, ensure_ascii=False)
         print_script_table(rows)

@@ -642,3 +642,63 @@ not distributed. `originals/` and `private_refs/` are gitignored, and `tests/tes
   logged). Dwight: 0 of 4; 8 takes each reached 0.62-0.80 against 0.818, so all 4 used the designed voice (logged).
 - Dwight's threshold rests on 5 windows from one monologue: real segments of it agree with each other more than clones do.
   It was left as calibrated rather than lowered after the fact; more of his recording would give a sounder threshold.
+
+## D49. The writers' room: Researcher, Outliner, Writer, Critic/Editor as a fixed LangGraph workflow (2026-12-14)
+
+**Decision:** scripts are written by `core/writers_room` (`SCRIPT_WRITER=writers_room`, the new default): a web search
+distilled into a fact sheet with sources, an outline of beats (question -> answer -> what is shown) checked once against
+the sheet, the dialogue from the outline, whole-script revisions for the hard rules, then one Critic that checks facts
+against the sheet, flow, character and humour, and an Editor that rewrites only the noted lines. It is a fixed LangGraph
+`StateGraph`, not agents that choose their own tools: a 14B local model at ~6 tokens/s is slow and unreliable at choosing
+tools, and ablations need every run to take the same steps. The state is a pydantic model saved to the job folder after
+every step; an interrupted run starts at the first step whose result is missing. The classic writer stays as
+`SCRIPT_WRITER=classic` until ablation A1 ([ABLATIONS.md](ABLATIONS.md)) compares the two; the prompt and the finishing
+steps both writers share moved to `core/writer_prompt.py` and `core/script_finishing.py` (the prompt is byte-identical in
+all 64 combinations of cast and rules, checked against the previous version).
+
+**Why, from piece 3 of the pipeline review (2026-12-14):**
+- The classic writer's punch-up and read-aloud passes threw away every improvement if the fact check found anything at
+  all, including a finding left from before; the Editor's rewrites are kept unless the Critic then finds *more* that must
+  be fixed.
+- The fact check ran up to five times per script, each a thinking call; the room has one critique per edit round.
+- Facts came only from the model's memory; the room's Critic checks against a sheet whose facts name their source.
+- The pending script-coherence fix (a structured, checked chain of questions instead of "one fact per line") is the
+  Outliner.
+
+**Not used:** the SQLite checkpointer (`langgraph-checkpoint-sqlite`) would have upgraded `langgraph-checkpoint` and added
+packages that could not be vouched for (`meteorjson`, `sqlite-vec`); LangGraph's in-memory checkpointer dropped the
+`DialogueScript` dataclass from the state in a probe. Saving the pydantic state as JSON needs neither.
+
+**Evidence, first real run** ("How DNS works", `michael,dwight`, Groq `openai/gpt-oss-120b`, `--dry-run`, 3 min):
+- Every typed answer parsed in Groq's strict mode: fact sheet (7 facts), outline (5 beats), outline check (no problems),
+  two critiques. Draft 2 rule issues -> revision 1 left 1 (the asker had 49% of the words, limit 48%); revision 2 changed
+  nothing, so revising stopped. The Critic flagged one wrong fact (Dwight answered "False" to "a phone book for the
+  internet", which the sheet supports); the Editor rewrote that line and the second critique found nothing.
+- The conversation follows one chain of questions (cache -> resolver -> root/TLD/authoritative -> UDP port 53 -> root
+  servers), but it reads as a polite Q&A: one joke, at the end, and the Critic raised no `flat` note. Whether the room is
+  funny enough is for A1's blind ratings to settle.
+- 4 of 7 facts were unsourced, among them "cached records can keep old IPs for up to 48 hours". The sourced ones pointed at
+  DuckDuckGo redirect paths (`/go/v1/...`): ddgs's `auto` backend sometimes uses Brave, which returns those instead of
+  addresses (probe: Bing gave cloudflare.com, freecodecamp.org, aws.amazon.com for the same query). Such results are now
+  dropped (`research.pages`), so a fact is either backed by a page anyone can open or logged as unsourced.
+- Tests: `tests/test_writers_room.py` (11, no network); 319 in all pass.
+
+## D50. The writers' room stays the writer (2026-12-15)
+
+**Decision:** `SCRIPT_WRITER=writers_room` stays the default, and the classic writer is to be removed.
+
+**Evidence:** ablation A1 ([ABLATIONS.md](ABLATIONS.md)), 12 scripts per writer on `qwen3:14b`, rated blind by the owner:
+makes sense 3.5 against 2.67, funny 1.17 against 1.17, 29 against 25 minutes per script. The lead is narrow: without the
+binary search topic it is 3.2 against 3.0, and the room was worse at Dwight's monologues (2.75 against 3.75).
+
+**Open:** neither writer is funny (21 of 24 scripts rated 1 out of 5).
+
+## D51. Between Michael and Dwight, Michael asks and Dwight explains (2026-12-15)
+
+**Decision:** `scripts/evaluate.py` no longer gives a topic to `dwight, michael`; every Michael and Dwight script has
+Michael asking.
+
+**Why:** the owner's remark after rating A1: Michael is the clueless one who asks, Dwight is the one who answers. The
+default cast already had this order; only the evaluation's rotating cast swapped them, in 8 of A1's 24 scripts. Scripts
+made from here on are therefore not directly comparable with A1's on those topics. An explicit `--cast dwight,michael`
+still does what it says.

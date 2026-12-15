@@ -131,6 +131,33 @@ def visual_markup(v: Visual) -> str:
     return f'<VISUAL type="keypoint">{v.content}</VISUAL>'
 
 
+def numbered_for_review(script: DialogueScript) -> str:
+    """Spoken lines (the asker's marked), then on-screen text as its own numbered section.
+    Pictures are illustrations of analogies, not claims, so only their caption is checked."""
+    asker = script.cast[0] if len(script.cast) > 1 else None
+    rows = ["SPOKEN LINES:"]
+    for i, line in enumerate(script.lines):
+        role = " (ASKER)" if line.speaker == asker else ""
+        rows.append(f"LINE {i + 1} {line.speaker}{role}: {line.text}")
+    rows += ["", "ON-SCREEN TEXT (cards, captions, code):"]
+    for k, v in enumerate(script.visuals, 1):
+        if v.kind == "highlight" or (v.kind == "image" and not v.caption):
+            continue
+        if v.kind == "flow":
+            text = f"{v.caption}: " + " -> ".join(v.content.splitlines())
+        elif v.kind == "layers":
+            text = f"{v.caption} (top to bottom): " + " / ".join(v.content.splitlines())
+        elif v.kind == "image":
+            text = f"caption of an illustration: {v.caption}"
+        elif v.kind == "code":
+            rows.append(f"VISUAL {k} [code, {v.lang}, shown at line {v.line_index + 1}]:\n```\n{v.content}\n```")
+            continue
+        else:
+            text = v.content
+        rows.append(f"VISUAL {k} [{v.kind}, shown at line {v.line_index + 1}]: " + text.replace("\n", " | "))
+    return "\n".join(rows)
+
+
 def parse_line_numbers(spec: str) -> List[int]:
     """'2-4, 7' -> [2, 3, 4, 7]."""
     out: List[int] = []

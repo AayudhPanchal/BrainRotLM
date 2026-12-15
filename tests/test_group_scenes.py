@@ -13,9 +13,9 @@ from config.characters import CHARACTERS, MAX_CAST, character
 from config.relationships import RELATIONSHIPS, relationship_notes
 from core.comedy_review import MAX_ASKER_WORDS, _numbered_with_limits, word_limit
 from core.dialogue_pipeline import MAX_STEP_SECONDS, Card, DialogueReelPipeline, unused_path
-from core.dialogue_writer import DialogueWriter
 from core.reel_job import ReelJob
 from core.scene_plan import plan_lines, reaction_of
+from core.writer_prompt import system_prompt
 from core.script_model import EMOTIONS, DialogueLine, DialogueScript
 from core.script_parser import parse_visual_tag
 from core.script_review import MIN_LINES_IN_A_GROUP, ScriptRequirements, _quiet_cast
@@ -53,11 +53,11 @@ class CastTests(unittest.TestCase):
             self.assertTrue(pair <= set(CHARACTERS))
 
     def test_the_writer_is_told_how_the_cast_get_on(self):
-        prompt = DialogueWriter._system_prompt(["michael", "dwight", "jim"], ScriptRequirements())
+        prompt = system_prompt(["michael", "dwight", "jim"], ScriptRequirements())
         for note in relationship_notes(["michael", "dwight", "jim"]):
             self.assertIn(note, prompt)
         self.assertIn("group scene", prompt)
-        self.assertNotIn("group scene", DialogueWriter._system_prompt(["michael", "dwight"], ScriptRequirements()))
+        self.assertNotIn("group scene", system_prompt(["michael", "dwight"], ScriptRequirements()))
 
     def test_a_silent_group_member_is_flagged(self):
         issues = _quiet_cast(_script(["michael", "dwight", "jim", "michael", "dwight"]))

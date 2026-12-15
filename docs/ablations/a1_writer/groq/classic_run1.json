@@ -1,0 +1,214 @@
+[
+  {
+    "topic": "Binary search",
+    "cast": "michael+dwight",
+    "llm": "openai/gpt-oss-120b",
+    "writer": "classic",
+    "ok": true,
+    "seconds": 181,
+    "lines": 7,
+    "words": 106,
+    "visuals": 4,
+    "issues_per_stage": [
+      4,
+      1
+    ],
+    "structure_issues_left": [
+      "One VISUAL stays on screen for about 32 spoken words (~11 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "Punch-up introduced factual problems; kept the previous version"
+    ],
+    "script": [
+      "michael: So binary search means sending two dogs to sniff out the hidden stapler, right?",
+      "dwight: Fact: Binary search repeatedly halves a sorted list, like opening a phone book to the middle page quickly.",
+      "dwight: First check the middle element - say the 50th name in a hundred-employee alphabetized list.",
+      "michael: What if the stapler's name isn't exactly in the middle? Do the dogs split up?",
+      "dwight: If the middle name precedes the target alphabetically, discard the left half and continue very rightward.",
+      "michael: So I just tell one dog to ignore half the office?",
+      "dwight: No, two dogs and a phone book won't locate Jan's stapler; you need a sorted list, Michael."
+    ]
+  },
+  {
+    "topic": "How hash tables work",
+    "cast": "dwight+michael",
+    "llm": "openai/gpt-oss-120b",
+    "writer": "classic",
+    "ok": true,
+    "seconds": 354,
+    "lines": 10,
+    "words": 117,
+    "visuals": 6,
+    "issues_per_stage": [
+      2,
+      2,
+      1,
+      5
+    ],
+    "structure_issues_left": [
+      "Image caption \"Library index analogy\" just describes the picture; write what the viewer learns from it in 2-5 words."
+    ],
+    "facts_unresolved": [
+      "The factual fixes would have broken the structure; kept the previous version. Review before publishing:\n  Fact check — LINE 7: Uses \"O of 1\" notation for constant-time lookup. -> Use proper Big O notation: O(1) lookup.\n  Fact check — LINE 9: Uses \"O of 1\" and \"O of n\" notation for complexities. -> Use proper Big O notation: O(1) for average-case lookup, O(n) for worst-case when many keys collide.\n  Fact check — LINE 10: Claims a hash table is \"just a wooden table with a hash‑brown, perfect for beets.\" -> A hash table is a data structure that maps keys to values using a hash function; it is not a physical wooden table.\n  Fact check — VISUAL 1: Caption \"Hash‑shaped beet slots\" misrepresents how a hash table works. -> Caption should describe an array of buckets or slots used by a hash table, not beet‑shaped slots."
+    ],
+    "warnings": [
+      "The factual fixes would have broken the structure; kept the previous version. Review before publishing:\n  Fact check — LINE 7: Uses \"O of 1\" notation for constant-time lookup. -> Use proper Big O notation: O(1) lookup.\n  Fact check — LINE 9: Uses \"O of 1\" and \"O of n\" notation for complexities. -> Use proper Big O notation: O(1) for average-case lookup, O(n) for worst-case when many keys collide.\n  Fact check — LINE 10: Claims a hash table is \"just a wooden table with a hash‑brown, perfect for beets.\" -> A hash table is a data structure that maps keys to values using a hash function; it is not a physical wooden table.\n  Fact check — VISUAL 1: Caption \"Hash‑shaped beet slots\" misrepresents how a hash table works. -> Caption should describe an array of buckets or slots used by a hash table, not beet‑shaped slots.",
+      "Punch-up introduced factual problems; kept the previous version"
+    ],
+    "script": [
+      "dwight: So a hash table is a board with hash-shaped beet slots?",
+      "michael: Fact: It works like a library index, instantly pointing to the shelf.",
+      "michael: Hash function turns 'beet' into number forty-two, picking that slot.",
+      "dwight: What if 'beetroot' also becomes forty-two and lands there?",
+      "michael: That's a collision; the table chains both values together on a hook.",
+      "dwight: Do we still get a beet instantly with a million entries?",
+      "michael: Optimized tables give O of 1 lookup - microseconds even at a million.",
+      "dwight: If hash is bad, does it become a slow beet pile?",
+      "michael: Poor hash clusters keys, turning O of 1 into O of n - like stuffing beets.",
+      "dwight: False. It's just a wooden table with a hash-brown, perfect for beets."
+    ]
+  },
+  {
+    "topic": "The TCP three-way handshake",
+    "cast": "dwight",
+    "llm": "openai/gpt-oss-120b",
+    "writer": "classic",
+    "ok": true,
+    "seconds": 270,
+    "lines": 9,
+    "words": 118,
+    "visuals": 5,
+    "issues_per_stage": [
+      2,
+      3,
+      1,
+      3
+    ],
+    "structure_issues_left": [
+      "One VISUAL stays on screen for about 40 spoken words (~14 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [
+      "Still to review before publishing:\n  Fact check — VISUAL 4: Only accepts data after SYN-ACK, avoiding stray packets -> Data is accepted only after the full three-way handshake is complete: the client may start sending data after receiving the SYN‑ACK, but the server must wait until it receives the final ACK from the client."
+    ],
+    "warnings": [
+      "Still to review before publishing:\n  Fact check — VISUAL 4: Only accepts data after SYN-ACK, avoiding stray packets -> Data is accepted only after the full three-way handshake is complete: the client may start sending data after receiving the SYN‑ACK, but the server must wait until it receives the final ACK from the client.",
+      "Punch-up introduced factual problems; kept the previous version"
+    ],
+    "script": [
+      "dwight: Question: You think TCP just says hello and starts sending data?",
+      "dwight: Fact: The three-way handshake is an agreement before any payload.",
+      "dwight: Picture two beet farmers offering beets, then confirming the trade.",
+      "dwight: Step one: client sends SYN, a beet seed announcing intent.",
+      "dwight: Step two: server replies SYN-ACK, returning a beet and acknowledging the seed.",
+      "dwight: Step three: client sends ACK, confirming the server's beet, then data flows.",
+      "dwight: Fact: Each side picks its own initial sequence number; the handshake exchanges them, synchronizing streams, but half-open connections can still occur if the handshake aborts.",
+      "dwight: Treating the handshake as optional makes your app as useless as a beet without soil.",
+      "dwight: Next time you hear SYN, think beet seedlings, not just a fancy word."
+    ]
+  },
+  {
+    "topic": "How HTTPS encryption works",
+    "cast": "michael+dwight",
+    "llm": "openai/gpt-oss-120b",
+    "writer": "classic",
+    "ok": true,
+    "seconds": 337,
+    "lines": 11,
+    "words": 124,
+    "visuals": 6,
+    "issues_per_stage": [
+      4,
+      2,
+      2,
+      3
+    ],
+    "structure_issues_left": [
+      "124 spoken words is too long; cut to at most 122.",
+      "Michael (the asker) speaks 50% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [
+      "The factual fixes would have broken the structure; kept the previous version. Review before publishing:\n  Fact check — LINE 6: During the TLS handshake the public key encrypts a short-lived symmetric session key. -> During the TLS handshake the client and server perform a key‑exchange (e.g., ECDHE); the resulting shared secret is used to derive a short‑lived symmetric session key. The server’s public key is used to verify signatures, not to encrypt the session key (RSA key‑exchange is deprecated).\n  Fact check — LINE 8: That RSA key would require three billion years for a supercomputer to brute-force. -> Factoring a 2048‑bit RSA key with today’s best supercomputers would take on the order of billions to trillions of years (far beyond any realistic attack).\n  Fact check — VISUAL 3: TLS Handshake steps: ClientHello -> ServerHello -> Certificate -> KeyExchange -> Finished -> TLS Handshake steps (simplified): ClientHello → ServerHello → Certificate → (ServerKeyExchange) → ServerHelloDone → (ClientCertificate) → ClientKeyExchange → ChangeCipherSpec → Finished (and server’s ChangeCipherSpec → Finished)."
+    ],
+    "warnings": [
+      "The factual fixes would have broken the structure; kept the previous version. Review before publishing:\n  Fact check — LINE 6: During the TLS handshake the public key encrypts a short-lived symmetric session key. -> During the TLS handshake the client and server perform a key‑exchange (e.g., ECDHE); the resulting shared secret is used to derive a short‑lived symmetric session key. The server’s public key is used to verify signatures, not to encrypt the session key (RSA key‑exchange is deprecated).\n  Fact check — LINE 8: That RSA key would require three billion years for a supercomputer to brute-force. -> Factoring a 2048‑bit RSA key with today’s best supercomputers would take on the order of billions to trillions of years (far beyond any realistic attack).\n  Fact check — VISUAL 3: TLS Handshake steps: ClientHello -> ServerHello -> Certificate -> KeyExchange -> Finished -> TLS Handshake steps (simplified): ClientHello → ServerHello → Certificate → (ServerKeyExchange) → ServerHelloDone → (ClientCertificate) → ClientKeyExchange → ChangeCipherSpec → Finished (and server’s ChangeCipherSpec → Finished).",
+      "Punch-up introduced factual problems; kept the previous version",
+      "The read-aloud rewrites introduced factual problems; kept the previous version"
+    ],
+    "script": [
+      "michael: So HTTPS is just my mug locking the internet?",
+      "dwight: HTTPS wraps data in a tamper-proof envelope only the recipient can open.",
+      "michael: But my mug shows ID? How does a cup prove who talks?",
+      "dwight: The server presents an SSL TLS certificate, like a government-issued ID confirming the domain.",
+      "michael: So they swap a secret note?",
+      "dwight: During the TLS handshake the public key encrypts a short-lived symmetric session key.",
+      "michael: A two zero four eight bit key sounds huge - can my mug lift it?",
+      "dwight: That RSA key would require three billion years for a supercomputer to brute-force.",
+      "michael: Click \"Proceed anyway\" trusts a fake ID.",
+      "dwight: Skipping that warning removes authentication, exposing you to man-in-the-middle attacks.",
+      "michael: My mug is the HTTPS firewall - no one passes my coffee lock!"
+    ]
+  },
+  {
+    "topic": "What is a deadlock",
+    "cast": "dwight+michael",
+    "llm": "openai/gpt-oss-120b",
+    "writer": "classic",
+    "ok": true,
+    "seconds": 3159,
+    "lines": 8,
+    "words": 109,
+    "visuals": 4,
+    "issues_per_stage": [
+      0
+    ],
+    "structure_issues_left": [],
+    "facts_unresolved": [],
+    "warnings": [],
+    "script": [
+      "dwight: What is a deadlock? Two processes each holding the other's lock.",
+      "michael: Picture this: two drivers on a one-lane bridge, both yelling 'My turn!' and nobody moves.",
+      "dwight: Does the bridge die? My car still can't reverse, Dwight?",
+      "michael: Thread A locks resource X, for example a file, while Thread B locks resource Y, like a printer.",
+      "dwight: Then each tries to grab the other's lock and waits forever, freezing the program.",
+      "michael: Result: both threads hold one lock, need the other, so execution halts indefinitely.",
+      "michael: Avoid it by acquiring all locks in a predefined global order, like lining beet rows alphabetically.",
+      "michael: Solution: give the dead lock beet-juice infusion and revive it - False."
+    ]
+  },
+  {
+    "topic": "How garbage collection works",
+    "cast": "dwight",
+    "llm": "openai/gpt-oss-120b",
+    "writer": "classic",
+    "ok": true,
+    "seconds": 3246,
+    "lines": 7,
+    "words": 112,
+    "visuals": 6,
+    "issues_per_stage": [
+      2,
+      2,
+      1,
+      1
+    ],
+    "structure_issues_left": [],
+    "facts_unresolved": [
+      "Still to review before publishing:\n  Fact check — LINE 6: The reference disappears at return, but reclamation occurs later, not instantly. -> In CPython, when the function returns and the local variable's reference count drops to zero, the object is deallocated immediately.\n  Fact check — VISUAL 6: Collector runs periodically -> In CPython, zero‑reference objects are freed immediately via reference counting; the cyclic garbage collector runs periodically to collect reference cycles."
+    ],
+    "warnings": [
+      "Still to review before publishing:\n  Fact check — LINE 6: The reference disappears at return, but reclamation occurs later, not instantly. -> In CPython, when the function returns and the local variable's reference count drops to zero, the object is deallocated immediately.\n  Fact check — VISUAL 6: Collector runs periodically -> In CPython, zero‑reference objects are freed immediately via reference counting; the cyclic garbage collector runs periodically to collect reference cycles.",
+      "Punch-up introduced factual problems; kept the previous version",
+      "The read-aloud rewrites introduced factual problems; kept the previous version"
+    ],
+    "script": [
+      "dwight: You think the computer just throws away old variables like trash?",
+      "dwight: False. Garbage collection is a runtime that reclaims memory you no longer reference.",
+      "dwight: Imagine a beet field where each plant marks its spot, and the farmer pulls up empty holes.",
+      "dwight: Fact: The collector marks unreachable objects, frees them, and some implementations also compact, but many simply sweep without moving anything.",
+      "dwight: Fact: In CPython, when the function ends the local variable's reference count drops to zero, the list is freed instantly; the garbage collector only handles cycles.",
+      "dwight: Fact: The reference disappears at return, but reclamation occurs later, not instantly.",
+      "dwight: So your program's trash is actually beet compost - Bears. Beets. Battlestar Galactica."
+    ]
+  }
+]

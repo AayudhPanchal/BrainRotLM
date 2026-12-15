@@ -4,8 +4,9 @@ Interrupted-job recovery.
 Writing a script takes up to half an hour. A ReelJob saves the script's progress in its own
 folder, so running the same request again continues where the last run stopped:
 
-    draft.json    the best draft so far, while the writer is still revising it
-    script.json   the finished script, until the reel is rendered
+    draft.json          the best draft so far, while the classic writer is still revising it
+    writers_room.json   everything the writers' room has made so far, while it is still writing
+    script.json         the finished script, until the reel is rendered
 
 Voices, pictures and cards have their own caches, so they are not repeated either.
 """
@@ -29,6 +30,7 @@ class ReelJob:
         os.makedirs(self.directory, exist_ok=True)
         self._draft = os.path.join(self.directory, "draft.json")
         self._script = os.path.join(self.directory, "script.json")
+        self.room_progress = os.path.join(self.directory, "writers_room.json")
 
     def path(self, filename: str) -> str:
         return os.path.join(self.directory, filename)
@@ -47,7 +49,7 @@ class ReelJob:
 
     def start_over(self) -> None:
         """Forget saved progress: the reel is finished, or a fresh one was asked for."""
-        for path in (self._draft, self._script):
+        for path in (self._draft, self._script, self.room_progress):
             if os.path.isfile(path):
                 os.remove(path)
 

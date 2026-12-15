@@ -3,6 +3,7 @@
 import unittest
 
 from core.dialogue_writer import DialogueWriter
+from core.script_finishing import without_unwanted_code
 from core.script_model import DialogueLine, DialogueScript, Visual
 from core.script_review import ScriptRequirements
 from core.targeted_fixes import TargetedFixer, parse_flags
@@ -83,7 +84,7 @@ class UnreadableCodeTests(unittest.TestCase):
         script = DialogueScript("T", ["michael", "dwight"], "T", [DialogueLine("dwight", "neutral", "Hi.")] * 6,
                                 [Visual("keypoint", "Start", 0), Visual("code", wide, 1),
                                  Visual("highlight", "1", 2), Visual("flow", "a\nb", 4, caption="c")])
-        trimmed = DialogueWriter._without_unwanted_code(script, ScriptRequirements())
+        trimmed = without_unwanted_code(script, ScriptRequirements())
         self.assertEqual([v.kind for v in trimmed.visuals], ["keypoint", "flow"])
         self.assertEqual(len(script.visuals), 4)
 

@@ -10,5 +10,6 @@
   {"topic": "Git branches", "right": "A branch is a lightweight pointer to a commit. It moves forward when you commit.", "wrong": "A branch is a full second copy of every file and every commit in the repository."},
   {"topic": "Quicksort", "right": "Quicksort takes O of n log n on average, but a bad choice of pivots makes it O of n squared.", "wrong": "Quicksort takes O of n log n even in the worst case, whichever pivots you choose."},
   {"topic": "How large language models write", "right": "The model predicts the next token, adds it to the text, and repeats.", "wrong": "The model looks up your question in a database and copies out the stored answer."},
-  {"topic": "Deadlocks", "right": "A deadlock is when two threads each hold a lock that the other one needs, so neither can continue.", "wrong": "A deadlock is when one thread runs too fast, and adding more locks always fixes it."}
+  {"topic": "Deadlocks", "right": "A deadlock is when two threads each hold a lock that the other one needs, so neither can continue.", "wrong": "A deadlock is when one thread runs too fast, and adding more locks always fixes it."},
+  {"topic": "How DNS works (a number made up to sound impressive)", "right": "Your computer keeps recent DNS answers in a cache, so it does not ask again every time you open the same site.", "wrong": "Your computer asks DNS ten thousand times a second, so every single click waits for a fresh lookup."}
 ]

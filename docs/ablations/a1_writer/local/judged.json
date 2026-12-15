@@ -1,0 +1,56 @@
+{
+  "classic/run1/Binary search": [],
+  "classic/run1/How hash tables work": [
+    "Fact check — LINE 10: The claim that hash tables are for beet storage, not data, is false. Hash tables are general-purpose data structures for storing key-value pairs. The explainer (Michael) never corrects this incorrect assertion, which would mislead viewers into thinking hash tables have a specific, non-general use case. -> Hash tables are used for storing any kind of data, not just beets. They are fundamental to many applications like databases, caches, and dictionaries."
+  ],
+  "classic/run1/The TCP three-way handshake": [],
+  "classic/run1/How HTTPS encryption works": [
+    "Fact check — LINE 5: The browser does not ask the server for a certificate; the server sends its certificate to the browser during the TLS handshake. The asker's question implies a request from the browser, which is incorrect. -> The server presents its certificate to the browser during the TLS handshake, not the other way around."
+  ],
+  "classic/run1/What is a deadlock": [],
+  "classic/run1/How garbage collection works": [],
+  "classic/run2/Binary search": [
+    "Fact check — LINE 3: Michael's logic for discarding the second half when finding Jones (which is less than Smith) is incorrect. If the middle element is Jones (less than Smith), the correct action is to keep the second half (higher values), not discard it. -> If the middle element is less than the target (Smith), the search should continue in the second half (higher values), not discard it.",
+    "Fact check — LINE 4: Dwight agrees with Michael's incorrect logic without correction, reinforcing the misconception. -> Dwight should clarify that discarding the second half when the middle element is less than the target is incorrect; the second half should be retained for further search."
+  ],
+  "classic/run2/How hash tables work": [
+    "Fact check — LINE 7: Claiming lookup takes '1.2 steps' is incorrect. Hash tables have an average-case time complexity of O(1), but this is an asymptotic measure, not a fixed number. The specific '1.2 steps' is a misleading simplification that implies a precise constant-time operation, which is not accurate in practice. -> The average-case time complexity for hash table lookups is O(1), but this depends on factors like load factor and collision resolution. The exact number of steps varies and is not a fixed value like 1.2.",
+    "Fact check — LINE 10: Michael's answer is incorrect and unrelated to the question. The question was about whether a mutable key (beet with a changing name) can be found, but Michael responds with a non-answer about hash tables being 'just a way to organize beets.' This fails to address the technical issue of mutable keys and their impact on hash table functionality. -> If a key's hash value changes (e.g., a beet's name changes), the hash table cannot locate it because the key's hash determines its storage location. Using mutable objects as keys is generally discouraged in hash tables."
+  ],
+  "classic/run2/The TCP three-way handshake": [
+    "Fact check — LINE 9: The explanation implies the server 'knows' to send SYN-ACK again after a lost message, which is incorrect. The server only sends SYN-ACK in response to receiving a SYN (or retransmitted SYN). It does not proactively resend SYN-ACK without receiving a SYN. -> If the initial SYN is lost, the client retransmits the SYN. The server then sends SYN-ACK in response to the received SYN (or retransmitted SYN). The server does not 'know' to send SYN-ACK without receiving a SYN."
+  ],
+  "classic/run2/How HTTPS encryption works": [
+    "Fact check — LINE 3: describes key exchange as 'sharing a password in a crowded room', implying symmetric key exchange (like WEP/WPA), which is not how HTTPS works -> HTTPS uses asymmetric encryption (public/private key pairs) for key exchange, not symmetric keys. The 'password in a crowded room' analogy is incorrect for HTTPS, which uses protocols like Diffie-Hellman or RSA to securely exchange keys over public channels without sharing the actual secret key."
+  ],
+  "classic/run2/What is a deadlock": [
+    "Fact check — LINE 3: The example of two people trying to print the same document is incorrect as a deadlock scenario. A deadlock requires mutual blocking due to resource dependencies (e.g., Process A holds Resource X and waits for Resource Y, while Process B holds Resource Y and waits for Resource X). Simply competing for the same resource (e.g., a printer) is resource contention, not a deadlock. -> A deadlock example would involve two processes holding different resources and waiting for each other (e.g., Process A holds the printer and waits for a file, while Process B holds the file and waits for the printer).",
+    "Fact check — LINE 5: The claim that deadlocks were a 'common cause of server crashes in cloud computing in 2021' is a factual assertion that may be misleading. While deadlocks can cause crashes, they are not typically a 'common' cause in modern cloud systems, which employ robust concurrency control, timeouts, and deadlock detection/prevention mechanisms. -> Deadlocks are rare in well-designed cloud systems due to preventive measures. They may occur in edge cases but are not a frequent cause of server crashes."
+  ],
+  "classic/run2/How garbage collection works": [],
+  "writers_room/run1/Binary search": [],
+  "writers_room/run1/How hash tables work": [],
+  "writers_room/run1/The TCP three-way handshake": [],
+  "writers_room/run1/How HTTPS encryption works": [
+    "Fact check — LINE 4: HTTPS uses a public key on the server to encrypt data -> HTTPS uses the server's public key to encrypt a symmetric key (not the data itself). The data is encrypted with the symmetric key after it is securely exchanged via asymmetric encryption."
+  ],
+  "writers_room/run1/What is a deadlock": [],
+  "writers_room/run1/How garbage collection works": [
+    "Fact check — LINE 5: Static fields are tied to the class loader itself -> Static fields are part of the class's metadata. While the class loader is responsible for loading the class, static fields are not directly tied to the class loader. A class can be unloaded (e.g., in application servers), which would allow its static fields to be collected, though this is rare in standard Java environments."
+  ],
+  "writers_room/run2/Binary search": [],
+  "writers_room/run2/How hash tables work": [],
+  "writers_room/run2/The TCP three-way handshake": [
+    "Fact check — LINE 9: The script claims the server sends two packets (SYN-ACK and ACK), but in reality, the server only sends one packet (SYN-ACK) during the three-way handshake. The client sends two packets (SYN and ACK). -> The three packets are: 1) client sends SYN, 2) server sends SYN-ACK, 3) client sends ACK. The server sends only one packet, not two."
+  ],
+  "writers_room/run2/How HTTPS encryption works": [
+    "Fact check — LINE 6: Public keys encrypt data, while private keys stored only on the server decrypt it. -> Public keys encrypt the session key (pre-master secret) during TLS handshake, while private keys decrypt it. Data is encrypted with symmetric keys derived from this session key."
+  ],
+  "writers_room/run2/What is a deadlock": [
+    "Fact check — LINE 2: Michael says 'it's not a real lock, it's a system problem' which is confusing and incorrect. Deadlocks are directly related to locks (mutual exclusion mechanisms), so calling them 'not a real lock' is misleading. The correct version: Deadlocks involve locks (mutual exclusion), and the problem is a system-level resource contention issue, not the lock itself being unreal. -> Deadlocks occur when locks (mutual exclusion mechanisms) are improperly managed, leading to system-level resource contention.",
+    "Fact check — LINE 10: Michael claims deadlocks can happen on phones (e.g., two apps needing the camera). This is inaccurate. Modern OSes (like Android/iOS) use resource managers that prevent such scenarios (e.g., only one app can use the camera at a time). Deadlocks require specific conditions (mutual exclusion, hold/wait, etc.) that are not met in such cases. The example is a misleading simplification. -> Deadlocks are unlikely in modern OS resource management (e.g., camera access is serialized). The example is not a valid real-world scenario for deadlocks."
+  ],
+  "writers_room/run2/How garbage collection works": [
+    "Fact check — LINE 10: The claim that 'up to 90 percent of memory in a Java app can be reclaimed during a single cycle' is a misleading generalization. This figure is not universally accurate and depends on the application's memory usage patterns, object lifetimes, and GC algorithm. In many real-world scenarios, especially with long-lived objects or memory leaks, GC may reclaim far less than 90% in a single cycle. The statement risks implying that 90% is a standard or guaranteed value, which is false. -> A more accurate statement would be: 'Garbage collection can reclaim a significant portion of memory in a single cycle, but the exact amount depends on the application's memory usage patterns and the garbage collector algorithm in use.'"
+  ]
+}

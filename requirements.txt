@@ -6,9 +6,10 @@
 #   pip install flash-attn --no-build-isolation
 
 # --- LLM (script writing) ---
-langchain-core==1.3.2
+langchain-core==1.9.2
 langchain-ollama==1.2.0          # local LLM (Ollama), the default
 langchain-groq==1.1.2            # optional cloud LLM (LLM_PROVIDER=groq)
+langgraph==1.1.10                # the writers' room workflow (core/writers_room)
 
 # --- Configuration ---
 pydantic==2.13.3
@@ -29,7 +30,7 @@ numpy==2.4.4
 Pillow==11.3.0
 Pygments==2.20.0                # syntax-highlighted code cards
 diffusers==0.35.1               # SDXL-Turbo pictures (local)
-ddgs==9.14.2                    # optional web image search (IMAGE_SOURCE=search)
+ddgs==9.14.2                    # web search: the writers' room research, and images with IMAGE_SOURCE=search
 requests==2.33.1
 imageio-ffmpeg==0.6.0           # bundled FFmpeg fallback when ffmpeg isn't on PATH
 

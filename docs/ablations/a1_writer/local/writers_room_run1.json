@@ -1,0 +1,232 @@
+[
+  {
+    "topic": "Binary search",
+    "cast": "michael+dwight",
+    "llm": "qwen3:14b",
+    "writer": "writers_room",
+    "ok": true,
+    "seconds": 1755,
+    "lines": 12,
+    "words": 170,
+    "visuals": 6,
+    "issues_per_stage": [
+      7,
+      2,
+      3,
+      2
+    ],
+    "structure_issues_left": [
+      "170 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 36 spoken words (~13 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 10 facts have no source"
+    ],
+    "script": [
+      "michael: What is binary search?",
+      "dwight: Binary search is a method to find a target in a sorted array. It only works if the array is sorted first. If you try it on unsorted data, it won't work.",
+      "michael: How does it find the target?",
+      "dwight: It compares the target to the middle element of the array. If the target is smaller, it searches the left half; if larger, the right half.",
+      "michael: Why is this efficient?",
+      "dwight: Each step cuts the search area in half, so it only takes log₂n steps. For big arrays, this is much faster than checking every element.",
+      "michael: What if the array isn't sorted?",
+      "dwight: Binary search won't work. It's a common mistake to use it on unsorted data. Always sort first.",
+      "michael: Why does this matter for big datasets?",
+      "dwight: For 1,000,000 elements, binary search takes about 20 steps. Linear search would take 1,000,000 steps.",
+      "michael: I knew it all along. I once sorted a spreadsheet with 500 rows in my head.",
+      "dwight: That's not sorting. That's a spreadsheet. And it's still not binary search."
+    ]
+  },
+  {
+    "topic": "How hash tables work",
+    "cast": "dwight+michael",
+    "llm": "qwen3:14b",
+    "writer": "writers_room",
+    "ok": true,
+    "seconds": 1937,
+    "lines": 11,
+    "words": 146,
+    "visuals": 6,
+    "issues_per_stage": [
+      4,
+      3,
+      3
+    ],
+    "structure_issues_left": [
+      "146 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 33 spoken words (~12 s); add another VISUAL inside that stretch.",
+      "Image caption \"Index from key\" just describes the picture; write what the viewer learns from it in 2-5 words."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "2 of 9 facts have no source"
+    ],
+    "script": [
+      "dwight: What is a hash table?",
+      "michael: It's like a dictionary where you store data as key-value pairs. Like using a person's name to find their phone number.",
+      "dwight: How does it find where to store a key?",
+      "michael: It uses a hash function to turn the key into a specific index. That tells it exactly where to put the value.",
+      "dwight: What if two keys go to the same spot?",
+      "michael: That's a collision. It happens when different keys hash to the same index. It's like two people trying to sit in the same chair.",
+      "dwight: How do you fix that problem?",
+      "michael: You use methods like separate chaining, where you add a list, or open addressing, where you find the next open spot.",
+      "dwight: Why are they so fast?",
+      "michael: Because they have average O of 1 time for inserts and lookups. Even with a million entries, it's like magic.",
+      "michael: That's what she said."
+    ]
+  },
+  {
+    "topic": "The TCP three-way handshake",
+    "cast": "dwight",
+    "llm": "qwen3:14b",
+    "writer": "writers_room",
+    "ok": true,
+    "seconds": 1704,
+    "lines": 17,
+    "words": 187,
+    "visuals": 7,
+    "issues_per_stage": [
+      7,
+      5,
+      5,
+      3
+    ],
+    "structure_issues_left": [
+      "17 LINE tags is too long; cut to at most 13.",
+      "187 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 38 spoken words (~14 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "2 of 9 facts have no source"
+    ],
+    "script": [
+      "dwight: What is the TCP three-way handshake?",
+      "dwight: It's a process to establish a reliable connection between a client and server before sending data.",
+      "dwight: It uses three steps: SYN, SYN-ACK, and ACK. This ensures both sides agree on sequence numbers.",
+      "dwight: How does the handshake work step by step?",
+      "dwight: First, the client sends a SYN packet to the server.",
+      "dwight: The server replies with a SYN-ACK packet, confirming it's ready.",
+      "dwight: Finally, the client sends an ACK packet to confirm the connection.",
+      "dwight: Why is synchronizing sequence numbers important?",
+      "dwight: Sequence numbers help track data packets so neither side loses or duplicates them.",
+      "dwight: Without synchronization, packets might arrive out of order or be lost on an unreliable network.",
+      "dwight: Does the handshake add extra network traffic?",
+      "dwight: Yes, it adds about 3-4 percent overhead because three packets are exchanged.",
+      "dwight: This is why accessing a new website feels slightly slower.",
+      "dwight: What happens if the connection fails or times out?",
+      "dwight: The handshake re-establishes the connection automatically.",
+      "dwight: It prevents one side from assuming a connection exists while the other doesn't.",
+      "dwight: So the handshake is just... a polite way to say, \"Hey, I'm ready. You ready? Yep, I'm ready too."
+    ]
+  },
+  {
+    "topic": "How HTTPS encryption works",
+    "cast": "michael+dwight",
+    "llm": "qwen3:14b",
+    "writer": "writers_room",
+    "ok": true,
+    "seconds": 3526,
+    "lines": 11,
+    "words": 206,
+    "visuals": 5,
+    "issues_per_stage": [
+      6,
+      2
+    ],
+    "structure_issues_left": [
+      "206 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 50 spoken words (~18 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "3 of 9 facts have no source"
+    ],
+    "script": [
+      "michael: What is HTTPS encryption? Is it like a secret code only the website can read?",
+      "dwight: HTTPS encryption scrambles data so that if someone intercepts it, it looks like random nonsense. This is because the data is encrypted.",
+      "michael: How does HTTPS securely share the encryption key? Do they just mail it like a password?",
+      "dwight: HTTPS uses a public key on the server to encrypt data, and a private key on the server to decrypt it. This is asymmetric encryption.",
+      "michael: How do the browser and server agree on a secret key? Is it like a game of 20 questions?",
+      "dwight: Before sending data, the browser and website agree on a secret symmetric encryption key. This key is used to scramble all data exchanged after the handshake.",
+      "michael: Why is this method secure? Is it like having both a vault and a padlock?",
+      "dwight: HTTPS uses both symmetric encryption for speed and asymmetric encryption for secure key exchange, combining speed and security.",
+      "michael: Are there any limitations to HTTPS encryption? Can someone still see what I'm doing?",
+      "dwight: HTTPS encrypts the data itself but not metadata like URLs, which can still be seen by others on the same Wi-Fi network.",
+      "michael: So I'm safe from hackers, but not from my roommate? That's what she said!"
+    ]
+  },
+  {
+    "topic": "What is a deadlock",
+    "cast": "dwight+michael",
+    "llm": "qwen3:14b",
+    "writer": "writers_room",
+    "ok": true,
+    "seconds": 1296,
+    "lines": 14,
+    "words": 124,
+    "visuals": 6,
+    "issues_per_stage": [
+      4
+    ],
+    "structure_issues_left": [
+      "14 LINE tags is too long; cut to at most 13.",
+      "124 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for 4 lines; add a new VISUAL at least every two lines, including near the end.",
+      "Lines [11, 12] are only a catchphrase, which is filler; replace each with a joke or reaction that answers the line before it."
+    ],
+    "facts_unresolved": [],
+    "warnings": [],
+    "script": [
+      "dwight: Is a deadlock when two programs just stop working?",
+      "michael: No. A deadlock is when two or more processes block each other, waiting for resources the other holds.",
+      "dwight: What causes a deadlock?",
+      "michael: Four conditions must be met: mutual exclusion, hold and wait, no preemption, and circular wait. All four must be true.",
+      "dwight: So they're just... blocking each other?",
+      "michael: Exactly. They're stuck in a loop, neither can proceed.",
+      "dwight: Where do deadlocks happen?",
+      "michael: They happen in software, but also in real life - like negotiations where both sides wait for the other to act first.",
+      "dwight: How do we stop them?",
+      "michael: By breaking one of the four conditions. For example, requiring all resources to be requested upfront.",
+      "michael: That's what she said.",
+      "dwight: False.",
+      "michael: Wait, what?!",
+      "dwight: That's what I said."
+    ]
+  },
+  {
+    "topic": "How garbage collection works",
+    "cast": "dwight",
+    "llm": "qwen3:14b",
+    "writer": "writers_room",
+    "ok": true,
+    "seconds": 1393,
+    "lines": 9,
+    "words": 123,
+    "visuals": 5,
+    "issues_per_stage": [
+      4,
+      2
+    ],
+    "structure_issues_left": [
+      "123 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 33 spoken words (~12 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 8 facts have no source"
+    ],
+    "script": [
+      "dwight: Is garbage collection just deleting unused variables manually?",
+      "dwight: No. Garbage collection in Java is an automatic process where the JVM identifies and removes objects no longer referenced by the program, freeing up memory.",
+      "dwight: The JVM tracks all objects in the heap. If an object has no active references, it's considered unreachable and eligible for collection.",
+      "dwight: Can static fields ever be garbage collected?",
+      "dwight: No. Static fields are tied to the class loader itself. They never get collected, no matter how much you wish they would.",
+      "dwight: What happens when garbage collection runs?",
+      "dwight: Different garbage collectors handle memory in distinct ways. The Serial GC can freeze your app for up to 0.27 seconds.",
+      "dwight: That's why you don't write code during GC. Ever.",
+      "dwight: Bears. Beets. Battlestar Galactica."
+    ]
+  }
+]
