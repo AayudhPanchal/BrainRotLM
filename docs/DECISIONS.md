@@ -729,5 +729,19 @@ before and after it in view. Because of both, A6 writes the five-role room's scr
 
 **Evidence so far:** two scripts on Groq (`gpt-oss-120b`), 102 and 107 words, 1 rule problem left in each, 79 and 145 s
 including rate-limit waits. The first lost the running joke after its first line; making the wrong guess a required
-field of every beat fixed that in the second ("How DNS works": a delivery truck from the first line to the last). Not yet run
-on `qwen3:14b`, and not rated. Tests: `tests/test_small_room.py`.
+field of every beat fixed that in the second ("How DNS works": a delivery truck from the first line to the last).
+
+**Tried out on `qwen3:14b`** (2026-12-15, five scripts on four topics that are not in the study, 11 to 14 min each):
+- The first had no physical thing to misunderstand, 143 words, and 67% of them Michael's. Now the thing must be physical and
+  everyday, both lines of a beat have a word limit, and the Planner sees a short example. The next four had 99 to 116 words.
+- Dwight was bland while the plan's corrections were neutral, because the Writer copies them; the Planner now writes them
+  with his attitude.
+- A plan copied an exchange from the example (browser cookies) into "What is an API", and the Fact checker missed it. The
+  example is now about the stock market, and a plan that copies a line of it is made again.
+- Still seen in the last one: an invented statistic that the Fact checker missed ("90 percent of attacks"). The Planner is now
+  told to use no number outside its sheet; this was not tried again before A6.
+
+**Search, for both rooms:** ddgs's automatic choice sometimes returned only redirect paths, which left a script without
+sources. Yahoo and then Yandex are now asked by name; all six study topics got 5 to 8 pages.
+
+Not rated yet. Tests: `tests/test_small_room.py`.

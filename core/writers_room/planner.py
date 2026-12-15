@@ -7,12 +7,13 @@ guess that follows from it, and the correction teaches the fact, so the jokes an
 """
 
 import logging
+import re
 from dataclasses import dataclass
 from typing import Callable, List, Tuple
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from config.characters import CHARACTERS
 from core.script_review import ScriptRequirements
@@ -27,6 +28,16 @@ log = logging.getLogger(__name__)
 
 QUESTION_SHARE = 0.4        # of an exchange's words; the answer gets the rest
 SPARE_FACTS = (1, 3)        # the fact sheet has at least and at most this many more facts than beats
+PLAN_ATTEMPTS = 3
+COPIED_SHARE = 0.6          # of a line's words found in one line of the example: it was copied
+
+
+# What qwen3:14b sometimes leaves in a line: "(Fact 3)", and the "/think" its chat template adds to the request.
+_NOT_SPOKEN = re.compile(r"\s*(?:\(facts?[\s\d,and]+\)|/(?:no_)?think\b)", re.I)
+
+
+def _spoken_only(text: str) -> str:
+    return _NOT_SPOKEN.sub("", text).strip()
 
 
 @dataclass(frozen=True)
@@ -52,6 +63,8 @@ class GuessBeat(BaseModel):
     facts: List[int] = Field(description="The FACT numbers the correction uses")
     show: str = Field(description="What the viewer sees on screen meanwhile, in a few words")
 
+    _clean = field_validator("wrong_guess", "correction")(_spoken_only)
+
 
 class ReelPlan(FactSheet):
     """The fact sheet and what is built on it, in the order the Planner works it out. One flat answer: with the
@@ -60,11 +73,22 @@ class ReelPlan(FactSheet):
     beats: List[GuessBeat]
     payoff: str = Field(description="How the ending brings the misunderstanding back")
 
+    _clean = field_validator("misunderstanding", "payoff")(_spoken_only)
+
     def beats_as_text(self) -> str:
-        """The exchanges as the Writer reads them: without fact numbers, which once ended up being spoken."""
+        """The exchanges as the Writer reads them: without the numbers of the facts."""
         return "\n".join(f"BEAT {number}\n  GUESS: {beat.wrong_guess}\n  CORRECTION: {beat.correction}\n  SHOW: {beat.show}"
                          for number, beat in enumerate(self.beats, 1))
 
+
+EXAMPLE = """\
+  TOPIC: The stock market
+  MISUNDERSTANDING: The stock market is a vegetable market, and Michael goes there to buy dinner.
+  GUESS: I went to the stock market. Nobody sold me a single tomato.
+  CORRECTION: They sell slices of companies. You cannot eat one.
+  GUESS: So how fresh is my slice?
+  CORRECTION: Its price moves every second, as long as fools keep bidding.
+  PAYOFF: Fine. Then one kilo of Apple, please."""
 
 REQUEST = """\
 You are planning a short, funny explainer reel for complete beginners. Topic: {topic}
@@ -81,23 +105,28 @@ Work in this order.
 FACT SHEET. """ + FACT_SHEET_RULES + "\n" + CODE_ON_SCREEN_RULE + """
 
 MISUNDERSTANDING. The one wrong idea {believer} holds on to for the whole reel: a word in the name
-"{topic}" taken as a real, physical, everyday thing: an object, a place, a person, food, a job. Something
-a viewer can picture and {believer} can have plans for. For browser cookies: they are real cookies, and
-every website is baking them. Invent one for this topic; never reuse the example.
+"{topic}" taken as a real, physical, everyday thing that has nothing to do with computers or science: food,
+an animal, a person, a place, a job. Say in one sentence what the thing is and what {believer} thinks it does.
 
 BEATS. {beats} exchanges, each a wrong guess and its correction.
 - The first wrong guess states the misunderstanding as if it were obvious.
-- Every later wrong guess takes the correction before it and explains it with that same physical thing, so
-  the misunderstanding grows instead of going away. For the cookies: told they are notes about you, the next
-  guess is "So someone wrote on my cookie?" A plain question such as "How does it work?" is not a wrong guess.
-- Each correction says why that guess is wrong and teaches one fact from your sheet in plain words, in at
-  most {answer_words} words.
+- Every later wrong guess takes the correction before it and explains it with that same physical thing. The
+  thing is in every guess; {believer} never finds out halfway that it is not real. A plain question such as
+  "How does it work?" is not a wrong guess.
+- Each correction answers exactly that guess and teaches one fact from your sheet in plain words. It is said
+  by {explainer}, with {explainer}'s attitude and from {explainer}'s own world, never like a textbook. No two
+  corrections start with the same word or use the same put-down. No number that is not in your sheet.
+- A wrong guess has at most {question_words} words, a correction at most {answer_words}.
 - In order, the corrections go from what it is, to how it works step by step, to why it matters.
-- List the numbers of the facts a beat uses, counting your facts from 1. The numbers go only in that list.
+- "facts" lists the numbers of the facts a beat uses, counting your facts from 1. Never write a fact's number
+  in the guess or the correction.
 - Write what is said without the speaker's name. Say what the viewer sees meanwhile, in a few words.
 
-PAYOFF. How the ending brings the physical thing back: {believer} has understood, and still cannot let it
-go. For the cookies: told to reject them all, "Then what have I been eating?" It is a joke, not a summary."""
+PAYOFF. The last line, in at most {question_words} words: {believer} has understood, and still cannot let
+the physical thing go. It is a joke, not a summary.
+
+EXAMPLE, the first two exchanges for another topic. Copy its shape, never its words:
+""" + EXAMPLE
 
 
 class Planner:
@@ -112,12 +141,36 @@ class Planner:
         fewest, most = SPARE_FACTS
         request = REQUEST.format(topic=topic, cast=personas(cast), roles=roles(cast),
                                  results=numbered_sources(sources), believer=believer(cast),
+                                 explainer=CHARACTERS[cast[-1]].name,
                                  min_facts=shape.beats + fewest, max_facts=shape.beats + most,
-                                 beats=shape.beats, answer_words=shape.answer_words)
-        plan = invoke_with_retry(structured(self.llm, ReelPlan), [HumanMessage(content=request)])
+                                 beats=shape.beats, question_words=shape.question_words,
+                                 answer_words=shape.answer_words)
+        plan = self._original_plan(request)
         log_sheet(plan, sources)
         log.info(f"Misunderstanding: {plan.misunderstanding}\n{plan.beats_as_text()}\nPayoff: {plan.payoff}")
         return sources, plan
+
+    def _original_plan(self, request: str) -> ReelPlan:
+        """A plan of its own: qwen3:14b once copied an exchange from the example into another topic."""
+        for _ in range(PLAN_ATTEMPTS):
+            plan = invoke_with_retry(structured(self.llm, ReelPlan), [HumanMessage(content=request)])
+            copied = copied_lines(plan)
+            if not copied:
+                return plan
+            log.info(f"The plan copies the example, planning again: {copied}")
+        raise RuntimeError("Every plan copied lines from the prompt's example.")
+
+
+def copied_lines(plan: ReelPlan) -> List[str]:
+    """The plan's spoken lines that are mostly a line of the example."""
+    example = [_word_set(line.split(":", 1)[1]) for line in EXAMPLE.splitlines()]
+    spoken = [line for beat in plan.beats for line in (beat.wrong_guess, beat.correction)] + [plan.payoff]
+    return [line for line in spoken
+            if any(len(_word_set(line) & words) >= COPIED_SHARE * len(_word_set(line)) for words in example)]
+
+
+def _word_set(text: str) -> set:
+    return set(re.findall(r"[a-z']+", text.lower()))
 
 
 def believer(cast: List[str]) -> str:

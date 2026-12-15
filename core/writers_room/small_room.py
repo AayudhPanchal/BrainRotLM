@@ -45,7 +45,8 @@ Write the script from this plan, beat by beat and in this order, then the ending
 {beats}
 
 - {asking}. It stays a wrong guess from inside the running joke: never turn it
-  into a plain question. {explainer} says each CORRECTION in character, answering exactly what was just said.
+  into a plain question. {explainer} says each CORRECTION in character, answering exactly what was just
+  said. The plan gives the fact; you give it the attitude.
 - Every joke grows out of the running joke. No unrelated ones, and no catchphrases from the show.
 - Never add a fact the plan does not have.
 - Start a new VISUAL at each beat, showing what the plan says, and one at the ending.

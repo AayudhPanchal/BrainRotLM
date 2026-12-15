@@ -1,7 +1,7 @@
 """
 The Researcher: the facts a script may teach, each with the source it came from.
 
-A web search (DuckDuckGo, through ddgs) finds pages about the topic, and the model distils the
+A web search (through ddgs) finds pages about the topic, and the model distils the
 extracts the search engine shows into a short fact sheet. Without a connection the model writes
 the sheet from its own knowledge, and every fact is logged as unsourced.
 """
@@ -20,6 +20,9 @@ log = logging.getLogger(__name__)
 
 SEARCH_QUERIES = ("{topic}", "{topic} explained simply")
 RESULTS_PER_QUERY = 4
+# Tried in this order until one returns pages: each of them fails now and then, and Brave and Google (which ddgs
+# would pick from too) often return their own redirect paths instead of addresses.
+SEARCH_ENGINES = ("yahoo", "yandex")
 MIN_FACTS = 6
 MAX_FACTS = 10
 OWN_KNOWLEDGE = 0       # the source number of a fact that no search result supports
@@ -72,16 +75,31 @@ NO_RESULTS = "(none: the search was unavailable, so use your own knowledge and g
 
 def search_web(topic: str) -> List[Source]:
     """Pages about the topic, each once; none if the search is unavailable."""
-    try:
-        from ddgs import DDGS
-
-        with DDGS() as ddgs:
-            hits = [hit for query in SEARCH_QUERIES
-                    for hit in ddgs.text(query.format(topic=topic), max_results=RESULTS_PER_QUERY)]
-    except Exception as e:
-        log.warning(f"Web search unavailable ({e}); the facts come from the model's own knowledge")
-        return []
+    hits = [hit for query in SEARCH_QUERIES for hit in _hits(query.format(topic=topic))]
+    if not hits:
+        log.warning("Web search unavailable; the facts come from the model's own knowledge")
     return pages(hits)
+
+
+def _hits(query: str) -> List[dict]:
+    """The results of the first search engine that answers with pages."""
+    from ddgs import DDGS
+
+    for engine in SEARCH_ENGINES:
+        try:
+            with DDGS() as ddgs:
+                hits = ddgs.text(query, max_results=RESULTS_PER_QUERY, backend=engine)
+        except Exception as e:
+            log.info(f"Search: {engine} failed for '{query}' ({e})")
+            continue
+        if any(_has_address(hit) for hit in hits):
+            return hits
+    return []
+
+
+def _has_address(hit: dict) -> bool:
+    """Whether the hit names a page anyone can open, not a search engine's own redirect path."""
+    return hit.get("href", "").startswith(("http://", "https://"))
 
 
 def pages(hits: List[dict]) -> List[Source]:
@@ -89,10 +107,9 @@ def pages(hits: List[dict]) -> List[Source]:
     their own redirect paths ("/go/v1/...") instead, which cannot back up a fact."""
     sources, seen = [], set()
     for hit in hits:
-        url = hit.get("href", "")
-        if url.startswith(("http://", "https://")) and url not in seen:
-            seen.add(url)
-            sources.append(Source(title=hit.get("title", ""), url=url, extract=hit.get("body", "")))
+        if _has_address(hit) and hit["href"] not in seen:
+            seen.add(hit["href"])
+            sources.append(Source(title=hit.get("title", ""), url=hit["href"], extract=hit.get("body", "")))
     if len(sources) < len(hits):
         log.info(f"Search: kept {len(sources)} of {len(hits)} results (the rest were repeats or had no page address)")
     return sources

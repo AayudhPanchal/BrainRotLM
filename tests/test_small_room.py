@@ -10,7 +10,7 @@ from core.dialogue_pipeline import DialogueReelPipeline
 from core.script_review import ScriptRequirements
 from core.targeted_fixes import TargetedFixer
 from core.writers_room import SmallRoom, SmallRoomState, WritersRoom
-from core.writers_room.planner import GuessBeat, ReelPlan, shape_for
+from core.writers_room.planner import GuessBeat, Planner, ReelPlan, shape_for
 from core.writers_room.progress import save_progress
 from core.writers_room.research import Fact, Source
 from core.writers_room.small_room import brief
@@ -87,6 +87,17 @@ class PlanTests(unittest.TestCase):
         shape = shape_for(req)
         self.assertLessEqual((shape.beats + 1) * (shape.question_words + shape.answer_words), req.max_words)
         self.assertLess(shape.question_words, shape.answer_words)
+
+    def test_fact_numbers_and_think_tags_never_reach_the_spoken_lines(self):
+        beat = GuessBeat(wrong_guess="Is it hot?", correction="False. It files keys. (Fact 1)", facts=[1], show="keys")
+        self.assertEqual(beat.correction, "False. It files keys.")
+        self.assertEqual(ReelPlan(**{**PLAN.model_dump(), "payoff": "So, no eggs? /think"}).payoff, "So, no eggs?")
+
+    def test_a_plan_that_copies_the_example_is_made_again(self):
+        copied = PLAN.model_copy(update={"payoff": "Fine. One kilo of Apple, please."})
+        reviewer = ScriptedLLM(copied, PLAN)
+        _, plan = Planner(reviewer, search=lambda topic: SOURCES).plan("Hash maps", CAST, NO_RULES_BROKEN)
+        self.assertEqual((plan, reviewer.calls), (PLAN, 2))
 
     def test_the_writer_is_given_the_running_joke_and_no_fact_numbers(self):
         text = brief(SmallRoomState(topic="Hash maps", cast=CAST, requirements=NO_RULES_BROKEN, plan=PLAN))
