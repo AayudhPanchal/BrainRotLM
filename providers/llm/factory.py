@@ -85,15 +85,27 @@ def strict_json_schema(schema) -> dict:
     return {"type": "json_schema", "json_schema": {"name": schema.__name__, "schema": json_schema, "strict": True}}
 
 
+UNLOAD_WAIT_SECONDS = 30
+
+
 def release_llm() -> None:
-    """Unload the local model from GPU memory (Ollama reloads it on the next request)."""
+    """Unload the local model from memory (Ollama reloads it on the next request), and wait until Ollama
+    reports it gone: Ollama frees the memory a few seconds after it answers, and the next stage checks
+    how much is free (a check right after the request once saw 0.3 GB free, and 8.9 GB 14 s later)."""
     if settings.LLM_PROVIDER != "ollama":
         return
+    import time
+
     import requests
 
     try:
         requests.post(f"{settings.OLLAMA_BASE_URL}/api/generate",
                       json={"model": settings.OLLAMA_MODEL_NAME, "keep_alive": 0}, timeout=30)
+        for _ in range(UNLOAD_WAIT_SECONDS):
+            loaded = requests.get(f"{settings.OLLAMA_BASE_URL}/api/ps", timeout=10).json().get("models", [])
+            if not loaded:
+                break
+            time.sleep(1)
         log.info("LLM unloaded from the GPU")
     except requests.RequestException as e:
         log.debug(f"Could not unload the LLM ({e}); Ollama frees it after its keep-alive anyway")

@@ -146,9 +146,9 @@ class WritersRoom:
     def write_draft(self, state: RoomState) -> dict:
         drafts = [self.writer.draft(self._system_prompt(state), self._brief(state), state.topic, state.cast)
                   for _ in range(DRAFTS)]
-        problems = [len(find_issues(draft, state.requirements)) for draft in drafts]
-        log.info(f"{DRAFTS} drafts with {problems} rule problems; keeping the one with the fewest")
-        return {"script": drafts[problems.index(min(problems))]}
+        badness = [round(_badness(draft, state.requirements), 1) for draft in drafts]
+        log.info(f"{DRAFTS} drafts, badness {badness}; keeping the best")
+        return {"script": drafts[badness.index(min(badness))]}
 
     def check_rules(self, state: RoomState) -> dict:
         issues = find_issues(state.script, state.requirements)
@@ -164,7 +164,7 @@ class WritersRoom:
             return {"revisions": number, "revising_stalled": True}
         issues = find_issues(revised, state.requirements)
         report_stage(f"Revision {number}", revised, issues)
-        if len(issues) > len(state.rule_issues):
+        if _badness(revised, state.requirements) > _badness(state.script, state.requirements):
             log.info(f"Revision {number} is worse; kept the previous version")
             return {"revisions": number}
         return {"revisions": number, "script": revised, "rule_issues": issues}
@@ -209,3 +209,11 @@ class WritersRoom:
     @staticmethod
     def _brief(state: RoomState) -> str:
         return brief(state.topic, state.cast, state.outline)
+
+
+def _badness(script: DialogueScript, req: ScriptRequirements) -> float:
+    """How far a script is from done: its rule problems, plus one for every 10 words outside the word range,
+    so a script half the needed length never beats one a few words over (a 4B model's length varies a lot)."""
+    words = script.word_count
+    outside = max(0, req.min_words - words, words - req.max_words)
+    return len(find_issues(script, req)) + outside / 10

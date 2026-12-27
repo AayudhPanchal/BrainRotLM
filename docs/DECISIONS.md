@@ -883,3 +883,18 @@ beats is enforced exactly.
 number or one rule; the roles and code paths are the ones A1 and A6 kept.
 
 **Open:** the owner's blind ratings of A8 (24 scripts) are still to come; the counts above are not ratings.
+
+## D59. A draft is judged by how far it is from done, not by its number of problems; the LLM is gone before memory is checked (2026-12-28)
+
+**Decision:** choosing among the three drafts, and keeping or dropping a revision, compare "badness": the number of rule
+problems plus one for every 10 words outside the word range (`room._badness`). `release_llm` waits until Ollama
+reports the model unloaded (up to 30 s) before the next stage checks free memory.
+
+**Evidence:** the first full reel on the new framework (`outputs/check_dns_qwen35.mp4`, 2026-12-28) kept a 7-line,
+56-word draft with 3 problems over longer ones, and then dropped a 133-word revision with 5 problems for a 60-word
+version with 2: the reel was 19.7 s long. With badness, three new topics (DNS, recursion, vaccines) came out at 117, 120
+and 120 words (range 104-122). The same reel skipped its painted pictures: "it needs 3 GB of free RAM and only 0.3 GB is
+free", checked right after the unload request; 14 s later 8.9 GB was free. With the wait, the next run painted them.
+
+**Also seen in that reel, for the voice work next:** 4 of 7 lines fell back to the closest take (Dwight's takes 0.72 to
+0.77 against his threshold of 0.79; one of Michael's 0.45 against 0.64), and loudness was -15.2 LUFS against -14.
