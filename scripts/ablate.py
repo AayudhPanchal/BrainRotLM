@@ -56,11 +56,11 @@ STUDIES: Dict[str, Dict[str, Dict[str, str]]] = {
         "10": {"WORDS_PER_LINE": "10"},
         "16": {"WORDS_PER_LINE": "16"},
     },
-    # Qwen3's model card: temperature 0.7 without thinking, 0.6 with it, and never greedy decoding in
-    # thinking mode ("can lead to performance degradation and endless repetitions").
+    # Qwen3.5's model card, non-thinking general tasks: temperature 0.7, top_p 0.8, top_k 20. Ollama's
+    # qwen3.5:4b ships the thinking-mode values (temperature 1, top_p 0.95); the writer runs at 0.8 on top_p 0.95.
     "a3_writer_temperature": {
-        "0.8": {"SCRIPT_TEMPERATURE": "0.8"},
-        "0.7": {"SCRIPT_TEMPERATURE": "0.7"},
+        "now": {"SCRIPT_TEMPERATURE": "0.8"},
+        "card": {"SCRIPT_TEMPERATURE": "0.7", "OLLAMA_TOP_P": "0.8", "OLLAMA_TOP_K": "20"},
     },
     "a3_review_temperature": {
         "0.2": {"REVIEW_TEMPERATURE": "0.2"},
