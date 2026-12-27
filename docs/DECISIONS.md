@@ -912,3 +912,37 @@ now shrinks the font (48 down to 36) until the title fits one line, and uses two
 640x360, so the 9:16 crop is 202 px wide and is scaled up about 5 times; the denoise and sharpen filters cannot put the
 detail back. The fix is higher-resolution footage from the owner (1080p or better); Claude does not download gameplay
 videos it has no rights to.
+
+## D61. Voices: sampling stays; a fallback take is never one with junk in its pauses (2026-12-28)
+
+**Study:** the 12 lines of the hash-tables script (Michael and Dwight), 3 takes each, cloned from the owner's chosen
+references at today's sampling (0.68 / 0.76 / 0.86) and at livelier sampling (0.80 / 0.90 / 1.00); 72 takes, each
+measured with the pipeline's own checks plus the spread of its pitch (std of F0 in semitones, librosa's yin on the
+loud frames). Takes for listening: `outputs/voice_ab_now_then_livelier.wav` (each line today, then livelier).
+
+| | today | livelier |
+|---|---|---|
+| Michael: voice match (threshold 0.64) | 0.65, 13 of 18 above | 0.66, 13 of 18 above |
+| Dwight: voice match (threshold 0.79) | 0.75, 3 of 18 above | 0.77, 5 of 18 above |
+| words Whisper heard | 99% | 99% |
+| takes with junk in the pauses (louder than -7 dB) | 8 of 36 | 6 of 36 |
+| pitch spread, Michael (his reference: 3.81) | 3.48 | 3.33 |
+| pitch spread, Dwight (his reference: 5.98) | 4.30 | 4.07 |
+
+**Decision 1, sampling stays as the owner approved it:** livelier sampling added no measurable expression (the pitch
+spread fell slightly) and barely moved the voice match. The clones are flatter than the recordings, Dwight most (4.2
+against 6.0 semitones); what the clone copies comes from the reference, and the references are the owner's choice by
+ear (D48).
+
+**Decision 2, the fallback prefers a clean take:** when no take passes, the take kept used to be the one most like the
+recordings among those Whisper understood, even with a junk sound in a pause. It is now heard first, then free of junk,
+then most like the recordings. In this study 8 lines had no passing take; the old rule would have kept a take with junk
+on 3 of them although a clean one existed.
+
+**Not tried:** Chatterbox, the other expressive cloning model that fits the card: it pins torch 2.6 and transformers
+5.2, while Qwen3-TTS here runs on torch 2.11 and transformers 4.57, so it needs a second Python environment, which is
+more than this project should carry.
+
+**Why Dwight fails the voice check so often:** his threshold, 0.79, is the 5th percentile of his own recording's
+segments, all from one 65-second story told in one tone; Michael's 8-minute recording gives 0.64. A longer, more varied
+recording of Dwight would give both a fairer check and more for the clone to copy.

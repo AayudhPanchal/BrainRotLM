@@ -225,9 +225,11 @@ class _LineProgress:
                 self.done = True
 
     def _remember(self, take: Take, speaker_similarity: float) -> None:
-        """The closest take so far: heard by Whisper first, then most like the recordings."""
-        rank = (take.heard_enough, speaker_similarity, take.score)
-        if self.closest is None or rank > (self.closest[0].heard_enough, self.closest[1], self.closest[0].score):
+        """The closest take so far: heard by Whisper first, then free of junk sounds in its pauses, then most
+        like the recordings. A junk sound is heard by every viewer; a slightly weaker voice match is not."""
+        rank = (take.heard_enough, take.pauses_clean, speaker_similarity, take.score)
+        best = self.closest
+        if best is None or rank > (best[0].heard_enough, best[0].pauses_clean, best[1], best[0].score):
             self.closest = (take, speaker_similarity, self.reference)
 
     def _add_designed(self, take: Take) -> None:
