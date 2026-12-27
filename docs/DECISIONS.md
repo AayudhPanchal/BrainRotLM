@@ -898,3 +898,17 @@ free", checked right after the unload request; 14 s later 8.9 GB was free. With 
 
 **Also seen in that reel, for the voice work next:** 4 of 7 lines fell back to the closest take (Dwight's takes 0.72 to
 0.77 against his threshold of 0.79; one of Michael's 0.45 against 0.64), and loudness was -15.2 LUFS against -14.
+
+## D60. Two-pass loudness, the whole title, and why the gameplay looks soft (2026-12-28)
+
+**Loudness:** the finished reel is measured and corrected with FFmpeg's two-pass `loudnorm` (audio only, the video is
+copied; `dialogue_video.normalise_loudness`). The one pass inside the mix left the last two reels at -15.6 and -15.2
+LUFS against -14; the check reel corrected this way measured -14.0 (`scripts/verify_reel.py`), same 19.7 s and 30 fps.
+
+**Title:** the header pill kept only the first wrapped line, so "Why Google Needs Phonebook" read "WHY GOOGLE NEEDS". It
+now shrinks the font (48 down to 36) until the title fits one line, and uses two rows only past that.
+
+**Gameplay sharpness (not fixed):** both background files (`public/media/videos/minecraft.mp4`, `surfers.mp4`) are
+640x360, so the 9:16 crop is 202 px wide and is scaled up about 5 times; the denoise and sharpen filters cannot put the
+detail back. The fix is higher-resolution footage from the owner (1080p or better); Claude does not download gameplay
+videos it has no rights to.
