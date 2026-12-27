@@ -1,0 +1,229 @@
+[
+  {
+    "topic": "Binary search",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 188,
+    "lines": 10,
+    "words": 109,
+    "visuals": 5,
+    "issues_per_stage": [
+      4,
+      3,
+      1,
+      1
+    ],
+    "structure_issues_left": [
+      "Michael (the asker) speaks 49% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "Edit 1 would break the rules; kept the previous version",
+      "Edit 2 would break the rules; kept the previous version",
+      "Unresolved, review before publishing: does_not_follow - LINE 3: Michael's line ('Then you repeat the process on the remaining half until found!') contradicts Dwight's previous correction. He is suggesting a recursive approach to solve the unsorted list problem, which ignores the core fact that binary search requires sorted data first. -> Change Michael's line to reflect his misunderstanding: 'Wait, so I just keep cutting the list in half even if it's messy?'"
+    ],
+    "script": [
+      "michael: Wait, why does binary search fail on my unsorted contacts?",
+      "dwight: False. It fails because you cannot eliminate halves without a sorted order.",
+      "michael: Then you repeat the process on the remaining half until found!",
+      "dwight: You eliminate chunks instead of checking one item by one.",
+      "michael: It's exponentially faster than checking items one by one!",
+      "dwight: Each step eliminates roughly half the remaining possible indices.",
+      "michael: One billion numbers? I just find it in thirty steps!",
+      "dwight: Even with a billion numbers, the algorithm finds the item in thirty steps.",
+      "michael: I knew this all along! I've been writing about it in my screenplay!",
+      "dwight: The time complexity is O of log n. The growth is logarithmic."
+    ]
+  },
+  {
+    "topic": "How hash tables work",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 218,
+    "lines": 11,
+    "words": 105,
+    "visuals": 5,
+    "issues_per_stage": [
+      6,
+      5,
+      5,
+      8
+    ],
+    "structure_issues_left": [
+      "VISUAL 3 (icons) shows one icon, which leaves the card empty; give it two or three, or use a keypoint.",
+      "dwight plays 3 of 5 lines \"neutral\"; give their lines more varied emotions (and words to match).",
+      "Michael (the asker) speaks 55% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "3 of 6 facts have no source"
+    ],
+    "script": [
+      "michael: I have millions of items but searching takes forever!",
+      "dwight: Think like a digital dictionary instead of a phone book.",
+      "michael: But what if two different keys land in the same exact spot?",
+      "dwight: They don't stop us! That's why we use separate chaining!",
+      "michael: I knew that would happen! I saw that in my screenplay!",
+      "dwight: They use separate chaining, attaching lists to the spot.",
+      "michael: So whether I have ten or a billion, it's nearly instant?",
+      "dwight: Yes, average-case constant time works regardless of size.",
+      "michael: Wait, I heard simple counting letters works fine too!",
+      "dwight: False! Counting letters doesn't distribute data evenly, creating massive collisions.",
+      "michael: Unbelievable, I knew that all along!"
+    ]
+  },
+  {
+    "topic": "The TCP three-way handshake",
+    "cast": "dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 172,
+    "lines": 11,
+    "words": 117,
+    "visuals": 6,
+    "issues_per_stage": [
+      1,
+      2,
+      0
+    ],
+    "structure_issues_left": [],
+    "facts_unresolved": [
+      "Unresolved, review before publishing: wrong_fact - LINE 2: The script states the delay is because TCP requires agreement on sequence numbers. While true that sequence numbers are part of it, this omits the critical role of ACKnowledgement (ACK) packets in confirming receipt. A knowledgeable viewer would know the handshake exists specifically to prevent lost packets and ensure mutual acknowledgment, not just synchronization. -> Clarify that the delay is due to the need for a two-way confirmation process where both sides must acknowledge each other's messages to prevent data loss.",
+      "Unresolved, review before publishing: wrong_fact - VISUAL 2: The on-screen text labels the illustration as 'The beet loading circle'. This is factually incorrect; there is no such thing as a 'beet loading circle' in networking or TCP handshakes. It appears to be a hallucinated term mixing Dwight's interests with technical concepts. -> Replace with an accurate label describing the visual, such as 'TCP Handshake Illustration' or describe the actual image shown (e.g., 'Client and Server exchanging packets')."
+    ],
+    "warnings": [
+      "1 of 7 facts have no source",
+      "Edit 2 would break the rules; kept the previous version",
+      "Unresolved, review before publishing: wrong_fact - LINE 2: The script states the delay is because TCP requires agreement on sequence numbers. While true that sequence numbers are part of it, this omits the critical role of ACKnowledgement (ACK) packets in confirming receipt. A knowledgeable viewer would know the handshake exists specifically to prevent lost packets and ensure mutual acknowledgment, not just synchronization. -> Clarify that the delay is due to the need for a two-way confirmation process where both sides must acknowledge each other's messages to prevent data loss.",
+      "Unresolved, review before publishing: wrong_fact - VISUAL 2: The on-screen text labels the illustration as 'The beet loading circle'. This is factually incorrect; there is no such thing as a 'beet loading circle' in networking or TCP handshakes. It appears to be a hallucinated term mixing Dwight's interests with technical concepts. -> Replace with an accurate label describing the visual, such as 'TCP Handshake Illustration' or describe the actual image shown (e.g., 'Client and Server exchanging packets').",
+      "Unresolved, review before publishing: does_not_follow - LINE 6: The line 'This ensures no data gets lost or left hanging' follows the previous sentence about establishing a reliable path, but it feels disconnected from the specific point just made (sequence numbers). It jumps to the benefit without bridging the gap between *how* the handshake works and *why* it prevents loss. -> Add a connecting phrase: 'This ensures no data gets lost because every packet is acknowledged before the next one is sent.'"
+    ],
+    "script": [
+      "dwight: Why does my phone wait so long for a site?",
+      "dwight: It isn't waiting; it is establishing a TCP three-way handshake.",
+      "dwight: Because TCP requires both sides to agree on initial sequence numbers.",
+      "dwight: A single packet exchange cannot guarantee both parties have successfully received each other's messages.",
+      "dwight: This specific process establishes a reliable path before any data transmits.",
+      "dwight: This ensures no data gets lost or left hanging.",
+      "dwight: Wait, isn't that just for starting connections?",
+      "dwight: That is a common mistake; the handshake also occurs during termination using FIN packets.",
+      "dwight: What about when I close an app?",
+      "dwight: Just as you introduce yourself before talking, you must formally say goodbye.",
+      "dwight: Otherwise no data is lost or left hanging in the digital ether."
+    ]
+  },
+  {
+    "topic": "How HTTPS encryption works",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 191,
+    "lines": 12,
+    "words": 109,
+    "visuals": 6,
+    "issues_per_stage": [
+      3,
+      6,
+      2,
+      4
+    ],
+    "structure_issues_left": [
+      "Emotion \"neutral\" is used 3 times in a row; vary the delivery."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "Edit 1 would break the rules; kept the previous version"
+    ],
+    "script": [
+      "michael: Wait, isn't HTTPS totally different from HTTP?",
+      "dwight: False! It's just HTTP wrapped inside a locked TLS tunnel.",
+      "michael: Formerly known sounds so weird and fancy!",
+      "dwight: Think of it like swapping a sticky note for a sealed envelope.",
+      "michael: I knew certificates were key before I started!",
+      "dwight: A certificate acts like a driver's license proving who the server is.",
+      "michael: Handshake? That's such a poetic way to connect!",
+      "dwight: The handshake agrees on a code before whispering secrets.",
+      "michael: Without encryption anyone could steal my data like keys!",
+      "dwight: HTTPS scrambles packets so strangers cannot read your messages.",
+      "michael: So I'm always the security expert everyone trusts!",
+      "dwight: Port 443 keeps your private stuff safe from prying eyes."
+    ]
+  },
+  {
+    "topic": "What is a deadlock",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 198,
+    "lines": 11,
+    "words": 108,
+    "visuals": 5,
+    "issues_per_stage": [
+      5,
+      2,
+      4,
+      3
+    ],
+    "structure_issues_left": [
+      "Michael (the asker) speaks 52% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "Edit 1 left more to fix (3 against 2); kept the previous version",
+      "Unresolved, review before publishing: does_not_follow - LINE 4: Dwight introduces 'no preemption' as a condition alongside mutual exclusion, hold and wait, and circular wait. However, he immediately follows this with an analogy about 'a chain of guards,' which does not explain what 'no preemption' means (i.e., that resources cannot be forcibly taken away). This breaks the logical flow of explaining the four conditions. -> Replace 'like a chain of guards' with a brief explanation, such as 'meaning you can't just take their keys away.'"
+    ],
+    "script": [
+      "michael: My computer froze! What exactly is a deadlock?",
+      "dwight: It happens when two threads hold resources each needs.",
+      "michael: So they're all waiting on each other? What rules?",
+      "dwight: False. It's also no preemption and circular wait, like a chain of guards.",
+      "michael: So imagine two people trying to open each other's doors?",
+      "dwight: Person A holds a key but waits for Person B.",
+      "michael: If they both wait, neither can move forward at all!",
+      "dwight: Process A waits for Process B's resource, but it holds its own!",
+      "michael: So if this happens, the whole server stops moving!",
+      "dwight: It freezes servers or databases until someone acts.",
+      "michael: That means we need a plan to break the circle!"
+    ]
+  },
+  {
+    "topic": "How garbage collection works",
+    "cast": "dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 175,
+    "lines": 11,
+    "words": 122,
+    "visuals": 6,
+    "issues_per_stage": [
+      4,
+      3,
+      5,
+      1
+    ],
+    "structure_issues_left": [
+      "Dwight says \"False.\" in 2 lines; keep it to one line at most."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 6 facts have no source",
+      "Edit 1 would break the rules; kept the previous version",
+      "Unresolved, review before publishing: does_not_follow - LINE 11: The line 'I'm not here to fix your memory leaks' is a non-sequitur. It does not logically follow from the previous point about preventing crashes by avoiding manual deletion. Dwight's logic should remain strictly technical and corrective rather than role-playing as a support agent. -> Remove or replace with a direct correction: 'False! Manual deletion often leads to accessing freed memory, which causes crashes.'"
+    ],
+    "script": [
+      "dwight: So if I make a million objects, will my computer crash?",
+      "dwight: False! Garbage collection reclaims space for unreachable objects.",
+      "dwight: Okay so it cleans up automatically but how does it know?",
+      "dwight: He starts from active data points in your code and follows every connection outward.",
+      "dwight: So if that object isn't tied to active points?",
+      "dwight: It becomes garbage because it is no longer referenced.",
+      "dwight: Does that mean I have to press a button to make it clean?",
+      "dwight: False! The collector runs in the background always while you type.",
+      "dwight: Why go through all this trouble why not just delete manually?",
+      "dwight: It stops you from messing up by touching freed memory, which causes crashes.",
+      "dwight: I'm not here to fix your memory leaks, but the system will."
+    ]
+  }
+]

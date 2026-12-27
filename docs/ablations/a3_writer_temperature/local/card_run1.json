@@ -1,0 +1,244 @@
+[
+  {
+    "topic": "Binary search",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 142,
+    "lines": 11,
+    "words": 115,
+    "visuals": 6,
+    "issues_per_stage": [
+      2,
+      1,
+      2,
+      3
+    ],
+    "structure_issues_left": [
+      "Michael (the asker) speaks 57% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 9 facts have no source"
+    ],
+    "script": [
+      "michael: Why can't I just use binary search on my messy contact list?",
+      "dwight: False. It fails if data is not sorted in order.",
+      "michael: So how does it actually find the number so fast?",
+      "dwight: It cuts the list in half with every single guess.",
+      "michael: What happens if the middle number isn't the one I'm looking for?",
+      "dwight: You discard the wrong half and compare to the new middle.",
+      "michael: Does this keep going until I finally find it?",
+      "dwight: Repeat until found or list empty, discarding half each time.",
+      "michael: Why is this method so much better than just guessing?",
+      "dwight: Logarithmic time means twenty steps for a million items.",
+      "michael: Sorting is key, and I knew all along that math was genius!"
+    ]
+  },
+  {
+    "topic": "How hash tables work",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 183,
+    "lines": 12,
+    "words": 117,
+    "visuals": 6,
+    "issues_per_stage": [
+      3,
+      2,
+      2
+    ],
+    "structure_issues_left": [
+      "Michael (the asker) speaks 50% of the words; keep it under 48% and let the explainer carry the content.",
+      "Dwight says \"False.\" in 2 lines; keep it to one line at most."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "Edit 1 left more to fix (1 against 0); kept the previous version"
+    ],
+    "script": [
+      "michael: Why do we need special lists when regular ones exist?",
+      "dwight: False. Walking down a long line takes forever.",
+      "michael: Exactly! I knew it all along! Look at my mug!",
+      "dwight: A hash table stores pairs in an array via hashing.",
+      "michael: But how does the computer know which drawer to open?",
+      "dwight: It uses a hash function to turn keys into indices.",
+      "michael: Collisions? Oh, that's like when Toby steals my mug!",
+      "dwight: False. Collisions happen when multiple keys map to one index.",
+      "michael: So if I put something in, can I take it out fast?",
+      "dwight: Yes. You just go straight to the index and grab it.",
+      "michael: See? I told you! Everything is organized perfectly!",
+      "dwight: The goal is fast insertion, lookup, and removal operations."
+    ]
+  },
+  {
+    "topic": "The TCP three-way handshake",
+    "cast": "dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 147,
+    "lines": 11,
+    "words": 107,
+    "visuals": 6,
+    "issues_per_stage": [
+      1,
+      1,
+      0
+    ],
+    "structure_issues_left": [],
+    "facts_unresolved": [],
+    "warnings": [
+      "Edit 1 would break the rules; kept the previous version",
+      "Edit 2 would break the rules; kept the previous version",
+      "Unresolved, review before publishing: does_not_follow - LINE 10: The line 'The handshake builds the solid foundation before any brick' is a metaphor that does not logically follow from the previous sentence about agreeing on start numbers. The previous line explains *why* matching numbers matters (to prevent data loss), but this line suddenly shifts to construction metaphors without explaining how sequence numbers relate to bricks or foundations. -> Change to: 'They agree on the start so nothing gets lost in translation.'",
+      "Unresolved, review before publishing: garbled - LINE 11: The line 'False. You cannot build a house without a strong basement' is not a complete sentence and lacks the necessary context for an ordinary viewer to understand the analogy fully. It feels like an unfinished thought or a non-sequitur punchline that doesn't land. -> Change to: 'False. You cannot transmit data without a solid foundation.'"
+    ],
+    "script": [
+      "dwight: Why do computers need to shake hands before talking?",
+      "dwight: Because TCP needs a reliable connection before any data.",
+      "dwight: Without this handshake, who knows if the other is listening?",
+      "dwight: Exactly three messages exchange the sequence numbers right now.",
+      "dwight: Host A starts by sending that red packet out first.",
+      "dwight: How do we know they can actually talk back properly?",
+      "dwight: Three short messages prove both sides are capable of sending.",
+      "dwight: Why does matching those numbers matter so much for us?",
+      "dwight: They agree on the start so nothing gets lost in translation.",
+      "dwight: The handshake builds the solid foundation before any brick.",
+      "dwight: False. You cannot build a house without a strong basement."
+    ]
+  },
+  {
+    "topic": "How HTTPS encryption works",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 277,
+    "lines": 18,
+    "words": 161,
+    "visuals": 9,
+    "issues_per_stage": [
+      9,
+      6,
+      6,
+      3
+    ],
+    "structure_issues_left": [
+      "18 LINE tags is too long; cut to at most 13.",
+      "161 spoken words is too long; cut to at most 122.",
+      "VISUAL 5 (icons) shows one icon, which leaves the card empty; give it two or three, or use a keypoint.",
+      "Michael (the asker) speaks 57% of the words; keep it under 48% and let the explainer carry the content.",
+      "Explainer lines [2, 4, 6, 8, 10, 12, 14, 16, 18] are too thin to teach anything. Rewrite each as 9 to 22 words with one NEW specific fact: what happens, an example, or a number.",
+      "Dwight says \"False.\" in 4 lines; keep it to one line at most."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 8 facts have no source"
+    ],
+    "script": [
+      "michael: Why does my browser show a padlock icon?",
+      "dwight: That lock means HTTPS encrypts your traffic safely.",
+      "michael: It's because I'm here! The world's best boss!",
+      "dwight: Transport Layer Security TLS encrypts the data stream.",
+      "michael: Like my screenplay! You give me the script NOW!",
+      "dwight: Public key locks, private key unlocks remotely.",
+      "michael: Before we send anything, we do a handshake!",
+      "dwight: False. They verify the server's digital certificate first.",
+      "michael: Oh no! Then it's like sending letters in plain text!",
+      "dwight: Without HTTPS, attackers can read your passwords easily.",
+      "michael: That's where my karate skills come in! I punch them!",
+      "dwight: False. HTTPS stops attackers from changing your data.",
+      "michael: Well, usually we use port eighty, but my company mandates four-four-three!",
+      "dwight: HTTP uses port 80, HTTPS uses port 443.",
+      "michael: No no no! It happens super fast! Like when I call my boss for a quick chat!",
+      "dwight: False. The handshake takes just a few milliseconds.",
+      "michael: Wait, I thought the padlock meant the site is free?",
+      "dwight: False. It means a verified encrypted connection."
+    ]
+  },
+  {
+    "topic": "What is a deadlock",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 210,
+    "lines": 13,
+    "words": 115,
+    "visuals": 7,
+    "issues_per_stage": [
+      5,
+      3,
+      1,
+      2
+    ],
+    "structure_issues_left": [
+      "Michael (the asker) speaks 53% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [
+      "Unresolved, review before publishing: wrong_fact - VISUAL 5: The on-screen text labels the illustration as 'Resource Starvation'. This contradicts Fact 1 and Fact 3, which define a deadlock as processes stuck waiting for each other (mutual blocking), not just one process waiting indefinitely while others proceed. -> Change the caption to 'Deadlock' or 'Mutual Blocking'.",
+      "Unresolved, review before publishing: wrong_fact - VISUAL 6: The code snippet shows `lock_a.acquire()` followed by a check for `lock_b`. If `lock_b` fails to acquire, the code releases `lock_a` and exits. This is NOT a deadlock scenario; it is a graceful handling of potential deadlock (timeout/retry). A real deadlock would involve both processes holding one lock while waiting for the other. -> The code should demonstrate a circular wait, such as Process A acquiring Lock A then waiting for Lock B, while Process B acquires Lock B then waits for Lock A."
+    ],
+    "warnings": [
+      "1 of 8 facts have no source",
+      "Edit 2 would break the rules; kept the previous version",
+      "Unresolved, review before publishing: does_not_follow - LINE 5: Dwight's line contradicts Michael's previous question. Michael asked if he needs four specific things to happen; Dwight answers that one must break a rule to avoid the trap, which does not address the 'four things' premise. -> Dwight should clarify that these four conditions are what cause the deadlock, and breaking one prevents it.",
+      "Unresolved, review before publishing: wrong_fact - VISUAL 5: The on-screen text labels the illustration as 'Resource Starvation'. This contradicts Fact 1 and Fact 3, which define a deadlock as processes stuck waiting for each other (mutual blocking), not just one process waiting indefinitely while others proceed. -> Change the caption to 'Deadlock' or 'Mutual Blocking'.",
+      "Unresolved, review before publishing: does_not_follow - LINE 12: Michael's line asks about ensuring locks follow a 'personal order'. Dwight's correction ('consistent sequence') is technically correct but does not directly answer Michael's specific question about personal ordering. -> Dwight should explicitly state that the order must be consistent across all processes, not just personal.",
+      "Unresolved, review before publishing: wrong_fact - VISUAL 6: The code snippet shows `lock_a.acquire()` followed by a check for `lock_b`. If `lock_b` fails to acquire, the code releases `lock_a` and exits. This is NOT a deadlock scenario; it is a graceful handling of potential deadlock (timeout/retry). A real deadlock would involve both processes holding one lock while waiting for the other. -> The code should demonstrate a circular wait, such as Process A acquiring Lock A then waiting for Lock B, while Process B acquires Lock B then waits for Lock A."
+    ],
+    "script": [
+      "michael: What does a deadlock mean for my code?",
+      "dwight: It is when two processes wait forever for each other.",
+      "michael: It's like being trapped in a locked room!",
+      "michael: So I need four specific things to happen?",
+      "dwight: You must break at least one rule to avoid the trap.",
+      "michael: Both are holding something and waiting forever!",
+      "dwight: Exactly. Neither can proceed without the other.",
+      "michael: Nobody can eat because they all grab their left fork!",
+      "dwight: That is exactly how a deadlock works!",
+      "michael: I just need to fire one process!",
+      "dwight: You must break the cycle by releasing a lock.",
+      "michael: So I just need to make sure everyone's locks follow my personal order?",
+      "dwight: False. You must acquire all locks in a consistent sequence."
+    ]
+  },
+  {
+    "topic": "How garbage collection works",
+    "cast": "dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 186,
+    "lines": 9,
+    "words": 150,
+    "visuals": 7,
+    "issues_per_stage": [
+      3,
+      3,
+      2,
+      2
+    ],
+    "structure_issues_left": [
+      "150 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 37 spoken words (~13 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "2 of 6 facts have no source",
+      "Edit 1 would break the rules; kept the previous version",
+      "Edit 2 would break the rules; kept the previous version",
+      "Unresolved, review before publishing: does_not_follow - LINE 5: Dwight asks if the GC runs every time he presses Enter or hits Save. The answer provided ('It runs automatically in the background...') is factually correct regarding the *nature* of automatic GC, but it does not directly answer the specific question about user triggers (Enter/Save). The logic jumps from 'how it knows' to 'when it runs' without bridging the gap between user actions and GC execution. -> Rephrase the question or answer to better connect. For example: Dwight asks, 'Does it run every time I press Enter?' Dwight replies, 'False! It doesn't wait for your commands. It scans memory continuously in the background.'",
+      "Unresolved, review before publishing: does_not_follow - LINE 9: Dwight says, 'Correct! It automatically frees memory so developers do not have to manually delete objects.' This is a summary statement that repeats the concept from LINE 5 without adding new information or answering the final implied question about whether the process is truly automatic. It feels redundant and doesn't follow logically as a concluding punchline. -> End with a definitive, character-specific closing: 'Correct! The system handles it all. You just write code; we handle the rest.'"
+    ],
+    "script": [
+      "dwight: So, if I write code and forget to delete a variable, does my computer just crash because there's too much memory?",
+      "dwight: False! Garbage collection is an automatic system that reclaims space occupied by objects no longer referenced.",
+      "dwight: But how does the computer know which variables are useless and which ones I actually need?",
+      "dwight: Does the garbage collector run every time I press Enter or hit Save?",
+      "dwight: It runs automatically in the background without requiring a developer to call a specific command.",
+      "dwight: Okay, so it runs itself... but does that mean the old data is still sitting around somewhere waiting to be found?",
+      "dwight: No! The space is completely reclaimed and available for reuse immediately after the cleanup finishes.",
+      "dwight: So basically, it's like a janitor who never sleeps and keeps the office clean so I can keep working?",
+      "dwight: Correct! It automatically frees memory so developers do not have to manually delete objects."
+    ]
+  }
+]

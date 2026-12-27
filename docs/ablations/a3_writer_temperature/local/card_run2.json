@@ -1,0 +1,236 @@
+[
+  {
+    "topic": "Binary search",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 227,
+    "lines": 15,
+    "words": 128,
+    "visuals": 8,
+    "issues_per_stage": [
+      6,
+      4,
+      4,
+      3
+    ],
+    "structure_issues_left": [
+      "15 LINE tags is too long; cut to at most 13.",
+      "128 spoken words is too long; cut to at most 122.",
+      "Michael (the asker) speaks 55% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 8 facts have no source"
+    ],
+    "script": [
+      "michael: Why can't I just guess the middle name?",
+      "dwight: False. Binary search fails on unsorted lists.",
+      "michael: So I sort everyone by how much they love me?",
+      "dwight: You must arrange names alphabetically first.",
+      "michael: Oh no, do I have to check every office?",
+      "dwight: No. If the middle name is wrong, it skips half instantly.",
+      "michael: Like a magic eraser that deletes rooms?",
+      "dwight: Exactly. You throw away fifty percent of the list.",
+      "michael: Cutting it exactly in half like a perfect sandwich?",
+      "dwight: Mathematically precise. No guessing, just division.",
+      "michael: Is this faster than walking to Scranton?",
+      "dwight: Yes. It scales logarithmically, while linear search grows slowly.",
+      "michael: For a million people, it takes fewer than twenty steps?",
+      "dwight: Correct. One million items needs fewer than twenty checks.",
+      "michael: I just forward it along to my World's Best Boss mug!"
+    ]
+  },
+  {
+    "topic": "How hash tables work",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 164,
+    "lines": 9,
+    "words": 106,
+    "visuals": 5,
+    "issues_per_stage": [
+      2,
+      3,
+      1,
+      1
+    ],
+    "structure_issues_left": [
+      "Michael (the asker) speaks 50% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "2 of 6 facts have no source",
+      "Edit 1 left more to fix (1 against 0); kept the previous version"
+    ],
+    "script": [
+      "michael: It's inefficient! We scan the whole roster every time!",
+      "dwight: False. A hash table is a dictionary; you look up by key.",
+      "michael: O-what? Like my screenplay where I find the villain instantly!",
+      "michael: It's magic! A hash function turns the subject into comedy gold!",
+      "dwight: There is no magic. It is a deterministic algorithm mapping keys to indices.",
+      "michael: Oh, a collision! When two keys result in the same index!",
+      "dwight: When collisions occur, we use chaining to store multiple items at that spot.",
+      "michael: Wait... I see it now! The constant time O of 1 efficiency!",
+      "dwight: Yes, on average operations are O of 1. It is vastly faster than linear search."
+    ]
+  },
+  {
+    "topic": "The TCP three-way handshake",
+    "cast": "dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 136,
+    "lines": 12,
+    "words": 111,
+    "visuals": 6,
+    "issues_per_stage": [
+      1,
+      0
+    ],
+    "structure_issues_left": [],
+    "facts_unresolved": [],
+    "warnings": [
+      "Edit 1 would break the rules; kept the previous version"
+    ],
+    "script": [
+      "dwight: Why does my internet feel like it's taking forever?",
+      "dwight: That delay is the TCP three-way handshake setup.",
+      "dwight: The first step involves the client sending a SYN request.",
+      "dwight: The second step is the server responding with a SYN-ACK.",
+      "dwight: So that's it? The server just said yes?",
+      "dwight: No, not quite. The final step requires an ACK segment.",
+      "dwight: It is like the receiver saying they understand the rules.",
+      "dwight: Why go through all that trouble? Can't we just skip?",
+      "dwight: This ensures both parties are ready to exchange data.",
+      "dwight: Wait, so the connection fails if we skip?",
+      "dwight: False. Without all three steps, data cannot be transmitted.",
+      "dwight: That is why your internet feels like it's taking forever."
+    ]
+  },
+  {
+    "topic": "How HTTPS encryption works",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 193,
+    "lines": 16,
+    "words": 107,
+    "visuals": 8,
+    "issues_per_stage": [
+      4,
+      2,
+      7,
+      3
+    ],
+    "structure_issues_left": [
+      "16 LINE tags is too long; cut to at most 13.",
+      "Explainer lines [2, 4, 6, 8, 10, 12, 14, 16] are too thin to teach anything. Rewrite each as 9 to 22 words with one NEW specific fact: what happens, an example, or a number."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 7 facts have no source",
+      "Edit 1 would break the rules; kept the previous version"
+    ],
+    "script": [
+      "michael: Why does my site have a lock?",
+      "dwight: The lock means you are using HTTPS.",
+      "michael: It's the most advanced security ever!",
+      "dwight: False. It uses a session key.",
+      "michael: How does it know I'm safe?",
+      "dwight: The browser checks the digital certificate.",
+      "michael: How do we keep our chat secret?",
+      "dwight: They share a key no one else knows.",
+      "michael: Can hackers steal our messages?",
+      "dwight: No. The packet is useless without the key.",
+      "michael: Does it work on all traffic?",
+      "dwight: Yes. Port 443 means secure connection.",
+      "michael: Is it only when I log in?",
+      "dwight: No. It protects every single data packet.",
+      "michael: Wait, what? I thought it was fake!",
+      "dwight: The lock is real. Your data is safe."
+    ]
+  },
+  {
+    "topic": "What is a deadlock",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 184,
+    "lines": 12,
+    "words": 118,
+    "visuals": 6,
+    "issues_per_stage": [
+      3,
+      3,
+      1
+    ],
+    "structure_issues_left": [
+      "Michael (the asker) speaks 58% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "Edit 1 would break the rules; kept the previous version"
+    ],
+    "script": [
+      "michael: Why does my computer freeze when I open two files?",
+      "dwight: That is a deadlock where neither party can move forward.",
+      "michael: So how do we know for sure it is actually happening?",
+      "dwight: We check if all four specific conditions exist together.",
+      "michael: Can you show me a picture of what that circular waiting looks like?",
+      "dwight: Yes visualize it as a graph where threads wait in a circle.",
+      "michael: Is this just a theory that only happens on super complex servers?",
+      "dwight: Absolutely not they happen when processes lock resources simultaneously.",
+      "michael: Wait so if I am a beginner why am I getting stuck on this?",
+      "dwight: Because you overthink complexity before understanding the basic loop.",
+      "michael: I knew that moment was coming all along.",
+      "dwight: False."
+    ]
+  },
+  {
+    "topic": "How garbage collection works",
+    "cast": "dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 169,
+    "lines": 11,
+    "words": 131,
+    "visuals": 6,
+    "issues_per_stage": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "structure_issues_left": [
+      "131 spoken words is too long; cut to at most 122."
+    ],
+    "facts_unresolved": [
+      "Unresolved, review before publishing: wrong_fact - LINE 2: The line states the GC 'reclaims that space immediately'. Fact 6 clarifies that reclaimed memory becomes available again, but it does not happen instantaneously upon identification; there is a process involved. The word 'immediately' misrepresents the timing of the reclamation relative to the object's removal. -> Change 'immediately' to 'eventually' or 'soon enough to be reused'.",
+      "Unresolved, review before publishing: wrong_fact - LINE 4: The line asks if the GC runs 'all by itself without me telling it'. Fact 4 states it runs 'without requiring developers to call a specific command or method under normal circumstances', but Fact 5 explicitly notes that a trigger occurs when memory surpasses a threshold. The system does not run indefinitely in a vacuum; it is triggered by conditions (like low physical memory or heap thresholds), meaning the developer's environment (the OS/VM) sets the rules, even if they don't write code for it. -> Clarify that while no manual 'delete' command is needed, the system still operates based on specific triggers like memory thresholds set by the runtime environment.",
+      "Unresolved, review before publishing: wrong_fact - LINE 10: The line claims forgetting to delete something won't cause a crash from running out of space. While Fact 3 says GC eliminates memory leaks, it does not guarantee that the program will never run out of space if the application allocates more memory than physically available on the machine. The system frees unreachable objects, but if total allocation exceeds physical RAM, the OS will eventually kill the process (crash), regardless of whether the developer manually deleted something. -> Adjust to reflect that while GC prevents logical memory leaks, the program can still crash due to physical memory exhaustion if total usage exceeds available RAM."
+    ],
+    "warnings": [
+      "1 of 10 facts have no source",
+      "Edit 1 would break the rules; kept the previous version",
+      "Edit 2 would break the rules; kept the previous version",
+      "Unresolved, review before publishing: wrong_fact - LINE 2: The line states the GC 'reclaims that space immediately'. Fact 6 clarifies that reclaimed memory becomes available again, but it does not happen instantaneously upon identification; there is a process involved. The word 'immediately' misrepresents the timing of the reclamation relative to the object's removal. -> Change 'immediately' to 'eventually' or 'soon enough to be reused'.",
+      "Unresolved, review before publishing: wrong_fact - LINE 4: The line asks if the GC runs 'all by itself without me telling it'. Fact 4 states it runs 'without requiring developers to call a specific command or method under normal circumstances', but Fact 5 explicitly notes that a trigger occurs when memory surpasses a threshold. The system does not run indefinitely in a vacuum; it is triggered by conditions (like low physical memory or heap thresholds), meaning the developer's environment (the OS/VM) sets the rules, even if they don't write code for it. -> Clarify that while no manual 'delete' command is needed, the system still operates based on specific triggers like memory thresholds set by the runtime environment.",
+      "Unresolved, review before publishing: wrong_fact - LINE 10: The line claims forgetting to delete something won't cause a crash from running out of space. While Fact 3 says GC eliminates memory leaks, it does not guarantee that the program will never run out of space if the application allocates more memory than physically available on the machine. The system frees unreachable objects, but if total allocation exceeds physical RAM, the OS will eventually kill the process (crash), regardless of whether the developer manually deleted something. -> Adjust to reflect that while GC prevents logical memory leaks, the program can still crash due to physical memory exhaustion if total usage exceeds available RAM."
+    ],
+    "script": [
+      "dwight: Why does my computer suddenly slow down?",
+      "dwight: It's not the program slowing down; it's memory management cleaning up old data.",
+      "dwight: Garbage collection reclaims that space immediately for new objects.",
+      "dwight: But does it really do that all by itself without me telling it?",
+      "dwight: Exactly, developers don't need to write any delete code at all.",
+      "dwight: If I create a new object, does it start empty or do I fill it first?",
+      "dwight: No, managed objects start clean and ready to use immediately.",
+      "dwight: Okay, when does it actually decide to stop and clean up everything?",
+      "dwight: It decides based on a specific threshold when the heap gets too full.",
+      "dwight: Wait, if I forget to delete something, won't my program crash from running out of space?",
+      "dwight: Not necessarily, the system finds them and frees them up eventually."
+    ]
+  }
+]

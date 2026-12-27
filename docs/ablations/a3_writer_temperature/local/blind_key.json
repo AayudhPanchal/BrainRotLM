@@ -1,0 +1,122 @@
+{
+  "S01": {
+    "setting": "now",
+    "run": 1,
+    "topic": "Binary search"
+  },
+  "S02": {
+    "setting": "now",
+    "run": 2,
+    "topic": "Binary search"
+  },
+  "S03": {
+    "setting": "card",
+    "run": 2,
+    "topic": "Binary search"
+  },
+  "S04": {
+    "setting": "card",
+    "run": 1,
+    "topic": "Binary search"
+  },
+  "S05": {
+    "setting": "now",
+    "run": 2,
+    "topic": "How hash tables work"
+  },
+  "S06": {
+    "setting": "now",
+    "run": 1,
+    "topic": "How hash tables work"
+  },
+  "S07": {
+    "setting": "card",
+    "run": 1,
+    "topic": "How hash tables work"
+  },
+  "S08": {
+    "setting": "card",
+    "run": 2,
+    "topic": "How hash tables work"
+  },
+  "S09": {
+    "setting": "now",
+    "run": 2,
+    "topic": "The TCP three-way handshake"
+  },
+  "S10": {
+    "setting": "card",
+    "run": 1,
+    "topic": "The TCP three-way handshake"
+  },
+  "S11": {
+    "setting": "card",
+    "run": 2,
+    "topic": "The TCP three-way handshake"
+  },
+  "S12": {
+    "setting": "now",
+    "run": 1,
+    "topic": "The TCP three-way handshake"
+  },
+  "S13": {
+    "setting": "now",
+    "run": 2,
+    "topic": "How HTTPS encryption works"
+  },
+  "S14": {
+    "setting": "card",
+    "run": 2,
+    "topic": "How HTTPS encryption works"
+  },
+  "S15": {
+    "setting": "now",
+    "run": 1,
+    "topic": "How HTTPS encryption works"
+  },
+  "S16": {
+    "setting": "card",
+    "run": 1,
+    "topic": "How HTTPS encryption works"
+  },
+  "S17": {
+    "setting": "card",
+    "run": 1,
+    "topic": "What is a deadlock"
+  },
+  "S18": {
+    "setting": "card",
+    "run": 2,
+    "topic": "What is a deadlock"
+  },
+  "S19": {
+    "setting": "now",
+    "run": 1,
+    "topic": "What is a deadlock"
+  },
+  "S20": {
+    "setting": "now",
+    "run": 2,
+    "topic": "What is a deadlock"
+  },
+  "S21": {
+    "setting": "now",
+    "run": 1,
+    "topic": "How garbage collection works"
+  },
+  "S22": {
+    "setting": "now",
+    "run": 2,
+    "topic": "How garbage collection works"
+  },
+  "S23": {
+    "setting": "card",
+    "run": 1,
+    "topic": "How garbage collection works"
+  },
+  "S24": {
+    "setting": "card",
+    "run": 2,
+    "topic": "How garbage collection works"
+  }
+}

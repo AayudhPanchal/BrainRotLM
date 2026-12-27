@@ -1,0 +1,228 @@
+[
+  {
+    "topic": "Binary search",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 155,
+    "lines": 11,
+    "words": 115,
+    "visuals": 6,
+    "issues_per_stage": [
+      4,
+      4,
+      2,
+      3
+    ],
+    "structure_issues_left": [
+      "Image caption \"Walking vs Teleporting\" just describes the picture; write what the viewer learns from it in 2-5 words.",
+      "Michael (the asker) speaks 55% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "Edit 1 would break the rules; kept the previous version",
+      "Edit 2 would break the rules; kept the previous version",
+      "Unresolved, review before publishing: does_not_follow - LINE 10: Dwight's line does not follow logically from Michael's previous question. Michael asked about finding items in 30 steps for a billion items; Dwight responds with the total number of comparisons (30) rather than confirming that it takes 30 steps to find the item, which creates a slight disconnect in the explanation flow. -> Change to: 'One billion items requires no more than thirty comparisons total.'"
+    ],
+    "script": [
+      "michael: Why does everyone say Binary Search is the fastest way?",
+      "dwight: False. You cannot search an unsorted list and expect results.",
+      "michael: So I need to organize my desk before looking for anything?",
+      "dwight: Only then does the algorithm have any chance of working.",
+      "michael: Okay so what is this magic trick actually called?",
+      "dwight: You check the center item and immediately throw away fifty percent.",
+      "michael: Wait so I cut the pile in half every single time?",
+      "dwight: Yes. You narrow the range until only one possible location exists.",
+      "michael: For a billion items I find it in only thirty steps?",
+      "dwight: One billion items requires no more than thirty comparisons total.",
+      "michael: I always knew this shortcut was the key to true efficiency!"
+    ]
+  },
+  {
+    "topic": "How hash tables work",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 175,
+    "lines": 10,
+    "words": 129,
+    "visuals": 5,
+    "issues_per_stage": [
+      5,
+      5,
+      4,
+      5
+    ],
+    "structure_issues_left": [
+      "129 spoken words is too long; cut to at most 122.",
+      "dwight plays 3 of 5 lines \"neutral\"; give their lines more varied emotions (and words to match).",
+      "Lines [5, 9] repeat an earlier line; replace each with a new step, example or detail.",
+      "Michael (the asker) speaks 51% of the words; keep it under 48% and let the explainer carry the content.",
+      "Dwight says \"False.\" in 3 lines; keep it to one line at most."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 7 facts have no source"
+    ],
+    "script": [
+      "michael: You know, I've always believed that speed is just a matter of perspective!",
+      "dwight: False. A linear search checks every item one by one and takes forever.",
+      "michael: So maybe I need a special spell like in my screenplay?",
+      "dwight: Correct. A hash function takes a key and calculates an exact index instantly.",
+      "michael: So maybe I need a special spell like in my screenplay Threat Level Midnight?",
+      "dwight: False. We use complex formulas, not just counting characters in strings.",
+      "michael: What if two different keys hit the exact same spot? That would be terrible!",
+      "dwight: That is a collision, but our imperfect functions handle them efficiently every time.",
+      "michael: So maybe I need a special spell like in my screenplay, Threat Level Midnight?",
+      "dwight: False. Hash tables avoid slow linear searches so your data retrieval is instantaneous."
+    ]
+  },
+  {
+    "topic": "The TCP three-way handshake",
+    "cast": "dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 111,
+    "lines": 8,
+    "words": 104,
+    "visuals": 4,
+    "issues_per_stage": [
+      1,
+      3,
+      0
+    ],
+    "structure_issues_left": [],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 6 facts have no source",
+      "Edit 1 would break the rules; kept the previous version"
+    ],
+    "script": [
+      "dwight: Why does my phone take three seconds to load a webpage?",
+      "dwight: That's the TCP handshake, setting up a reliable line before sending any data.",
+      "dwight: It takes exactly three steps: you ask, they agree, and you confirm everything.",
+      "dwight: This ensures both parties agree on sequence numbers to synchronize their data streams perfectly.",
+      "dwight: If you forget that final hello, the server assumes you quit mid-move entirely.",
+      "dwight: Without that last confirmation, the connection dies and they walk away completely forever.",
+      "dwight: False. Skip the last step and the line goes dead instantly right now.",
+      "dwight: I don't care about your guesses when I know exactly how it works today."
+    ]
+  },
+  {
+    "topic": "How HTTPS encryption works",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 269,
+    "lines": 11,
+    "words": 100,
+    "visuals": 6,
+    "issues_per_stage": [
+      8,
+      5,
+      4,
+      5
+    ],
+    "structure_issues_left": [
+      "Only 100 spoken words; the reel needs 104-122 (about 4 more), mostly in the explainer's lines.",
+      "dwight plays 3 of 5 lines \"neutral\"; give their lines more varied emotions (and words to match).",
+      "Michael (the asker) speaks 53% of the words; keep it under 48% and let the explainer carry the content.",
+      "Dwight says \"False.\" in 2 lines; keep it to one line at most."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 7 facts have no source",
+      "Edit 1 left more to fix (3 against 1); kept the previous version",
+      "Unresolved, review before publishing: does_not_follow - LINE 2: Dwight's line contradicts the previous question and fails to answer it. Michael asked how the site knows he is actually *him* (identity verification), but Dwight responds about checking the browser's ID before speaking, which conflates user identity with server authentication. The fact sheet confirms the server proves its own identity via a certificate, not that the browser checks the user's ID first. -> Dwight should explain that the server sends its digital certificate to prove *its* identity."
+    ],
+    "script": [
+      "michael: So does HTTPS mean my data is secret?",
+      "dwight: False. The browser checks your ID before you even speak.",
+      "michael: How does the site know I am actually me?",
+      "dwight: Server sends digital certificate to prove identity.",
+      "michael: My browser checks it against a trusted authority list!",
+      "dwight: Your browser verifies the certificate against that list.",
+      "michael: We make a unique combination lock for this visit!",
+      "dwight: Both sides generate a session key to encrypt data.",
+      "michael: Without it, anyone can sniff those open packets!",
+      "dwight: False! That data is sitting there in plain sight for anyone to read!",
+      "michael: It protects my bank login so no one reads it!"
+    ]
+  },
+  {
+    "topic": "What is a deadlock",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 195,
+    "lines": 13,
+    "words": 156,
+    "visuals": 7,
+    "issues_per_stage": [
+      4,
+      5,
+      4
+    ],
+    "structure_issues_left": [
+      "156 spoken words is too long; cut to at most 122.",
+      "dwight plays 4 of 6 lines \"neutral\"; give their lines more varied emotions (and words to match).",
+      "Michael (the asker) speaks 54% of the words; keep it under 48% and let the explainer carry the content.",
+      "Michael explains things in lines [3, 9]; the asker should ask, guess wrong or react. Give those explanations to the explainer."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 9 facts have no source"
+    ],
+    "script": [
+      "michael: I heard computers get stuck forever, but I don't get it.",
+      "dwight: A deadlock is when two processes wait for each other's resources!",
+      "michael: That sounds like being in a room with someone holding the door.",
+      "dwight: False. Unlike traffic jams, deadlocks never resolve themselves naturally.",
+      "michael: So if I break one rule, like letting go of the hammer, it works?",
+      "dwight: Yes. If you release your resource or stop waiting, the loop breaks.",
+      "michael: Wait, so I hold a hammer but need a screwdriver? That's crazy!",
+      "dwight: Exactly. You keep one tool while desperately asking for another you don't have.",
+      "michael: Oh, I see! It's like a cycle where everyone waits for the other to start!",
+      "dwight: No. It is a circular chain where both processes wait for the other forever.",
+      "michael: So we just have to manually kill and restart them? Seems harsh!",
+      "dwight: Yes. Manual intervention is often the only guaranteed way to break it.",
+      "michael: No! I don't want to lose all my progress!"
+    ]
+  },
+  {
+    "topic": "How garbage collection works",
+    "cast": "dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 192,
+    "lines": 7,
+    "words": 121,
+    "visuals": 5,
+    "issues_per_stage": [
+      1,
+      1,
+      1,
+      2
+    ],
+    "structure_issues_left": [
+      "One VISUAL stays on screen for about 34 spoken words (~12 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [
+      "Unresolved, review before publishing: wrong_fact - LINE 4: Dwight claims 'tri-color marking overhead scales with the number of pointers' as the reason unmarked junk is deleted. This contradicts Fact 7, which states that tri-color marking overhead scales with pointer count (which is true), but implies this scaling is the *cause* for deletion or a direct consequence of the deletion logic itself in a confusing way. More critically, Line 4 conflates the mechanism of identification (marking) with the result (deletion). The fact sheet says unmarked objects are deleted because they are unreachable; it does not say they are deleted *because* the overhead scales with pointers. The scaling is a technical detail about performance cost, not the definition of what constitutes garbage. -> Dwight should clarify that unmarked items are deleted because they are unreachable, and then separately mention the tri-color marking detail as a complexity note, rather than linking the deletion directly to the overhead scaling in the same breath."
+    ],
+    "warnings": [
+      "Edit 1 left more to fix (4 against 1); kept the previous version",
+      "Edit 2 would break the rules; kept the previous version",
+      "Unresolved, review before publishing: wrong_fact - LINE 4: Dwight claims 'tri-color marking overhead scales with the number of pointers' as the reason unmarked junk is deleted. This contradicts Fact 7, which states that tri-color marking overhead scales with pointer count (which is true), but implies this scaling is the *cause* for deletion or a direct consequence of the deletion logic itself in a confusing way. More critically, Line 4 conflates the mechanism of identification (marking) with the result (deletion). The fact sheet says unmarked objects are deleted because they are unreachable; it does not say they are deleted *because* the overhead scales with pointers. The scaling is a technical detail about performance cost, not the definition of what constitutes garbage. -> Dwight should clarify that unmarked items are deleted because they are unreachable, and then separately mention the tri-color marking detail as a complexity note, rather than linking the deletion directly to the overhead scaling in the same breath."
+    ],
+    "script": [
+      "dwight: Wait, why does my computer slow down? I do nothing but it's lagging.",
+      "dwight: It is garbage collection finding unused memory. That pile of old beet leaves takes space until GC cleans it.",
+      "dwight: So how does it know what to throw away? It marks roots like your login, then sweeps connected things.",
+      "dwight: What happens to unmarked junk? They are deleted because the tri-color marking overhead counts pointers.",
+      "dwight: Wait, so GC is hard to optimize? Yes, because overhead scales with pointer count, not raw buffer size.",
+      "dwight: Does GC mean I never worry? False. You still need clean code or the GC gets confused.",
+      "dwight: I don't care if you write bad stuff. Just write clean code so the machine knows exactly what to keep."
+    ]
+  }
+]
