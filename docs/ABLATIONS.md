@@ -177,3 +177,23 @@ Both fit the 6 GB card. Simple framework 2, 6 topics; Phi-4-mini's second run wa
 answer plain. Raw data: `docs/ablations/a9_small_models/local/`. Phi-4-mini wrote broken scripts on 4 of 6 topics
 (binary search: 3 lines, 23 words, the first only "..."; "Dwight:" inside spoken lines; garbage collection about rubbish
 trucks and compost). **Kept: `qwen3.5:4b`** (D57).
+
+### A3. The writer's sampling: today's against Qwen3.5's model card (2026-12-28)
+
+**Setup:** `qwen3.5:4b`, the framework of D58 with the badness rule of D59, 6 topics x 2 runs. "now": temperature 0.8
+on Ollama's top_p 0.95 (the model's thinking-mode default). "card": the model card's non-thinking values, temperature
+0.7, top_p 0.8, top_k 20. Raw data: `docs/ablations/a3_writer_temperature/local/`.
+
+| | now | card |
+|---|---|---|
+| words per script (limit 122) | 117 (100-156) | 123 (107-163) |
+| scripts over 122 words or 13 lines | **2** | 5 |
+| Dwight's lines opening "False", "Fact" or "Question" | 20% | 18% |
+| hard-rule issues in the first draft / left at the end | 3.83 / 1.92 | 3.33 / 1.67 |
+| factual problems the room could not fix | 0.25 | 0.42 |
+| problems the common fact check found | 3.25 | 3.42 |
+| minutes per script | 3.11 | 3.08 |
+
+**Conclusion:** keep "now". The card's values are no better on any count beyond noise and hold the length worse.
+"now" here is also the first run of the study topics with the badness rule: 2 of 12 over the limit, against 5 of 12
+before it (A8, simple 3).
