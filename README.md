@@ -22,7 +22,7 @@ Generative models are unreliable, so each step that generates something is follo
 |---|---|---|---|
 | Script | Qwen3-14B, from a sourced fact sheet and a checked outline (the writers' room) | rules for length, pacing, code and repetition | sent back with the faults listed, up to 3 times |
 | Facts, flow, humour | Qwen3-14B | a Critic that reasons before answering and checks the facts against the fact sheet; its notes are structured output (a pydantic schema) | only the noted lines are rewritten, kept unless more is left to fix |
-| Voice | Qwen3-TTS, cloned from the character's recordings | Whisper compares it with the script; ECAPA checks it sounds like the recordings | 4 takes per clip, then the next clip, then the designed voice (logged) |
+| Voice | Qwen3-TTS, cloned from the character's recordings | Whisper compares it with the script; ECAPA checks it sounds like the recordings; no junk sounds in the pauses | 4 takes per clip, then the next clip; if none passes, the closest clean take (logged) |
 | Pictures | SDXL-Turbo | CLIP scores four candidates against the description | the closest one is kept |
 
 ## Does the checking work?

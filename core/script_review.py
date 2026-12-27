@@ -215,6 +215,9 @@ def _visual_issues(script: DialogueScript, req: ScriptRequirements) -> List[str]
         steps = len(v.content.splitlines())
         if v.kind in ("flow", "layers") and steps > req.max_diagram_steps:
             out.append(f"VISUAL {n} ({v.kind}) has {steps} steps; merge them into {req.max_diagram_steps} so it is readable.")
+        if v.kind == "icons" and steps < 2:
+            out.append(f"VISUAL {n} (icons) shows one icon, which leaves the card empty; give it two or three, "
+                       f"or use a keypoint.")
     images = [v for v in script.visuals if v.kind == "image"]
     if images and not req.allow_images:
         out.append(f"{len(images)} image VISUAL(s) used, but this reel allows only drawn visuals: replace each "
