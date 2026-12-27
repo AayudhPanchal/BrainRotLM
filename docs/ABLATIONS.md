@@ -14,7 +14,8 @@ the code also gets a decision in [DECISIONS.md](DECISIONS.md).
 - **Measured automatically** (`scripts/evaluate.py --dry-run`): hard-rule issues in the first draft and in the final
   script, unresolved factual problems, revision and edit rounds used, minutes per script, words per line.
 - **Rated by the owner, blind.** The scripts are shuffled and shown without the setting that wrote them; each is rated
-  for whether it makes sense from start to finish (and, up to A6, whether it is funny; D54).
+  for whether it makes sense from start to finish, and from A7 on whether each line sounds like its character
+  (up to A6, whether it was funny instead; D54).
 - **Recorded.** Each study gets an entry below: date, commit, model, setup, results table, conclusion. The raw numbers go
   in `docs/ablations/<study>.json`.
 
@@ -24,6 +25,7 @@ the code also gets a decision in [DECISIONS.md](DECISIONS.md).
 |---|---|---|
 | A1 | Does the writers' room write better scripts than the classic writer? | `SCRIPT_WRITER=classic` vs `writers_room` |
 | A6 | Does the room need five roles? | `SCRIPT_WRITER=writers_room` vs `small_room` (Planner, Writer, Fact checker; D52) |
+| A7 | Does showing the writer how each character really talks beat the invented example? | `WRITER_EXAMPLE=microwave` vs `recordings` (D56) |
 | A2 | How long should a line be? `WORDS_PER_LINE = 13` was never measured | `WORDS_PER_LINE` 13 / 10 / 16 |
 | A3a | Is the writer's temperature 0.8 too high? | `SCRIPT_TEMPERATURE` 0.8 / 0.7 (Qwen3's advice without thinking) |
 | A3b | Is the reviewers' 0.2 too low for thinking mode? | `REVIEW_TEMPERATURE` 0.2 / 0.6 (Qwen3's advice with thinking) |
@@ -45,7 +47,7 @@ returned broken JSON (2026-12-14, 17:41-18:19), which is what the card warns of.
 `OLLAMA_REPEAT_PENALTY` now pin them; unset, each model keeps its own. A5 pins both models to the 14B's values, so
 only the size differs.
 
-A1 ran first and kept the writers' room; A6 kept its five roles. A2-A5 run on the five-role room. Groq's free tier allowed only about five scripts a day
+A1 ran first and kept the writers' room; A6 kept its five roles. A7 runs next, then A2-A5 on what it keeps. Groq's free tier allowed only about five scripts a day
 (2026-12-14), so a Groq screen of many settings takes days; A1 is settled by its local run, which covers both settings.
 
 ## Results

@@ -24,7 +24,7 @@ Files, in docs/ablations/<study>/<provider>/:
                             settings are judged alike (each writer's own reviewer differs)
     summary.json            the table below, per setting
     rating_sheet.md         every script, shuffled within each topic, without the setting that wrote it
-    ratings.csv             the owner fills in funny and makes_sense, 1 to 5
+    ratings.csv             the owner fills in makes_sense and in_character, 1 to 5
     blind_key.json          which setting wrote which script: not to be opened before rating
 """
 
@@ -74,6 +74,18 @@ STUDIES: Dict[str, Dict[str, Dict[str, str]]] = {
     # Local only. Both models get the 14B's sampling (its Modelfile), so only the size differs: qwen3:8b from
     # Ollama's library would otherwise use top_p 0.95 and no repeat penalty. The common fact judge stays on
     # .env's model (qwen3:14b) for both, so both are judged alike.
+    # The writer's example: one invented exchange about microwaves, or real lines from each character's recording
+    # (services/voice_samples.py). Asked after a Reddit thread on natural scripts: a sample of the voice did more
+    # than a list of rules.
+    "a7_voice_examples": {
+        "microwave": {"WRITER_EXAMPLE": "microwave"},
+        "recordings": {"WRITER_EXAMPLE": "recordings"},
+    },
+    # The writing framework: today's room (written from commit "baseline", see D58) against the simpler one.
+    "a8_framework": {
+        "current": {},
+        "simple": {},
+    },
     "a5_model_size": {
         "qwen3_14b": {"OLLAMA_MODEL_NAME": "qwen3:14b", **SAMPLING_OF_THE_14B},
         "qwen3_8b": {"OLLAMA_MODEL_NAME": "qwen3:8b", **SAMPLING_OF_THE_14B},
@@ -87,7 +99,7 @@ WRITTEN_OFFLINE = "Web search unavailable"      # the Researcher's warning when 
 _RATE_LIMIT_WAIT = re.compile(r"asks to wait (\d+) min")
 _UNSOURCED = re.compile(r"(\d+) of (\d+) facts have no source")
 _UNRESOLVED_FACT = re.compile(r"wrong_fact")
-RATINGS = ("funny", "makes_sense")
+RATINGS = ("makes_sense", "in_character")     # funny is no longer a goal (D54)
 
 
 @dataclass
@@ -246,12 +258,13 @@ def judge_facts(study: Study) -> None:
     """One fact check, the same for every setting, of each finished script's spoken lines.
     Saved after every script, and never repeated for a script already judged."""
     os.environ.update(PROVIDERS[study.provider])
+    from config.settings import settings
     from core.fact_check import FactChecker
     from providers.llm.factory import chat_model
 
     path = os.path.join(study.folder, "judged.json")
     judged = load_rows(path) or {}
-    checker = FactChecker(chat_model(temperature=0.2, thinking=True))
+    checker = FactChecker(chat_model(temperature=settings.REVIEW_TEMPERATURE, thinking=settings.REVIEW_THINKING))
     for setting in study.settings:
         for row in written_rows(study, setting):
             if not row.get("ok") or script_id(setting, row) in judged:
@@ -329,8 +342,8 @@ MEASURE_LABELS = {
     "minutes": "minutes per script",
     "words_per_line": "words per line",
     "unsourced_facts": "share of the fact sheet with no source",
-    "rated_funny": "funny, owner's blind rating (1-5)",
     "rated_makes_sense": "makes sense, owner's blind rating (1-5)",
+    "rated_in_character": "sounds like the character, owner's blind rating (1-5)",
     "rated_scripts": "scripts rated",
 }
 
@@ -366,8 +379,9 @@ def write_rating_sheet(study: Study) -> None:
     shuffle.shuffle(scripts)
     scripts.sort(key=lambda pair: topics().index(pair[1]["topic"]))       # stable: still shuffled within a topic
     key, sheet = {}, [f"# Blind rating sheet: {study.name} ({study.provider})\n",
-                      "Rate each script 1-5 in ratings.csv: **funny** (would you keep watching?) and "
-                      "**makes_sense** (does each line follow, and is it clear?). Do not open blind_key.json first.\n"]
+                      "Rate each script 1-5 in ratings.csv: **makes_sense** (simple, and does each line follow?) and "
+                      "**in_character** (does each line sound like the one saying it?). Do not open blind_key.json "
+                      "first.\n"]
     for number, (setting, row) in enumerate(scripts, 1):
         code = f"S{number:02d}"
         key[code] = {"setting": setting, "run": row["run"], "topic": row["topic"]}

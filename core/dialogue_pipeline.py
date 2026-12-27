@@ -103,7 +103,8 @@ class DialogueReelPipeline:
             from providers.llm.factory import chat_model
 
             self._room = WritersRoom(chat_model(thinking=settings.WRITER_THINKING),
-                                     reviewer_llm=chat_model(temperature=settings.REVIEW_TEMPERATURE, thinking=True))
+                                     reviewer_llm=chat_model(temperature=settings.REVIEW_TEMPERATURE,
+                                                              thinking=settings.REVIEW_THINKING))
         return self._room
 
     @property

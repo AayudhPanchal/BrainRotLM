@@ -147,6 +147,18 @@ def prepare(voice: str) -> Optional[str]:
     return out_path
 
 
+def character_segments(voice: str) -> List[Segment]:
+    """What the character itself says in its recording, as Whisper segments in order: the same cleaning
+    as prepare (vocals only, music and unsure segments dropped, other speakers dropped), without the clips."""
+    vocals = separate_vocals(_mono_24k(recording_path(voice)))
+    memory_guard.free_memory()
+    segments, _, _ = transcribe(vocals)
+    encoder = SpeakerEncoder()
+    for segment in segments:
+        segment.embedding = encoder.embed(_cut(vocals, segment.start, segment.end), SAMPLE_RATE)
+    return main_voice(segments, REFERENCE_SPANS.get(voice, []))
+
+
 # --- stages ---------------------------------------------------------------------------
 
 def separate_vocals(mix: np.ndarray) -> np.ndarray:

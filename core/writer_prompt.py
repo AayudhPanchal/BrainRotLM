@@ -8,10 +8,12 @@ the parser reads are defined in one place.
 from typing import List
 
 from config.characters import CHARACTERS
+from config.settings import settings
 from config.icons import available_icons
 from config.relationships import relationship_notes
 from core.script_model import EMOTIONS, MAX_DIAGRAM_STEPS
 from core.script_review import ScriptRequirements
+from services import voice_samples
 
 
 SYSTEM_PROMPT = """\
@@ -54,19 +56,7 @@ COMEDY — this is what makes people watch to the end and share it:
   explanation forward.
 - Every line answers the line before it. No catchphrase dropped in as filler.
 
-THE QUALITY BAR — a short example about microwaves with other characters. Match how
-specific it is, how each joke IS the explanation, and how the ending calls back to
-the first line. Never reuse its jokes or words:
-  A: I put my phone in the microwave to charge it faster. It's waves!
-  B: Those waves shake water molecules. Your phone has none. Now it has no screen either.
-  A: So a microwave is just... bullying water?
-  B: Two and a half billion times a second. The wave flips, the water flips after it,
-     and all that shoving is heat.
-  A: Then why's my burrito lava outside and Antarctica in the middle?
-  B: The waves only get about an inch in. The middle waits for heat to crawl there.
-     So let it stand.
-  A: I've never let anything stand in my life.
-  B: I know. I've seen your phone.
+{example}
 
 STRUCTURE (keep it moving — no intros, no "hey guys"):
 1. Hook — line one is a dramatic question, wrong claim, or bold statement.
@@ -181,6 +171,31 @@ FINAL CHECK before you answer — fix the script if any of these fail:
 """
 
 
+# WRITER_EXAMPLE="microwave": one invented exchange shows the standard.
+MICROWAVE_EXAMPLE = """\
+THE QUALITY BAR — a short example about microwaves with other characters. Match how
+specific it is, how each joke IS the explanation, and how the ending calls back to
+the first line. Never reuse its jokes or words:
+  A: I put my phone in the microwave to charge it faster. It's waves!
+  B: Those waves shake water molecules. Your phone has none. Now it has no screen either.
+  A: So a microwave is just... bullying water?
+  B: Two and a half billion times a second. The wave flips, the water flips after it,
+     and all that shoving is heat.
+  A: Then why's my burrito lava outside and Antarctica in the middle?
+  B: The waves only get about an inch in. The middle waits for heat to crawl there.
+     So let it stand.
+  A: I've never let anything stand in my life.
+  B: I know. I've seen your phone."""
+
+# WRITER_EXAMPLE="recordings": what the characters really say in their recordings shows how they talk.
+RECORDED_EXAMPLE = """\
+HOW THEY TALK — real lines each character says in their own recordings. Write every
+line the way its speaker talks here: the same sentence length, the same kind of words,
+the same attitude. Never reuse these lines, their words or their stories; they are
+about other things, not the topic:
+{samples}"""
+
+
 DIALOGUE_ROLES = """\
 - {asker} is the ASKER: curious, confused, or confidently wrong. Drives the
   conversation with questions, bad guesses, and reactions. Gets it by the end.
@@ -278,6 +293,7 @@ def _base_prompt(cast: List[str], req: ScriptRequirements) -> str:
                        "when the asker would naturally stay quiet.")
     return SYSTEM_PROMPT.format(
         cast_block=_cast_block(cast),
+        example=_example(cast),
         roles=roles,
         explainer_word=explainer_word,
         interruptions=interruptions,
@@ -290,6 +306,19 @@ def _base_prompt(cast: List[str], req: ScriptRequirements) -> str:
         emotions=", ".join(EMOTIONS),
         icons=" ".join(available_icons()),
     )
+
+
+def _example(cast: List[str]) -> str:
+    """The example WRITER_EXAMPLE names. With "recordings", a cast without transcribed recordings gets the
+    microwave example."""
+    if settings.WRITER_EXAMPLE == "microwave":
+        return MICROWAVE_EXAMPLE
+    samples = [(CHARACTERS[key].name, voice_samples.sample(key)) for key in cast]
+    samples = [(name, lines) for name, lines in samples if lines]
+    if not samples:
+        return MICROWAVE_EXAMPLE
+    return RECORDED_EXAMPLE.format(samples="\n".join(
+        f"  {name}: " + " ".join(f'"{line}"' for line in lines) for name, lines in samples))
 
 
 def _cast_block(cast: List[str]) -> str:

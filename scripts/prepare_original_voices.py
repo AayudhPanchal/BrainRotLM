@@ -6,7 +6,8 @@ Prepares each character's recording in public/media/voices/originals/ as referen
     python scripts/prepare_original_voices.py michael      just these
 
 Writes private_refs/<key>/ (gitignored): the chosen clips, their transcripts, the character's average
-voice and the acceptance threshold (services/voice_prep.py explains each step). Already prepared
+voice and the acceptance threshold (services/voice_prep.py explains each step), and lines.json, everything
+the character says, for the writer's voice sample (services/voice_samples.py). Already prepared
 characters are skipped unless their recording changed. main.py runs this by itself when a cast
 member has a recording but no manifest yet.
 """
@@ -24,6 +25,7 @@ os.chdir(ROOT)
 
 from config.settings import settings  # noqa: E402
 from services.voice_prep import prepare  # noqa: E402
+from services.voice_samples import transcribe_lines  # noqa: E402
 
 
 def main() -> int:
@@ -39,6 +41,7 @@ def main() -> int:
         if not path:
             failed.append(voice)
             continue
+        transcribe_lines(voice)
         with open(path, encoding="utf-8") as f:
             manifest = json.load(f)
         print(f"{voice}: {len(manifest['clips'])} clips, threshold {manifest['threshold']}, "

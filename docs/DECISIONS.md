@@ -789,3 +789,29 @@ run before this change passed (332 tests, before commit `6c02826`).
 if the voice recordings (`public/`, `private_refs/`) were ever tracked; only `.gitignore` keeps them out now. Studies A1
 and A6 are taken out of `scripts/ablate.py`, because their writers are gone; their results stay in
 `docs/ablations/` and [ABLATIONS.md](ABLATIONS.md). Everything deleted is in git history (commit `6c02826`).
+
+## D56. The writer can be shown how each character really talks, to be compared in A7 (2026-12-27)
+
+**Decision:** `WRITER_EXAMPLE=recordings` replaces the writer's one example, an invented exchange about microwaves
+between characters A and B, with about 150 words of what each cast member really says in their own recording
+(`services/voice_samples.py`). The default stays `microwave` until ablation A7 compares them; with it the writer's
+prompt is unchanged, character for character.
+
+**Why:** D54 asks for scripts that are simple and sound like their characters. The writer learns each character's voice
+only from a persona description and a few catchphrases, and its one example is about made-up characters and built on
+jokes ("how each joke IS the explanation"). The owner pointed to a Reddit thread (r/PromptEngineering, "Best prompt setup
+to make LLMs write natural YouTube scripts", read 2026-12-27). Its main advice, from 4 of 6 commenters: paste a real
+sample of the voice, because "a rule list on its own never did much, but the pasted sample changed the tone right away."
+Those are anecdotes with 1 to 4 upvotes each and nothing measured, so A7 measures it.
+
+**How:** each recording is cleaned the way the voice clips are (`voice_prep.character_segments`: vocals only, other
+speakers dropped) and transcribed once into `private_refs/<key>/lines.json`, which is gitignored like the recording.
+The sample is whole sentences taken at even steps through the recording, so Dwight's 65 seconds are not one story.
+The writer is told never to reuse the lines, and a new hard rule flags any line that repeats 6 or more words in a
+row of its speaker's recording. A cast without transcribed recordings keeps the microwave example.
+
+**Ratings change with it:** from A7 on, the blind ratings are `makes_sense` and `in_character` (does each line sound
+like the one saying it?), not `funny`.
+
+**Not changed:** the rest of the prompt still asks for jokes (its COMEDY section), and so does the Critic. A7 changes
+the example only, so its result is about the example.

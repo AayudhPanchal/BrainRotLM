@@ -60,6 +60,7 @@ def find_issues(script: DialogueScript, req: ScriptRequirements) -> List[str]:
     issues += _role_issues(script)
     issues += _quiet_cast(script)
     issues += borrowed_catchphrases(script)
+    issues += _copied_recordings(script)
     issues += _filler_catchphrases(script)
     issues += _worn_out_jokes(script)
     issues += _vague_explanations(script)
@@ -121,6 +122,15 @@ def _unpaintable_pictures(script: DialogueScript) -> List[str]:
             out.append(f'Picture "{v.content}" contains writing ({", ".join(written)}), which the image model '
                        f"cannot draw; describe objects, animals or people doing something instead.")
     return out
+
+
+def _copied_recordings(script: DialogueScript) -> List[str]:
+    """Lines that repeat what the speaker says in its own recording, instead of only talking like it."""
+    from services.voice_samples import COPIED_WORDS, copied_from_recording
+
+    return [f"Line {i + 1} copies {COPIED_WORDS}+ words in a row from what {line.speaker} says in their recording; "
+            f"talk like them about the topic, in new words." for i, line in enumerate(script.lines)
+            if copied_from_recording(line.text, line.speaker)]
 
 
 def borrowed_catchphrases(script: DialogueScript) -> List[str]:
