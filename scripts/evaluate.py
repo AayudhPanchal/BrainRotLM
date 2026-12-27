@@ -33,15 +33,14 @@ os.chdir(ROOT)
 CASTS = [["michael", "dwight"], ["michael", "dwight"], ["dwight"]]
 
 
-# Both writers log "Draft: 14 lines, 120 words, 7 visuals, 3 issue(s)", then one such row per revision.
-WRITER_LOGGERS = ("core.dialogue_writer", "core.writers_room")
+# The room logs "Draft: 14 lines, 120 words, 7 visuals, 3 issue(s)", then one such row per revision.
+WRITER_LOGGERS = ("core.writers_room",)
 _STAGE = re.compile(r"^(Draft|Revision \d+): (\d+) lines, (\d+) words, (\d+) visuals, (\d+) issue\(s\)")
 
 
 def is_unresolved_fact(warning: str) -> bool:
-    """A factual problem the writer could not fix: the classic writer's "Fact check" findings,
-    or the writers' room's unresolved wrong_fact notes."""
-    return "Fact check" in warning or ("Unresolved" in warning and "wrong_fact" in warning)
+    """A factual problem the writer could not fix: the writers' room's unresolved wrong_fact notes."""
+    return "Unresolved" in warning and "wrong_fact" in warning
 
 
 class WriterLog(logging.Handler):
@@ -77,7 +76,7 @@ def evaluate_scripts(topics, written=None):
             yield rows
             continue
         cast = CASTS[i % len(CASTS)]
-        row = {"topic": topic, "cast": "+".join(cast), "llm": settings.llm_model, "writer": settings.SCRIPT_WRITER}
+        row = {"topic": topic, "cast": "+".join(cast), "llm": settings.llm_model}
         captured = WriterLog()
         for writer_log in writer_logs:
             writer_log.addHandler(captured)
@@ -122,7 +121,7 @@ def print_script_table(rows):
 
 
 def evaluate(topics, preview: bool, out: str):
-    from core.dialogue_pipeline import DialogueReelPipeline, slugify
+    from core.dialogue_pipeline import DialogueReelPipeline
 
     pipeline = DialogueReelPipeline()
     rows = []

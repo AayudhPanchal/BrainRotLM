@@ -1,8 +1,8 @@
 """
 The writer's brief: who is in the reel, how a script is written, and the format to answer in.
 
-Shared by both script writers (core/dialogue_writer.py and core/writers_room), so the writing
-rules and the tag format the parser reads are defined in one place.
+Shared by the writers' room's roles (core/writers_room), so the writing rules and the tag format
+the parser reads are defined in one place.
 """
 
 from typing import List

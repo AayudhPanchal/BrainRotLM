@@ -55,17 +55,17 @@ character keeps one consistent voice, not that it resembles anyone.
 
 ## Claim -> code
 
-| Claim | Where it happens | Tested by |
-|---|---|---|
-| any CS topic -> narrated explainer video | `main.py`, `core/dialogue_pipeline.py: DialogueReelPipeline.generate_reel` | `tests/test_visuals.py` (renders a preview reel) |
-| LLM writers' room (LangGraph) | `core/writers_room/room.py: WritersRoom` (research, outline, write, rules, critique, edit), `core/script_review.py: find_issues`; the three-role room is `core/writers_room/small_room.py` (`SCRIPT_WRITER=small_room`); the classic writer is `core/dialogue_writer.py` (`SCRIPT_WRITER=classic`) | `tests/test_writers_room.py`, `tests/test_small_room.py`, `tests/test_script.py`, `tests/test_script_polish.py` |
-| fact checking | `core/fact_check.py: FactChecker` (structured `FactCheckVerdict`), `core/targeted_fixes.py` | `tests/test_fact_check.py`, `tests/test_targeted_fixes.py`, `benchmark.py facts` |
-| Qwen3-TTS speech | `services/qwen_tts_generator.py: VoiceGenerator` (Base, cloning from `references()`), `services/voice_prep.py` (recordings -> clips), `services/voice_design.py` (VoiceDesign fallback) | `tests/test_original_voices.py`, `tests/test_voice_batching.py`, `tests/test_audio.py` |
-| verified by Whisper | `services/word_aligner.py` (faster-whisper), `qwen_tts_generator.Take.ok`, plus the ECAPA speaker check (`services/speaker_check.py`); fallbacks in `core/reel_report.py: voice_fallback` | `tests/test_audio.py`, `tests/test_report.py`, `benchmark.py speech` |
-| CLIP-ranked visuals | `services/image_generator.py: _most_relevant` (best of 4 SDXL-Turbo candidates), `services/image_vision.py` | `tests/test_image_vision.py`, `benchmark.py clip` |
-| FFmpeg rendering | `services/dialogue_video.py`, `services/ffmpeg_utils.py` | `tests/test_visuals.py`, `scripts/verify_reel.py` |
-| LangChain | `providers/llm/factory.py` (`ChatOllama`, `ChatGroq`, `structured()`), `langchain_core` messages throughout `core/` | `tests/test_llm_providers.py` |
-| Groq | `factory._groq_model` (strict JSON-schema verdicts), `providers/llm/retry.py` (waits out rate limits) | `tests/test_llm_providers.py`, `tests/test_llm_retry.py` |
+| Claim | Where it happens |
+|---|---|
+| any CS topic -> narrated explainer video | `main.py`, `core/dialogue_pipeline.py: DialogueReelPipeline.generate_reel` |
+| LLM writers' room (LangGraph) | `core/writers_room/room.py: WritersRoom` (research, outline, write, rules, critique, edit), `core/script_review.py: find_issues` |
+| fact checking | `core/fact_check.py: FactChecker` (structured `FactCheckVerdict`), `core/targeted_fixes.py`; measured by `benchmark.py facts` |
+| Qwen3-TTS speech | `services/qwen_tts_generator.py: VoiceGenerator` (Base, cloning from `references()`), `services/voice_prep.py` (recordings -> clips), `services/voice_design.py` (VoiceDesign fallback) |
+| verified by Whisper | `services/word_aligner.py` (faster-whisper), `qwen_tts_generator.Take.ok`, plus the ECAPA speaker check (`services/speaker_check.py`); fallbacks in `core/reel_report.py: voice_fallback`; measured by `benchmark.py speech` |
+| CLIP-ranked visuals | `services/image_generator.py: _most_relevant` (best of 4 SDXL-Turbo candidates), `services/image_vision.py`; measured by `benchmark.py clip` |
+| FFmpeg rendering | `services/dialogue_video.py`, `services/ffmpeg_utils.py`; measured by `scripts/verify_reel.py` |
+| LangChain | `providers/llm/factory.py` (`ChatOllama`, `ChatGroq`, `structured()`), `langchain_core` messages throughout `core/` |
+| Groq | `factory._groq_model` (strict JSON-schema verdicts), `providers/llm/retry.py` (waits out rate limits) |
 
 ## Quick start
 
@@ -195,7 +195,7 @@ description**: it speaks for characters without recordings, for lines no recorde
 `--voice-source designed`. The QA report lists each such fallback.
 
 **Recordings are not included.** `public/` and `private_refs/` are not in git (the actors agreed to the use of their voices,
-not to publishing the recordings), and `tests/test_repo_hygiene.py` fails if either is ever tracked. Without them the
+not to publishing the recordings), and `.gitignore` keeps them out. Without them the
 pipeline falls back to the designed voices, and says so in the report.
 
 The Stone Head and the icons are Google's [Noto Emoji](https://github.com/googlefonts/noto-emoji); see `assets/emoji/`.
@@ -226,22 +226,10 @@ paints and is unloaded, the voice models load last.
    facts against the sheet, whether each line follows from the last, and whether each line is in
    character and funny; an Editor rewrites only the noted lines, kept unless the Critic then finds
    more that must be fixed. The state is saved after every step, so an interrupted run continues.
-   It was kept over the classic writer below by ablation A1 ([docs/ABLATIONS.md](docs/ABLATIONS.md)).
-   A smaller version with three roles (`core/writers_room/small_room.py`, `SCRIPT_WRITER=small_room`: Planner, Writer,
-   Fact checker) builds the plan on one running joke; ablation A6 will compare the two.
-2. **The classic writer** (`core/dialogue_writer.py`, `SCRIPT_WRITER=classic`; lost ablation A1, to be removed).
-   **Review & revise** (`core/script_review.py`, `core/fact_check.py`): deterministic checks for
-   length, visual pacing, invalid code, missing highlight lines and monotone delivery, then an
-   independent fact check (Qwen3 in thinking mode; asker lines are marked so deliberate wrong
-   guesses are not flagged). Problems go back to the LLM as editor's notes; the best version wins.
-   What whole-script revisions keep missing is then fixed in place, touching nothing else:
-   code still too big for a phone is dropped, a card that stays up for more than 3 lines gets a
-   new VISUAL for that stretch, and each fact-check finding gets its corrected line or card
-   (`core/targeted_fixes.py`). Then a comedy pass (`core/comedy_review.py`): a "head writer"
-   names the flat or out-of-character lines (a character using another's catchphrase must be
-   fixed) and gives funnier replacements, swapped in one at a time and kept only if the
-   structure and the facts still hold.
-   **Scene plan** (`core/scene_plan.py`): every line becomes a directed beat: the speaker's
+   Before the Critic, code too big for a phone is dropped and a card that stays up for more than
+   3 lines gets a new VISUAL for that stretch (`core/script_finishing.py`). The room was kept over a
+   single writer by ablation A1, and its five roles over three by A6 ([docs/ABLATIONS.md](docs/ABLATIONS.md)).
+2. **Scene plan** (`core/scene_plan.py`): every line becomes a directed beat: the speaker's
    expression and gesture, the listener's reaction, framing (two-shot or punch-in), a sound
    effect, the card that appears, the key terms the captions colour, and an estimated length.
    The animator, captions and renderer all follow it; it is saved as `<topic>_scenes.json`.
@@ -294,17 +282,14 @@ config/
   ollama/qwen3.Modelfile    chat template for importing a Qwen3 GGUF into Ollama
 core/
   dialogue_pipeline.py      orchestrates write → plan → cards → voice → animate → render; generate_video()
-  writers_room/             room.py: Researcher, Outliner, Writer, Critic/Editor as a LangGraph workflow (the default);
-                            small_room.py: Planner, Writer, Fact checker
-  dialogue_writer.py        the classic writer: draft/review/revise loop, fact check, punch-up
-  writer_prompt.py          the writer's brief and tag format, shared by both writers
+  writers_room/             room.py: Researcher, Outliner, Writer, Critic/Editor as a LangGraph workflow
+  writer_prompt.py          the writer's brief and tag format, shared by the room's roles
   script_finishing.py       last touches every script gets: code trimmed, card gaps filled, opening card
   script_model.py           DialogueScript data model (JSON + markup round-trip)
   script_parser.py          LLM output → DialogueScript (TTS-safe text cleaning)
   script_review.py          quality checks that drive revisions
   fact_check.py             independent technical review
   targeted_fixes.py         corrects only the lines and cards a reviewer flagged
-  comedy_review.py          head-writer punch-up notes (funnier, more in character)
   cast_picker.py            choosing the characters: from --cast or from the menu
   scene_plan.py             each line as a directed beat: gesture, reaction, framing, sound, emphasis
   reel_report.py            QA report + stage timer
@@ -333,19 +318,19 @@ services/
 providers/llm/
   factory.py                chat_model() on Ollama or Groq; structured() for review verdicts; release_llm() frees the GPU
   retry.py                  waits out rate limits
-scripts/                    check.py (lint + tests), benchmark.py (measures the checks), evaluate.py (many-topic QA),
+scripts/                    check.py (unused-import lint), benchmark.py (measures the checks), evaluate.py (many-topic QA),
                             verify_reel.py (size, fps, loudness, voice QA of a reel), download_models.py
-tests/                      unit + integration tests
+docs/benchmarks/            the planted-error cases benchmark.py facts checks
 docs/DECISIONS.md           every design and model decision, with the evidence for it
 ```
 
-## Tests
+## Checks
 
 ```bash
-python scripts/check.py        # lint + all tests; run before every commit
+python scripts/check.py        # unused-import lint; run before every commit
 ```
 
-End-to-end quality over many topics (renders each, summarises the QA reports into
+There are no unit tests (removed 2026-12-27, D55). End-to-end quality over many topics (renders each, summarises the QA reports into
 `outputs/evaluation.json`, exits non-zero if any reel fails or has an unshippable line):
 
 ```bash
@@ -355,8 +340,7 @@ python scripts/evaluate.py --file docs/eval_topics.txt --dry-run --out docs/eval
 python scripts/verify_reel.py outputs/how_dns_works.mp4   # size, fps, loudness (ebur128), every line passed or a logged fallback
 ```
 
-No GPU or network is needed for the tests (one renders a 5 s preview reel with FFmpeg). The LLM,
-TTS and image models are exercised end to end by a real run; check the `.report.json`.
+The LLM, TTS and image models are exercised end to end by a real run; check the `.report.json`.
 
 ## Why these settings
 
@@ -366,9 +350,12 @@ the same topics, twice each, with blind ratings by the owner. The method, the pl
 
 | Setting | Chosen | Why |
 |---|---|---|
-| `SCRIPT_WRITER` | `writers_room` | A1: scripts make more sense (3.5 against 2.67 out of 5, 12 scripts each); a narrow lead, and neither writer is funny yet (1.17 each) |
+| Script writer | the writers' room | A1: scripts make more sense than with one writer (3.5 against 2.67 out of 5, 12 scripts each); a narrow lead |
+| Roles in the room | five | A6: scripts make more sense than with three roles (4.0 against 2.5, ahead on all 6 topics), at twice the time (27 against 14 minutes) |
 
-Still to run: five roles against three (A6), words per line (A2), the writer's and reviewers' temperatures (A3), a writer that thinks before answering
+Scripts are judged on being simple to follow and in character, not on being funny (D54).
+
+Still to run: words per line (A2), the writer's and reviewers' temperatures (A3), a writer that thinks before answering
 (A4) and the 8B model against the 14B (A5).
 
 ## Limitations

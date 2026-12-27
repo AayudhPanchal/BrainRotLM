@@ -1,0 +1,197 @@
+[
+  {
+    "topic": "Binary search",
+    "cast": "michael+dwight",
+    "llm": "qwen3:14b",
+    "writer": "small_room",
+    "ok": true,
+    "seconds": 1084,
+    "lines": 10,
+    "words": 106,
+    "visuals": 5,
+    "issues_per_stage": [
+      3,
+      1
+    ],
+    "structure_issues_left": [
+      "michael plays 3 of 5 lines \"confused\"; give their lines more varied emotions (and words to match)."
+    ],
+    "facts_unresolved": [],
+    "warnings": [],
+    "script": [
+      "michael: Binary search is when you have two people search separately.",
+      "dwight: It's a method for finding items in a sorted list. You don't need people.",
+      "michael: So how do they split the work?",
+      "dwight: You compare the target to the middle element. If it's smaller, you focus on the left half.",
+      "michael: Then what if the target isn't there?",
+      "dwight: You divide the search in half each time, like cutting a cake. It gets smaller fast.",
+      "michael: Why is that better?",
+      "dwight: It's faster than checking every item. You save time by eliminating half each time.",
+      "michael: So I need two people to split the work?",
+      "dwight: False. It's about dividing the list, not people."
+    ]
+  },
+  {
+    "topic": "How hash tables work",
+    "cast": "michael+dwight",
+    "llm": "qwen3:14b",
+    "writer": "small_room",
+    "ok": true,
+    "seconds": 596,
+    "lines": 9,
+    "words": 126,
+    "visuals": 5,
+    "issues_per_stage": [
+      5,
+      2
+    ],
+    "structure_issues_left": [
+      "126 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 31 spoken words (~11 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [],
+    "warnings": [],
+    "script": [
+      "michael: I thought a hash table was a place to store hash browns.",
+      "dwight: False. It's an array that maps keys to values using a hash function. Like a recipe for finding things.",
+      "michael: So the hash function is like a recipe for cooking hash browns?",
+      "dwight: Fact: It's a math formula that turns any key into a number. Even your name becomes a number.",
+      "michael: What if two people have the same hash? Like two hash browns?",
+      "dwight: Collisions happen. We use chaining - like a buffet line - to handle them.",
+      "michael: Why not just use a list instead of this hash thing?",
+      "dwight: Because lookups are O of 1. You don't want to search through a list of beet harvests.",
+      "michael: I'll hash browns in my hash table. Jan's recipe is 42."
+    ]
+  },
+  {
+    "topic": "The TCP three-way handshake",
+    "cast": "dwight",
+    "llm": "qwen3:14b",
+    "writer": "small_room",
+    "ok": true,
+    "seconds": 608,
+    "lines": 9,
+    "words": 84,
+    "visuals": 5,
+    "issues_per_stage": [
+      3,
+      1
+    ],
+    "structure_issues_left": [
+      "Only 84 spoken words; the reel needs 104-122 (about 20 more), mostly in the explainer's lines."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 7 facts have no source"
+    ],
+    "script": [
+      "dwight: I shook hands with the server. It didn't work.",
+      "dwight: False. It's not a physical handshake. It's SYN, SYN-ACK, ACK.",
+      "dwight: So SYN is like a fist bump? I've done that.",
+      "dwight: No. SYN means 'synchronize.' The server replies with SYN-ACK.",
+      "dwight: Why not just send data? Why the dance?",
+      "dwight: Sequence numbers prevent chaos. Imagine beets arriving out of order.",
+      "dwight: Can I use this to fight bears? I've fought bears.",
+      "dwight: No. It's for data. But I'll teach you karate next.",
+      "dwight: I'll shake your hand... with a SYN packet."
+    ]
+  },
+  {
+    "topic": "How HTTPS encryption works",
+    "cast": "michael+dwight",
+    "llm": "qwen3:14b",
+    "writer": "small_room",
+    "ok": true,
+    "seconds": 778,
+    "lines": 9,
+    "words": 94,
+    "visuals": 5,
+    "issues_per_stage": [
+      5,
+      1
+    ],
+    "structure_issues_left": [
+      "Only 94 spoken words; the reel needs 104-122 (about 10 more), mostly in the explainer's lines."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 7 facts have no source"
+    ],
+    "script": [
+      "michael: HTTPS is just a secure room where data lives.",
+      "dwight: No. It's scrambling data with keys. You can't store data in a room and call it secure.",
+      "michael: So how does the secure room lock things?",
+      "dwight: Public keys encrypt, private keys decrypt. You can't just lock things with a room.",
+      "michael: What if the room's door breaks?",
+      "dwight: They switch to faster symmetric encryption. Rooms don't have 'doors' in this context.",
+      "michael: Why not just build a bigger secure room?",
+      "dwight: Intercepted data looks like random characters. Rooms don't make data nonsensical.",
+      "michael: Secure room? I'll build a vault. With beets."
+    ]
+  },
+  {
+    "topic": "What is a deadlock",
+    "cast": "michael+dwight",
+    "llm": "qwen3:14b",
+    "writer": "small_room",
+    "ok": true,
+    "seconds": 912,
+    "lines": 9,
+    "words": 103,
+    "visuals": 5,
+    "issues_per_stage": [
+      2,
+      1
+    ],
+    "structure_issues_left": [
+      "Only 103 spoken words; the reel needs 104-122 (about 1 more), mostly in the explainer's lines."
+    ],
+    "facts_unresolved": [],
+    "warnings": [],
+    "script": [
+      "michael: I thought a deadlock was a deadbolt for doors.",
+      "dwight: False. It's when two programs block each other, like a chicken and egg.",
+      "michael: So how does it work like a deadbolt?",
+      "dwight: Four conditions must all be true: mutual exclusion, hold and wait, no preemption, and circular wait.",
+      "michael: Why is that a problem, like a stuck deadbolt?",
+      "dwight: You break one condition to prevent it, like taking a key or limiting resource access.",
+      "michael: Is it common, like deadbolts on every door?",
+      "dwight: It's like two programs stuck in a loop, never ending. It happens in multi-threaded systems all the time.",
+      "michael: I'll just install a deadbolt. Problem solved."
+    ]
+  },
+  {
+    "topic": "How garbage collection works",
+    "cast": "dwight",
+    "llm": "qwen3:14b",
+    "writer": "small_room",
+    "ok": true,
+    "seconds": 645,
+    "lines": 9,
+    "words": 90,
+    "visuals": 5,
+    "issues_per_stage": [
+      3,
+      2
+    ],
+    "structure_issues_left": [
+      "Only 90 spoken words; the reel needs 104-122 (about 14 more), mostly in the explainer's lines.",
+      "Image caption \"Worse janitor\" just describes the picture; write what the viewer learns from it in 2-5 words."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "2 of 7 facts have no source"
+    ],
+    "script": [
+      "dwight: I hired a janitor. He left my coffee cup.",
+      "dwight: False. Garbage collection isn't a person. It's a system that reclaims memory from unused objects.",
+      "dwight: So how does the janitor know what's trash?",
+      "dwight: Objects with no references are 'garbage.' The system tracks them like a spreadsheet.",
+      "dwight: Why not just throw everything away manually?",
+      "dwight: Manual memory management causes leaks. Garbage collection automates it.",
+      "dwight: Can I fire the janitor and do it myself?",
+      "dwight: False. The system runs automatically. You'd need a PhD in karate to stop it.",
+      "dwight: I'll just hire a better janitor."
+    ]
+  }
+]

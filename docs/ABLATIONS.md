@@ -14,7 +14,7 @@ the code also gets a decision in [DECISIONS.md](DECISIONS.md).
 - **Measured automatically** (`scripts/evaluate.py --dry-run`): hard-rule issues in the first draft and in the final
   script, unresolved factual problems, revision and edit rounds used, minutes per script, words per line.
 - **Rated by the owner, blind.** The scripts are shuffled and shown without the setting that wrote them; each is rated
-  for whether it is funny and whether it makes sense from start to finish.
+  for whether it makes sense from start to finish (and, up to A6, whether it is funny; D54).
 - **Recorded.** Each study gets an entry below: date, commit, model, setup, results table, conclusion. The raw numbers go
   in `docs/ablations/<study>.json`.
 
@@ -31,7 +31,7 @@ the code also gets a decision in [DECISIONS.md](DECISIONS.md).
 | A5 | Is the 14B model worth it, or does qwen3:8b (which fits the 6 GB GPU) write as well, faster? | every role on `qwen3:14b` vs every role on `qwen3:8b`, both with the 14B's sampling; local only |
 
 Each is registered in `scripts/ablate.py` (`STUDIES`) and changes one setting in `config/settings.py`; the defaults
-are today's values.
+are today's values. A1 and A6 are no longer registered: the writers they compared the room with were deleted (D55).
 
 **Why A3 matters (Qwen3-14B model card, read 2026-12-15, <https://huggingface.co/Qwen/Qwen3-14B>):** for thinking
 mode it recommends temperature 0.6, top_p 0.95, top_k 20, and "**DO NOT use greedy decoding**, as it can lead to
@@ -45,7 +45,7 @@ returned broken JSON (2026-12-14, 17:41-18:19), which is what the card warns of.
 `OLLAMA_REPEAT_PENALTY` now pin them; unset, each model keeps its own. A5 pins both models to the 14B's values, so
 only the size differs.
 
-A1 ran first and kept the writers' room. A6 runs next, and A2-A5 on whichever room it keeps. Groq's free tier allowed only about five scripts a day
+A1 ran first and kept the writers' room; A6 kept its five roles. A2-A5 run on the five-role room. Groq's free tier allowed only about five scripts a day
 (2026-12-14), so a Groq screen of many settings takes days; A1 is settled by its local run, which covers both settings.
 
 ## Results
@@ -86,3 +86,50 @@ the means are 3.2 and 3.0. The room was worse when Dwight narrates alone (2.75 a
 
 **Not covered:** the Groq half stopped at the free tier's daily quota (the classic writer's first run only), so it is not
 used. 8 of the 24 scripts had Dwight asking and Michael explaining, which the owner does not want (D51).
+
+### A6. Five-role room vs three-role small room (2026-12-16 to 2026-12-19)
+
+**Setup:** `qwen3:14b` locally, 6 topics x 2 runs per room, on commit `6c02826`. Both rooms wrote their scripts again,
+because the hard rules changed with D52. The owner rated all 24 scripts blind. Two numbers in brackets are the two runs.
+Raw data: `docs/ablations/a6_small_room/local/`.
+
+| | `writers_room` (five roles) | `small_room` (three roles) |
+|---|---|---|
+| makes sense, owner's blind rating (1-5) | **4.0** | 2.5 |
+| funny, owner's blind rating (0-5) | 1.42 | 1.0 |
+| hard-rule issues in the first draft | 5.67 (6.17 / 5.17) | 4 (4.5 / 3.5) |
+| hard-rule issues left in the final script | 3.25 (2.83 / 3.67) | 1.42 (1.5 / 1.33) |
+| factual problems found by the common fact check | 0.33 (0.5 / 0.17) | 0.25 (0.33 / 0.17) |
+| whole-script revisions | 2.08 (2.17 / 2) | 1 (1 / 1) |
+| minutes per script | 27.29 (26.18 / 28.4) | 13.75 (14.67 / 12.84) |
+| words per line | 15.45 (15.71 / 15.2) | 11.19 (11.41 / 10.97) |
+| words per script (limit 122) | 111 to 277, 1 of 12 within the limit | 86 to 124, 11 of 12 within it |
+
+"Makes sense" by topic, run 1 then run 2:
+
+| Topic | Cast | `writers_room` | `small_room` |
+|---|---|---|---|
+| Binary search | michael, dwight | 3, 2 | 1, 2 |
+| How hash tables work | michael, dwight | 3, 5 | 2, 4 |
+| The TCP three-way handshake | dwight | 5, 3 | 2, 3 |
+| How HTTPS encryption works | michael, dwight | 5, 5 | 5, 2 |
+| What is a deadlock | michael, dwight | 4, 5 | 2, 3 |
+| How garbage collection works | dwight | 3, 5 | 2, 2 |
+
+**Conclusion:** keep the five-role room. Its scripts are easier to follow on all six topics, and 8 of the small room's
+12 were rated 2 or lower against 1 of the five-role room's.
+
+**Why the small room is harder to follow:** its plan makes every beat a wrong guess from the asker, and the guesses do
+not follow from each other or from the topic (S04, binary search: "I'll just ask two people", then "Like karate?").
+The explainer's lines also read out the plan's labels in 4 of its 12 scripts ("No. It's logarithmic time. Fact: 30 steps
+for a billion items."). The five-role room's plain questions and answers were easier to follow, even when they were long.
+
+**How sure:** fairly. The lead holds on every topic, both with Michael asking and with Dwight alone, and is 1.5 points on
+the mean.
+
+**What the five-role room still gets wrong:** 11 of its 12 scripts are over the word limit, up to 277 words against 122,
+and it takes twice as long (27 against 14 minutes).
+
+**Funny is no longer a goal.** After rating, the owner said a script need not be funny: it has to be very simple to
+understand and sound like its characters (D54). The funny column was rated 0 for 10 of the 24 scripts, so its scale is
+not the 1-5 of A1. How well each room keeps the characters' way of talking was not rated.

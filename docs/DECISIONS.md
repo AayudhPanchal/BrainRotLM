@@ -745,3 +745,47 @@ field of every beat fixed that in the second ("How DNS works": a delivery truck 
 sources. Yahoo and then Yandex are now asked by name; all six study topics got 5 to 8 pages.
 
 Not rated yet. Tests: `tests/test_small_room.py`.
+
+## D53. The writers' room keeps its five roles (2026-12-27)
+
+**Decision:** `SCRIPT_WRITER=writers_room` stays the default; the three-role `small_room` (D52) is not adopted.
+
+**Evidence:** ablation A6 ([ABLATIONS.md](ABLATIONS.md)), 12 scripts per room on `qwen3:14b`, rated blind by the owner:
+makes sense 4.0 against 2.5, ahead on all 6 topics; 8 of the small room's 12 scripts were rated 2 or lower, against 1 of
+the five-role room's. The small room's asker makes a new wrong guess in every beat, and the guesses do not connect
+(binary search: "I'll just ask two people", "Like karate?"); its explainer read out "Fact:" labels in 4 scripts.
+
+**What it costs:** the five-role room takes 27 minutes per script against 14, and 11 of its 12 scripts are over the
+122-word limit (up to 277). The small room left fewer rule problems (1.42 against 3.25).
+
+**Then:** the small room and the classic writer were deleted (D55).
+
+## D54. Scripts must be simple and in character, not funny (2026-12-27)
+
+**Decision:** a script is judged on whether it is very simple to understand and whether each character talks the way
+they do. Being funny is no longer a goal.
+
+**Why:** the owner's words after rating A6: "dont need it to be funny, it just has to be very simple to understand and
+follow the character's way of talking." Across A1 and A6 no writer was rated funny (A1: 21 of 24 scripts rated 1; A6:
+means 1.42 and 1.0), and the small room, which built its plan around a joke, was the hardest to follow.
+
+**Follows from it:** later studies rate "makes sense" and "sounds like the character" instead of "funny". The prompts
+that ask for jokes (the five-role room's Critic among them) are to be reviewed against this goal.
+
+## D55. One writer left, and no unit tests (2026-12-27)
+
+**Decision:** the classic writer (`core/dialogue_writer.py`, with its comedy pass `core/comedy_review.py`) and the
+three-role small room (`core/writers_room/small_room.py`, `planner.py`, `fact_checker.py`) are deleted. The writers'
+room is the only writer, so the `SCRIPT_WRITER` setting is gone too, and so is the classic writer's `draft.json`
+resume file. The whole `tests/` folder is deleted; `scripts/check.py` is now only the unused-import lint, and it
+lints `scripts/` as well. The planted-error cases for `scripts/benchmark.py facts` moved to
+`docs/benchmarks/fact_cases.json`.
+
+**Why:** the owner's call after A6 (D53). Both writers lost their ablations (A1, A6). On the tests, the owner said "I dont
+want tests at all" and chose deleting the suite over only not running it. The suite took about 3 minutes; the last full
+run before this change passed (332 tests, before commit `6c02826`).
+
+**What is lost:** nothing now checks the code automatically except the lint. `tests/test_repo_hygiene.py` used to fail
+if the voice recordings (`public/`, `private_refs/`) were ever tracked; only `.gitignore` keeps them out now. Studies A1
+and A6 are taken out of `scripts/ablate.py`, because their writers are gone; their results stay in
+`docs/ablations/` and [ABLATIONS.md](ABLATIONS.md). Everything deleted is in git history (commit `6c02826`).

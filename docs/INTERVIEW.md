@@ -13,7 +13,7 @@ It was getting unreliable models to check each other, on a laptop with 6 GB of v
 
 | Resume claim | Code | Evidence |
 |---|---|---|
-| Draft, review, revise | `core/dialogue_writer.py`, `core/script_review.py` | 21 logged runs: 3.29 issues in the draft, 1.05 in the best version; 17 improved |
+| Draft, review, revise | `core/writers_room/room.py`, `core/script_review.py` | ablation A6, 12 scripts: 5.67 rule issues in the first draft, 3.25 in the final script |
 | Fact checking | `core/fact_check.py`, `core/targeted_fixes.py` | `scripts/benchmark.py facts` 12 of 12 planted errors caught, 0 false alarms on 12 correct versions; small set, obvious errors |
 | Speech verified by Whisper | `services/word_aligner.py`, `services/qwen_tts_generator.py` | 384 of 400 damaged recordings caught (96%) |
 | CLIP-ranked visuals | `services/image_vision.py`, `services/image_generator.py` | 83 of 83 sorted correctly, on an easy test |

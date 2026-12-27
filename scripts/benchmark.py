@@ -19,7 +19,7 @@ speaker: every line voiced for a saved script, compared by an independent ECAPA 
 CPU) with what it was cloned from: its character's recordings or designed clip; the other characters'
 references are the baseline.
 
-facts: each case in tests/data/fact_cases.json is a correct explanation and the same one with an
+facts: each case in docs/benchmarks/fact_cases.json is a correct explanation and the same one with an
 error planted. Progress is saved after every case, so an interrupted run continues.
 """
 
@@ -177,7 +177,7 @@ def benchmark_facts() -> Dict:
     from providers.llm.factory import chat_model
 
     checker = FactChecker(chat_model(temperature=0.2, thinking=True))
-    cases = json.loads((ROOT / "tests" / "data" / "fact_cases.json").read_text(encoding="utf-8"))
+    cases = json.loads((ROOT / "docs" / "benchmarks" / "fact_cases.json").read_text(encoding="utf-8"))
     progress_file = ROOT / "temp_files" / "benchmark_facts.json"
     progress = json.loads(progress_file.read_text(encoding="utf-8")) if progress_file.is_file() else {}
     for case in cases:

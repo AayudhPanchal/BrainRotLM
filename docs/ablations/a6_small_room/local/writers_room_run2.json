@@ -1,0 +1,248 @@
+[
+  {
+    "topic": "Binary search",
+    "cast": "michael+dwight",
+    "llm": "qwen3:14b",
+    "writer": "writers_room",
+    "ok": true,
+    "seconds": 1978,
+    "lines": 12,
+    "words": 169,
+    "visuals": 6,
+    "issues_per_stage": [
+      6,
+      3,
+      2,
+      2
+    ],
+    "structure_issues_left": [
+      "169 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 31 spoken words (~11 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 7 facts have no source",
+      "Edit 1 would break the rules; kept the previous version"
+    ],
+    "script": [
+      "michael: What even is binary search?",
+      "dwight: It's a search method that only works if the list is sorted from smallest to largest. Without order, it falls apart.",
+      "michael: How does it actually find the target?",
+      "dwight: You check the middle element. If it's not the target, you eliminate half the list and repeat the process.",
+      "michael: Why is this better than just checking every item?",
+      "dwight: Because each step cuts the problem in half. A billion items only take about 30 steps - O of log N time.",
+      "michael: How does this compare to checking every item one by one?",
+      "dwight: Linear search checks every element, which is way slower for big datasets. Binary search is way more efficient.",
+      "michael: What happens if you try it on an unsorted list?",
+      "dwight: It breaks. The algorithm assumes order, so without it, you'll get the wrong answer or never find the target.",
+      "michael: So I was right about the chop, but wrong about the list?",
+      "dwight: That's not how it works. You can't just chop your way to the answer without order."
+    ]
+  },
+  {
+    "topic": "How hash tables work",
+    "cast": "michael+dwight",
+    "llm": "qwen3:14b",
+    "writer": "writers_room",
+    "ok": true,
+    "seconds": 1978,
+    "lines": 12,
+    "words": 198,
+    "visuals": 6,
+    "issues_per_stage": [
+      7,
+      6,
+      6,
+      7
+    ],
+    "structure_issues_left": [
+      "198 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 40 spoken words (~14 s); add another VISUAL inside that stretch.",
+      "Image caption \"Keys map to indexes\" just describes the picture; write what the viewer learns from it in 2-5 words.",
+      "Image caption \"Array with buckets\" just describes the picture; write what the viewer learns from it in 2-5 words.",
+      "Picture \"Two keys, 'apple' and 'orange', go into a hash function and both output index 3. A red 'collision' label appears between them.\" contains writing (label), which the image model cannot draw; describe objects, animals or people doing something instead.",
+      "Picture \"A graph shows O of 1 time for insertions and lookups. A red flag appears when the load factor hits 0.7, showing the array\" contains writing (graph), which the image model cannot draw; describe objects, animals or people doing something instead."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 8 facts have no source"
+    ],
+    "script": [
+      "michael: What's a hash table? Is it just a fancy array?",
+      "dwight: It's a phone book where names point to numbers, but it uses a hash function to map keys to indexes. But it's not just a fancy array - collisions happen.",
+      "michael: So how does the hash function work? Does it just pick a random number?",
+      "dwight: No. It converts the key into an index. But collisions happen when different keys map to the same one.",
+      "michael: What happens when two keys hash to the same index? Do we just overwrite the data?",
+      "dwight: No. We use chaining or probing. And the key is stored with the value so we can find it later.",
+      "michael: But how does the hash table actually store all this data? Is it just a big array?",
+      "dwight: Yes. It's an array. The hash function decides where to put each key-value pair.",
+      "michael: Why bother with all this? What's the point of a hash table?",
+      "dwight: They're fast - O of 1 average time. But if you fill it too much, performance drops. You're welcome.",
+      "michael: So I was right about the array, but wrong about the chaos?",
+      "dwight: You were right about the array. But you were wrong about the chaos. You're welcome."
+    ]
+  },
+  {
+    "topic": "The TCP three-way handshake",
+    "cast": "dwight",
+    "llm": "qwen3:14b",
+    "writer": "writers_room",
+    "ok": true,
+    "seconds": 1522,
+    "lines": 19,
+    "words": 191,
+    "visuals": 8,
+    "issues_per_stage": [
+      5,
+      5,
+      4
+    ],
+    "structure_issues_left": [
+      "19 LINE tags is too long; cut to at most 13.",
+      "191 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 36 spoken words (~13 s); add another VISUAL inside that stretch.",
+      "Emotion \"annoyed\" is used 3 times in a row; vary the delivery."
+    ],
+    "facts_unresolved": [],
+    "warnings": [],
+    "script": [
+      "dwight: What is the TCP three-way handshake?",
+      "dwight: It's a process to establish a reliable connection between a client and server before sending data.",
+      "dwight: The name comes from the three messages exchanged: SYN, SYN-ACK, and ACK.",
+      "dwight: Even though it's called 'three-way,' it only uses three messages total.",
+      "dwight: How does the handshake work step by step?",
+      "dwight: First, the client sends a SYN Synchronize message.",
+      "dwight: The server replies with SYN-ACK Synchronize-Acknowledge.",
+      "dwight: Finally, the client sends an ACK Acknowledge to confirm.",
+      "dwight: This ensures both sides agree on the connection rules.",
+      "dwight: Why are these three steps necessary?",
+      "dwight: The steps synchronize initial sequence numbers so data arrives in the correct order.",
+      "dwight: They also confirm both the client and server are ready to send and receive data without errors.",
+      "dwight: What's a common mistake people make about this process?",
+      "dwight: Many assume the handshake only needs two steps, missing the final ACK confirmation.",
+      "dwight: This would leave the connection incomplete and unreliable.",
+      "dwight: Where in the network stack does this happen?",
+      "dwight: The handshake occurs at the transport layer before data is passed to the Internet layer.",
+      "dwight: This ensures reliability before routing begins.",
+      "dwight: So, if you skip a step, you're just asking for trouble."
+    ]
+  },
+  {
+    "topic": "How HTTPS encryption works",
+    "cast": "michael+dwight",
+    "llm": "qwen3:14b",
+    "writer": "writers_room",
+    "ok": true,
+    "seconds": 1844,
+    "lines": 12,
+    "words": 235,
+    "visuals": 6,
+    "issues_per_stage": [
+      4,
+      2
+    ],
+    "structure_issues_left": [
+      "235 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 44 spoken words (~16 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 8 facts have no source"
+    ],
+    "script": [
+      "michael: HTTPS? Why does it have an 'S'? Is it like... a secure snake?",
+      "dwight: HTTPS is HTTP with TLS encryption. The 'S' stands for 'Secure.' It protects your data from eavesdroppers.",
+      "michael: So TLS is like... a secret handshake with keys? Like karate?",
+      "dwight: TLS uses asymmetric encryption. A public key is shared, a private key stays secret. They exchange a session key for secure data transfer.",
+      "michael: So the handshake proves the website is real? Like I'm dating someone and they show me their ID?",
+      "dwight: The browser verifies the certificate. Then it generates a session key, encrypts it with the public key, and only the private key can decrypt it.",
+      "michael: So if I'm on a coffee shop Wi-Fi, no one can read my password? What if they have a supercomputer?",
+      "dwight: Without HTTPS, data is unencrypted. HTTPS makes it unreadable to anyone without the private key. Even a supercomputer can't crack it without that key.",
+      "michael: So HTTPS doesn't protect everything? What if the server is hacked? Then I'm just a sitting duck!",
+      "dwight: HTTPS only protects data in transit. It doesn't secure data stored on servers or your own device. A hacker with server access can still see stored data.",
+      "michael: So I should never trust a website without the green lock? Even if it's my bank?",
+      "dwight: Exactly. If the lock isn't there, your data is exposed. But even with the lock, you must also protect your device and the server."
+    ]
+  },
+  {
+    "topic": "What is a deadlock",
+    "cast": "michael+dwight",
+    "llm": "qwen3:14b",
+    "writer": "writers_room",
+    "ok": true,
+    "seconds": 1337,
+    "lines": 12,
+    "words": 211,
+    "visuals": 6,
+    "issues_per_stage": [
+      3
+    ],
+    "structure_issues_left": [
+      "211 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 46 spoken words (~16 s); add another VISUAL inside that stretch.",
+      "Michael (the asker) speaks 51% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 8 facts have no source"
+    ],
+    "script": [
+      "michael: What is a deadlock? Is it like when you can't leave a room because the door is locked?",
+      "dwight: A deadlock happens when two or more processes block each other, each waiting for a resource the other is holding.",
+      "michael: So what causes a deadlock? Is it like when I try to pick up my coffee and Jan tries to pick up mine?",
+      "dwight: Four conditions must be true: mutual exclusion, hold and wait, no preemption, and circular wait.",
+      "michael: Can you give an example? Like if I take the stapler and Jan takes the coffee, and we both need the other's item?",
+      "dwight: Exactly. Process A holds Resource 1 and needs Resource 2. Process B holds Resource 2 and needs Resource 1. They both wait forever.",
+      "michael: How do systems handle deadlocks? Do they just let them sit there forever?",
+      "dwight: No. Systems use prevention, avoidance, detection, or recovery to break deadlocks.",
+      "michael: How can we prevent deadlocks? I knew this was about me and Jan!",
+      "dwight: Deadlock prevention ensures at least one of the four conditions is avoided. Like letting processes request all resources at once.",
+      "michael: So I should just ask for both the coffee and the stapler before I start my day!",
+      "dwight: Yes. Otherwise, you'll be stuck in a deadlock with Jan for the rest of eternity."
+    ]
+  },
+  {
+    "topic": "How garbage collection works",
+    "cast": "dwight",
+    "llm": "qwen3:14b",
+    "writer": "writers_room",
+    "ok": true,
+    "seconds": 1565,
+    "lines": 16,
+    "words": 214,
+    "visuals": 6,
+    "issues_per_stage": [
+      6,
+      6,
+      5,
+      5
+    ],
+    "structure_issues_left": [
+      "16 LINE tags is too long; cut to at most 13.",
+      "214 spoken words is too long; cut to at most 122.",
+      "Lines [16] are over 30 words; split them into shorter exchanges.",
+      "One VISUAL stays on screen for about 40 spoken words (~14 s); add another VISUAL inside that stretch.",
+      "Picture \"A developer sits at a desk, looking at a screen showing a green checkmark and a red warning sign next to a notebook\" contains writing (sign), which the image model cannot draw; describe objects, animals or people doing something instead."
+    ],
+    "facts_unresolved": [],
+    "warnings": [],
+    "script": [
+      "dwight: What is garbage collection?",
+      "dwight: Garbage Collection is Java's automatic way of cleaning up memory by removing objects that are no longer needed.",
+      "dwight: It focuses on the 'heap' memory where objects live. This process prevents memory leaks but isn't perfect.",
+      "dwight: How does GC know what to collect?",
+      "dwight: GC starts from 'GC Roots' - like static variables and active threads - and traces all references.",
+      "dwight: Anything not reachable from these roots is considered garbage.",
+      "dwight: What happens after GC identifies live objects?",
+      "dwight: GC marks all live objects so they stay and then sweeps away unmarked objects, freeing their memory.",
+      "dwight: This two-step process ensures only unused memory is reclaimed.",
+      "dwight: Why does GC sometimes freeze the app?",
+      "dwight: Some GC algorithms, like the Serial Garbage Collector, pause all app threads during collection because they use a single thread.",
+      "dwight: This can cause noticeable delays, especially with large heaps.",
+      "dwight: Why is understanding GC important for developers?",
+      "dwight: GC is complex and adapts to different workloads, but this complexity means developers must still avoid memory leaks and manage object lifetimes.",
+      "dwight: Tools like Visual Studio Diagnostic Tools can help track GC behavior.",
+      "dwight: You're thinking... why not just delete everything? But that's not how memory works. It's like cleaning a room - only throw away what's not being used. Otherwise, you end up with a mess."
+    ]
+  }
+]

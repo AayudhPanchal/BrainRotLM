@@ -1,0 +1,235 @@
+[
+  {
+    "topic": "Binary search",
+    "cast": "michael+dwight",
+    "llm": "qwen3:14b",
+    "writer": "writers_room",
+    "ok": true,
+    "seconds": 1569,
+    "lines": 12,
+    "words": 201,
+    "visuals": 6,
+    "issues_per_stage": [
+      5,
+      5,
+      3,
+      2
+    ],
+    "structure_issues_left": [
+      "201 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 42 spoken words (~15 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "2 of 8 facts have no source"
+    ],
+    "script": [
+      "michael: Is binary search just a fancy way to guess the answer?",
+      "dwight: No, it requires the input array to be sorted in ascending order. If it's not sorted, the whole thing falls apart.",
+      "michael: How does it decide which part of the array to check next?",
+      "dwight: It compares the target value to the middle element of the current search range. If the target is smaller, it focuses on the left half; if larger, the right half.",
+      "michael: Why is it so much faster than checking every item?",
+      "dwight: Each step eliminates half the remaining elements, narrowing the search space exponentially. This means it runs in O of log n time, which is way faster for large datasets.",
+      "michael: What happens if the array isn't sorted?",
+      "dwight: The algorithm breaks entirely. Binary search depends on the sorted order to eliminate half the data each time.",
+      "michael: Why does this matter in real life?",
+      "dwight: For a list of 1 billion items, it needs at most 30 comparisons. It's also foundational for solving advanced problems like rotated array searches.",
+      "michael: So I can't just throw any old array at it?",
+      "dwight: No. You have to sort it first. Otherwise, it's like trying to find a needle in a haystack... that's also on fire."
+    ]
+  },
+  {
+    "topic": "How hash tables work",
+    "cast": "michael+dwight",
+    "llm": "qwen3:14b",
+    "writer": "writers_room",
+    "ok": true,
+    "seconds": 1484,
+    "lines": 12,
+    "words": 201,
+    "visuals": 6,
+    "issues_per_stage": [
+      7,
+      3
+    ],
+    "structure_issues_left": [
+      "201 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 38 spoken words (~14 s); add another VISUAL inside that stretch.",
+      "Image caption \"Collision: 2 keys → 1 index\" just describes the picture; write what the viewer learns from it in 2-5 words."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "2 of 9 facts have no source"
+    ],
+    "script": [
+      "michael: What is a hash table? Is it like a boss who hashes out the details?",
+      "dwight: It's like a dictionary that maps names to phone numbers. It stores data as key-value pairs.",
+      "michael: How does the hash function work? Is it like a boss who hashes out the details?",
+      "dwight: It takes a key like 'John' and turns it into an array index like 3. That's where the value is stored.",
+      "michael: What if two keys go to the same index? Is it like when I accidentally call Jan instead of Jan?",
+      "dwight: False. That's a collision. It happens when different keys hash to the same index. It's unavoidable.",
+      "michael: How do you fix it? Is it like when I fix my coffee by adding more sugar?",
+      "dwight: You use chaining or open addressing. Chaining adds a linked list to the index. Open addressing finds the next available spot.",
+      "michael: Why are they useful? Are they like the fastest boss in Scranton?",
+      "dwight: They let you look up data in O of 1 time. It's almost instant. That's why they're in databases and Java.",
+      "michael: Wait, I've been using hash tables my whole life and I never knew it?!",
+      "dwight: That's not how it works. You're just lucky the system didn't crash."
+    ]
+  },
+  {
+    "topic": "The TCP three-way handshake",
+    "cast": "dwight",
+    "llm": "qwen3:14b",
+    "writer": "writers_room",
+    "ok": true,
+    "seconds": 1486,
+    "lines": 10,
+    "words": 175,
+    "visuals": 5,
+    "issues_per_stage": [
+      2
+    ],
+    "structure_issues_left": [
+      "175 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 37 spoken words (~13 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [],
+    "warnings": [],
+    "script": [
+      "dwight: What is the TCP three-way handshake?",
+      "dwight: It's how a client and server agree to talk. Three messages: SYN, SYN-ACK, and ACK. No more, no less. It's not a dance, it's a deal.",
+      "dwight: How does the handshake work step by step?",
+      "dwight: The client says, \"Hey, I want to talk.\" The server says, \"I'm ready.\" The client says, \"Got it.\" That's it. No fancy moves, just three steps.",
+      "dwight: Why is this process important for data transfer?",
+      "dwight: Because it sets the rules. Both sides agree on where the data starts, and that they're both ready. Otherwise, your cat video would be a jumble of nonsense.",
+      "dwight: Is the handshake only used to start a connection?",
+      "dwight: No. It's also used to end one. You don't just walk away from a conversation. You say goodbye properly. Otherwise, you're just a ghost on the internet.",
+      "dwight: How does this relate to TCP's overall design?",
+      "dwight: Because TCP is all about reliability. If you're going to send data, you better make sure both sides are on the same page. Otherwise, you're just sending smoke signals."
+    ]
+  },
+  {
+    "topic": "How HTTPS encryption works",
+    "cast": "michael+dwight",
+    "llm": "qwen3:14b",
+    "writer": "writers_room",
+    "ok": true,
+    "seconds": 1901,
+    "lines": 14,
+    "words": 278,
+    "visuals": 7,
+    "issues_per_stage": [
+      13,
+      9,
+      6,
+      6
+    ],
+    "structure_issues_left": [
+      "14 LINE tags is too long; cut to at most 13.",
+      "278 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 47 spoken words (~17 s); add another VISUAL inside that stretch.",
+      "Image caption \"Lock and key exchange\" just describes the picture; write what the viewer learns from it in 2-5 words.",
+      "Lines [8] contain code, hex or symbols the voice can't say naturally; write them as spoken words (show the code in a VISUAL instead).",
+      "Picture \"Two hands shaking, one labeled \"Browser,\" the other \"Server.\" A key icon appears and the words \"TLS Handshake\" pulse above them.\" contains writing (words), which the image model cannot draw; describe objects, animals or people doing something instead."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 10 facts have no source"
+    ],
+    "script": [
+      "michael: What even is HTTPS? Is it like a secret tunnel with a lock?",
+      "dwight: Exactly. HTTPS is a secret tunnel using TLS to scramble data. It happens on port 443, while HTTP uses port 80 - which is not secure.",
+      "michael: How does this secret tunnel even work? Is it like a secret handshake?",
+      "dwight: Yes. They exchange cryptographic keys to create a secure session. It's like agreeing on a secret code before sending messages.",
+      "michael: How do they exchange keys without someone stealing them? Is it like a lock and key?",
+      "dwight: Exactly. The server shares a public key, like a lock. Your browser uses it to create a secret symmetric key that only the server can unlock. This encrypts all data quickly.",
+      "michael: What stops someone from pretending to be the real website? Is it like a passport?",
+      "dwight: Yes. SSL/TLS certificates are like digital passports. If the certificate doesn't match, your browser warns you - so you know you're not talking to a fake site.",
+      "michael: Does HTTPS make everything 100 percent safe? Is it like a magic shield?",
+      "dwight: Not quite. HTTPS protects data in transit, but it doesn't fix problems on the website itself. If the site is hacked, your data could still be at risk.",
+      "michael: Wait, what about public Wi-Fi? Is it like a coffee shop trap?",
+      "dwight: HTTPS keeps your data safe on unsecured networks. Without it, hackers could snoop on your login details. But it's just one layer of defense.",
+      "michael: So HTTPS is like my World's Best Boss mug - it keeps things safe, but only if you use it right!",
+      "dwight: False. It's not a mug. It's a secure tunnel. But you were close. I'll let you keep your mug."
+    ]
+  },
+  {
+    "topic": "What is a deadlock",
+    "cast": "michael+dwight",
+    "llm": "qwen3:14b",
+    "writer": "writers_room",
+    "ok": true,
+    "seconds": 1466,
+    "lines": 14,
+    "words": 186,
+    "visuals": 8,
+    "issues_per_stage": [
+      6,
+      4,
+      4,
+      3
+    ],
+    "structure_issues_left": [
+      "14 LINE tags is too long; cut to at most 13.",
+      "186 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 35 spoken words (~12 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "2 of 10 facts have no source"
+    ],
+    "script": [
+      "michael: Is a deadlock when a computer just freezes up?",
+      "dwight: No, a deadlock is when two or more processes block each other by waiting for resources held by the other.",
+      "michael: So how does that actually happen?",
+      "dwight: It happens when processes hold one resource and wait for another.",
+      "dwight: Like if Process A has Resource 1 and needs Resource 2, while Process B has Resource 2 and needs Resource 1.",
+      "michael: What makes this situation impossible to resolve?",
+      "dwight: Four conditions must be true: mutual exclusion, hold and wait, no preemption, and circular wait.",
+      "michael: Can we stop this from happening?",
+      "dwight: Yes, by ensuring at least one of those four conditions never occurs.",
+      "dwight: For example, if processes can't hold resources while waiting, or if resources can be taken away.",
+      "michael: Why does this matter in real life?",
+      "dwight: Deadlocks are common in systems with many processes sharing resources. In fact, 70 percent of crashes in these systems involve deadlocks.",
+      "michael: I knew it all along. I'm like a deadlock resolver. I break the cycle.",
+      "dwight: You're not a deadlock resolver. You're a deadlock creator. Just like that time you blocked the printer with your coffee mug."
+    ]
+  },
+  {
+    "topic": "How garbage collection works",
+    "cast": "dwight",
+    "llm": "qwen3:14b",
+    "writer": "writers_room",
+    "ok": true,
+    "seconds": 1520,
+    "lines": 11,
+    "words": 111,
+    "visuals": 6,
+    "issues_per_stage": [
+      4,
+      2,
+      1,
+      1
+    ],
+    "structure_issues_left": [
+      "Image caption \"Unreachable objects identified\" just describes the picture; write what the viewer learns from it in 2-5 words."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "2 of 8 facts have no source"
+    ],
+    "script": [
+      "dwight: Is garbage collection just throwing away trash?",
+      "dwight: No. Garbage collection automatically reclaims memory from unreachable objects.",
+      "dwight: It tracks references in the heap to find unreachable objects.",
+      "dwight: Why is garbage collection complex in Java?",
+      "dwight: Because it adapts to different situations, like varying memory demands and application behavior.",
+      "dwight: Can static fields affect garbage collection?",
+      "dwight: Yes. Static fields can prevent objects from being garbage collected unless the class is unloaded.",
+      "dwight: How does garbage collection start identifying live objects?",
+      "dwight: It starts from GC Roots, which are starting points for identifying live objects.",
+      "dwight: So the next time you think your app is just throwing away trash...",
+      "dwight: It's actually doing a complex dance with references and memory."
+    ]
+  }
+]

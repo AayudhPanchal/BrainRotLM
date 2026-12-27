@@ -2,19 +2,18 @@
 """
 Ablations: write the same topics under each setting of one study, then compare (docs/ABLATIONS.md).
 
-    python scripts/ablate.py a1_writer --provider groq             # write every script, then summarise
-    python scripts/ablate.py a1_writer --provider groq --summary   # summarise what is written so far
-    python scripts/ablate.py a1_writer --provider groq --scores    # add the owner's blind ratings
-    python scripts/ablate.py a1_writer --provider local --scores --markdown   # the table for docs/ABLATIONS.md
+    python scripts/ablate.py a2_words_per_line --provider local             # write every script, then summarise
+    python scripts/ablate.py a2_words_per_line --provider local --summary   # summarise what is written so far
+    python scripts/ablate.py a2_words_per_line --provider local --scores    # add the owner's blind ratings
+    python scripts/ablate.py a2_words_per_line --provider local --scores --markdown   # the table for docs/ABLATIONS.md
 
 Each setting of a study is a set of .env overrides. Every run is one `scripts/evaluate.py --dry-run`
 over the study topics in its own process, so a setting never leaks into the next.
 
 Order: on Groq, runs alternate between settings (A1, B1, A2, B2), so rate-limit waits fall on all of
-them alike. Locally there are no rate limits, so the settings that need no internet go first: the
-machine can be offline while they run. A run that needs the internet (Groq, or the writers' room's
-web search) waits until there is a connection, and a room script written without its search is
-written again.
+them alike; locally, each setting's runs come together. Every run needs the internet, because the
+writers' room searches the web for its facts: a run waits until there is a connection, and a script
+written without its search is written again.
 
 A script already written is never written again: an interrupted study continues where it stopped,
 and a topic that failed is retried, after waiting as long as the provider asks if it hit a rate limit.
@@ -48,20 +47,11 @@ sys.path.insert(0, ROOT)
 TOPICS_FILE = os.path.join("docs", "ablations", "topics.txt")
 PROVIDERS = {"groq": {"LLM_PROVIDER": "groq"}, "local": {"LLM_PROVIDER": "ollama"}}
 
-ROOMS = ("writers_room", "small_room")      # the writers that search the web for their facts
 SAMPLING_OF_THE_14B = {"OLLAMA_TOP_P": "0.8", "OLLAMA_TOP_K": "20", "OLLAMA_REPEAT_PENALTY": "1.05"}
 
 STUDIES: Dict[str, Dict[str, Dict[str, str]]] = {
-    "a1_writer": {
-        "classic": {"SCRIPT_WRITER": "classic"},
-        "writers_room": {"SCRIPT_WRITER": "writers_room"},
-    },
-    # Does the room need five roles? The small room has three, and builds the plan on one running joke.
-    "a6_small_room": {
-        "writers_room": {"SCRIPT_WRITER": "writers_room"},
-        "small_room": {"SCRIPT_WRITER": "small_room"},
-    },
-    # A2-A5 run on the writer A6 keeps (SCRIPT_WRITER in .env); the first setting of each is today's.
+    # A1 and A6 are settled (docs/ABLATIONS.md) and the writers they compared against the room are gone.
+    # A2-A5 run on the five-role writers' room; the first setting of each is today's.
     "a2_words_per_line": {
         "13": {"WORDS_PER_LINE": "13"},
         "10": {"WORDS_PER_LINE": "10"},
@@ -96,7 +86,7 @@ INTERNET_RETRY_SECONDS = 300
 WRITTEN_OFFLINE = "Web search unavailable"      # the Researcher's warning when it could not search
 _RATE_LIMIT_WAIT = re.compile(r"asks to wait (\d+) min")
 _UNSOURCED = re.compile(r"(\d+) of (\d+) facts have no source")
-_UNRESOLVED_FACT = re.compile(r"Fact check|wrong_fact")     # the classic writer lists several in one warning
+_UNRESOLVED_FACT = re.compile(r"wrong_fact")
 RATINGS = ("funny", "makes_sense")
 
 
@@ -132,31 +122,21 @@ def run_all(study: Study) -> None:
     for setting, run in run_order(study):
         path = study.result_file(setting, run)
         for _ in range(MAX_ATTEMPTS):
-            forget_scripts_written_offline(study, setting, path)
+            forget_scripts_written_offline(setting, path)
             if is_finished(path):
                 print(f"{setting} run {run}: written", flush=True)
                 break
-            if needs_internet(study, setting):
-                wait_for_internet()
+            wait_for_internet()
             run_one(study, setting, run)
             wait_for_rate_limit(path)
 
 
 def run_order(study: Study) -> List[tuple]:
-    """(setting, run) pairs: alternating on Groq; locally, the settings that work offline first."""
+    """(setting, run) pairs: alternating on Groq; locally, each setting's runs together."""
     runs = range(1, study.repeats + 1)
     if study.provider == "groq":
         return [(setting, run) for run in runs for setting in study.settings]
-    offline_first = sorted(study.settings, key=lambda setting: needs_internet(study, setting))
-    return [(setting, run) for setting in offline_first for run in runs]
-
-
-def needs_internet(study: Study, setting: str) -> bool:
-    """Groq is in the cloud, and both rooms search the web for their facts."""
-    from config.settings import settings
-
-    writer = study.settings[setting].get("SCRIPT_WRITER", settings.SCRIPT_WRITER)
-    return study.provider == "groq" or writer in ROOMS
+    return [(setting, run) for setting in study.settings for run in runs]
 
 
 def wait_for_internet() -> None:
@@ -172,11 +152,11 @@ def wait_for_internet() -> None:
             time.sleep(INTERNET_RETRY_SECONDS)
 
 
-def forget_scripts_written_offline(study: Study, setting: str, path: str) -> None:
-    """A room's script whose research could not search the web is not the room being tested:
+def forget_scripts_written_offline(setting: str, path: str) -> None:
+    """A script whose research could not search the web is not the room being tested:
     mark it failed, so the next attempt writes it again."""
     rows = load_rows(path)
-    if not rows or not needs_internet(study, setting):
+    if not rows:
         return
     offline = [row for row in rows if row.get("ok") and any(WRITTEN_OFFLINE in w for w in row.get("warnings", []))]
     for row in offline:

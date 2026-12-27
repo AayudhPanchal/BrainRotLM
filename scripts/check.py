@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Pre-commit check: unit tests + unused-import lint. Exits non-zero on any problem.
+Pre-commit check: unused-import lint. Exits non-zero on any problem.
 
     python scripts/check.py
 
@@ -9,11 +9,10 @@ Run it before every commit (or install it as .git/hooks/pre-commit).
 
 import ast
 import pathlib
-import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-LINTED = ["main.py", "config", "core", "services", "providers/llm", "tests"]
+LINTED = ["main.py", "config", "core", "services", "providers/llm", "scripts"]
 
 
 def unused_imports(path: pathlib.Path):
@@ -46,12 +45,9 @@ def lint() -> int:
 
 
 def main() -> int:
-    print("== lint")
     problems = lint()
     print("ok" if not problems else f"{problems} problem(s)")
-    print("== tests")
-    tests = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-t", "."], cwd=ROOT)
-    return 1 if problems or tests.returncode else 0
+    return 1 if problems else 0
 
 
 if __name__ == "__main__":

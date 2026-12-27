@@ -31,12 +31,6 @@ class SettingValidator(BaseSettings):
     WRITER_THINKING: bool = False          # whether the writer thinks before answering too
     THINKING_REPLY_TOKENS: int = 8192      # room for a thinking call's reasoning plus its answer
     WORDS_PER_LINE: int = 13               # sets how many lines fill a reel of a given length
-    # "writers_room": Researcher -> Outliner -> Writer -> Critic/Editor (core/writers_room)
-    # "small_room":   Planner -> Writer -> Fact checker (core/writers_room/small_room.py); ablation A6 compares it
-    #                 with the writers' room
-    # "classic":      one writer drafts and revises, then fact check, punch-up and read-aloud passes
-    #                 (core/dialogue_writer.py); lost ablation A1, to be removed
-    SCRIPT_WRITER: Literal["writers_room", "small_room", "classic"] = "writers_room"
 
     # --- Pictures on cards ---
     # "generate": a local diffusion model draws each picture (fully offline)

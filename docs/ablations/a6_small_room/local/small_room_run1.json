@@ -1,0 +1,197 @@
+[
+  {
+    "topic": "Binary search",
+    "cast": "michael+dwight",
+    "llm": "qwen3:14b",
+    "writer": "small_room",
+    "ok": true,
+    "seconds": 1237,
+    "lines": 9,
+    "words": 119,
+    "visuals": 5,
+    "issues_per_stage": [
+      2,
+      0
+    ],
+    "structure_issues_left": [],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 7 facts have no source"
+    ],
+    "script": [
+      "michael: I'll just ask two people. Done.",
+      "dwight: No. It's a method that halves the search space each time. Fact: it compares the middle element.",
+      "michael: So I split the group in two? Like karate?",
+      "dwight: No. You split the list in half, then half again. Fact: each step cuts the search space in half.",
+      "michael: Why not just ask everyone? It's faster.",
+      "dwight: No. It's logarithmic time. Fact: 30 steps for a billion items. You'd need a billion steps otherwise.",
+      "michael: But what if the list isn't sorted? I'll sort it first!",
+      "dwight: No. It requires a sorted list. Fact: it fails on unsorted data. You must sort first.",
+      "michael: I knew it all along. Binary search is just two people... and a World's Best Boss mug."
+    ]
+  },
+  {
+    "topic": "How hash tables work",
+    "cast": "michael+dwight",
+    "llm": "qwen3:14b",
+    "writer": "small_room",
+    "ok": true,
+    "seconds": 613,
+    "lines": 9,
+    "words": 119,
+    "visuals": 5,
+    "issues_per_stage": [
+      8,
+      5
+    ],
+    "structure_issues_left": [
+      "Image caption \"Key to index conversion\" just describes the picture; write what the viewer learns from it in 2-5 words.",
+      "Image caption \"O(1) speed\" just describes the picture; write what the viewer learns from it in 2-5 words.",
+      "michael plays 3 of 5 lines \"confused\"; give their lines more varied emotions (and words to match).",
+      "Picture \"Two cartoon \"KEY\" blocks crashing into one \"INDEX\" box, with a red \"COLLISION\" label above it\" contains writing (label), which the image model cannot draw; describe objects, animals or people doing something instead.",
+      "Picture \"A cartoon Michael gasps at a giant clock, then slowly nods, as a \"O of 1\" label appears\" contains writing (label), which the image model cannot draw; describe objects, animals or people doing something instead."
+    ],
+    "facts_unresolved": [],
+    "warnings": [],
+    "script": [
+      "michael: I thought a hash table was a place where you hash food.",
+      "dwight: It's a data structure. You don't eat it. It's for storing data, not cooking it.",
+      "michael: So how does the hash process the food?",
+      "dwight: A hash function turns keys into indexes, like a recipe for a storage spot. It maps keys to specific locations.",
+      "michael: What if two recipes make the same dish? Collision?",
+      "dwight: Yes. They use chains or probes to avoid fights over the same spot. It's like parking in a crowded lot.",
+      "michael: Why care about speed if it's just food?",
+      "dwight: It's O of 1 time. No waiting for your hash browns to cook. Lookups are instant.",
+      "michael: I'll take a side of O of 1 hash browns, please."
+    ]
+  },
+  {
+    "topic": "The TCP three-way handshake",
+    "cast": "dwight",
+    "llm": "qwen3:14b",
+    "writer": "small_room",
+    "ok": true,
+    "seconds": 869,
+    "lines": 9,
+    "words": 85,
+    "visuals": 5,
+    "issues_per_stage": [
+      2,
+      2
+    ],
+    "structure_issues_left": [
+      "Only 85 spoken words; the reel needs 104-122 (about 19 more), mostly in the explainer's lines.",
+      "Picture \"A server holding up a numbered sign, then a bear karate-chopping a floating number in the air\" contains writing (sign), which the image model cannot draw; describe objects, animals or people doing something instead."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "2 of 7 facts have no source"
+    ],
+    "script": [
+      "dwight: I thought it was when two people shake hands three times.",
+      "dwight: It's a process between devices, not people. False.",
+      "dwight: So how does the handshake work step by step?",
+      "dwight: First, the client sends a SYN to the server. Question: Ready?",
+      "dwight: What if the server doesn't respond?",
+      "dwight: The server sends SYN-ACK to confirm. Fact: Sequence numbers matter.",
+      "dwight: Why not just send data directly?",
+      "dwight: To ensure both sides are ready. False. No data without this.",
+      "dwight: Next time you shake hands, remember: three steps, or it's a TCP error."
+    ]
+  },
+  {
+    "topic": "How HTTPS encryption works",
+    "cast": "michael+dwight",
+    "llm": "qwen3:14b",
+    "writer": "small_room",
+    "ok": true,
+    "seconds": 1080,
+    "lines": 9,
+    "words": 99,
+    "visuals": 5,
+    "issues_per_stage": [
+      5,
+      1
+    ],
+    "structure_issues_left": [
+      "Only 99 spoken words; the reel needs 104-122 (about 5 more), mostly in the explainer's lines."
+    ],
+    "facts_unresolved": [],
+    "warnings": [],
+    "script": [
+      "michael: I thought HTTPS was a secure envelope. I carry one everywhere.",
+      "dwight: It's encryption between your browser and the server. Not a bag.",
+      "michael: So how does the envelope lock itself?",
+      "dwight: They exchange keys in a TLS handshake. No physical lock. Public keys encrypt, private keys decrypt.",
+      "michael: What if someone steals the envelope?",
+      "dwight: Public keys lock data, private keys unlock it. Not a physical thing. Only the server has the private key.",
+      "michael: Does it need a special postal code?",
+      "dwight: It uses port 443. Not a zip code. That's the standard for secure traffic.",
+      "michael: I'll just carry my envelope. It's secure. Probably."
+    ]
+  },
+  {
+    "topic": "What is a deadlock",
+    "cast": "michael+dwight",
+    "llm": "qwen3:14b",
+    "writer": "small_room",
+    "ok": true,
+    "seconds": 778,
+    "lines": 9,
+    "words": 87,
+    "visuals": 5,
+    "issues_per_stage": [
+      6,
+      1
+    ],
+    "structure_issues_left": [
+      "Only 87 spoken words; the reel needs 104-122 (about 17 more), mostly in the explainer's lines."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "2 of 6 facts have no source"
+    ],
+    "script": [
+      "michael: Deadlock is like a door lock. I use it to keep my office safe.",
+      "dwight: No. It's when two programs block each other, waiting for resources.",
+      "michael: So like two locks fighting?",
+      "dwight: Four conditions must be met: mutual exclusion, hold and wait, no preemption, circular wait.",
+      "michael: How do you fix it?",
+      "dwight: Kill one process. It's like ending a task. You break the cycle.",
+      "michael: But why not just unlock them?",
+      "dwight: It's a chicken-and-egg problem. They both wait. Neither can proceed.",
+      "michael: I'll just install a deadlock on my desk. Problem solved."
+    ]
+  },
+  {
+    "topic": "How garbage collection works",
+    "cast": "dwight",
+    "llm": "qwen3:14b",
+    "writer": "small_room",
+    "ok": true,
+    "seconds": 703,
+    "lines": 9,
+    "words": 107,
+    "visuals": 5,
+    "issues_per_stage": [
+      4,
+      0
+    ],
+    "structure_issues_left": [],
+    "facts_unresolved": [],
+    "warnings": [
+      "2 of 7 facts have no source"
+    ],
+    "script": [
+      "dwight: I saw a janitor emptying a trash can. That's garbage collection.",
+      "dwight: False. It's the JVM reclaiming memory, not a janitor. Fact: Garbage collection is automatic.",
+      "dwight: So does it just throw away unused objects like a trash can?",
+      "dwight: False. It marks live objects first, then sweeps dead ones. Fact: GC works in steps.",
+      "dwight: What if memory gets fragmented like a bear trap?",
+      "dwight: False. Compaction rearranges objects to prevent that. Fact: Fragmentation is mitigated by compaction.",
+      "dwight: Can't I just delete objects manually like a sheriff?",
+      "dwight: False. The Serial GC freezes your app anyway. Fact: It uses one thread.",
+      "dwight: I'll hire a janitor. But first, let me compact this memory."
+    ]
+  }
+]

@@ -1,0 +1,39 @@
+{
+  "writers_room/run1/Binary search": [],
+  "writers_room/run1/How hash tables work": [],
+  "writers_room/run1/The TCP three-way handshake": [
+    "Fact check — LINE 8: The script claims the three-way handshake is also used to end a connection. This is incorrect. -> The three-way handshake is only used to establish a connection. Ending a connection uses a separate four-way handshake (FIN, FIN-ACK, ACK, ACK)."
+  ],
+  "writers_room/run1/How HTTPS encryption works": [
+    "Fact check — LINE 6: The explanation incorrectly states that the browser uses the server's public key to 'create a secret symmetric key'. In reality, the browser generates a random symmetric key and encrypts it using the server's public key. The public key is not used to create the symmetric key, but to securely transmit it. -> The browser generates a symmetric key, encrypts it with the server's public key, and sends it. The server decrypts this with its private key to obtain the symmetric key."
+  ],
+  "writers_room/run1/What is a deadlock": [
+    "Fact check — LINE 12: Claiming that 70% of crashes in systems with many processes involve deadlocks is a false or unsupported statistic. There is no widely accepted data source that cites this exact figure. -> Deadlocks are a common cause of system failures, but the specific claim of 70% is not substantiated by reliable sources. A more accurate statement would be that deadlocks are a significant contributor to system instability in concurrent environments."
+  ],
+  "writers_room/run1/How garbage collection works": [],
+  "writers_room/run2/Binary search": [],
+  "writers_room/run2/How hash tables work": [],
+  "writers_room/run2/The TCP three-way handshake": [],
+  "writers_room/run2/How HTTPS encryption works": [],
+  "writers_room/run2/What is a deadlock": [],
+  "writers_room/run2/How garbage collection works": [
+    "Fact check — LINE 15: Tools like Visual Studio Diagnostic Tools can help track GC behavior -> Tools like VisualVM, JConsole, or Eclipse Memory Analyzer can help track GC behavior in Java applications. Visual Studio Diagnostic Tools are specific to .NET applications, not Java."
+  ],
+  "small_room/run1/Binary search": [],
+  "small_room/run1/How hash tables work": [],
+  "small_room/run1/The TCP three-way handshake": [
+    "Fact check — LINE 8: The line 'False. No data without this.' is confusing and possibly incorrect. The 'False' here is unclear and may mislead viewers. The correct explanation is that the handshake ensures both sides are ready, which is necessary before data can be sent. The 'False' likely refers to a prior incorrect assumption, but the phrasing is ambiguous and could be misleading. -> The handshake ensures both sides are ready, which is required before data transmission. The 'False' should be omitted or clarified to avoid confusion.",
+    "Fact check — LINE 9: The statement 'three steps, or it's a TCP error' is misleading. A failed handshake does not result in a 'TCP error' but rather a connection failure or network-level error. TCP itself does not generate an error in this context. -> A failed handshake results in a connection failure, not a 'TCP error.' The phrasing should be adjusted to reflect that the handshake is critical for establishing a connection, and failure leads to connection establishment failure, not a TCP-specific error."
+  ],
+  "small_room/run1/How HTTPS encryption works": [],
+  "small_room/run1/What is a deadlock": [],
+  "small_room/run1/How garbage collection works": [],
+  "small_room/run2/Binary search": [],
+  "small_room/run2/How hash tables work": [
+    "Fact check — LINE 9: The line 'Jan's recipe is 42' incorrectly uses 'recipe' to refer to a hash value. A hash function produces a number (the hash value), not a recipe. While the earlier analogy uses 'recipe' humorously, this line is presented as a factual statement by the asker (Michael) and is never corrected by the explainer (Dwight). -> The line should refer to a hash value (e.g., 'Jan's hash is 42') instead of a recipe, as the hash function outputs a number, not a recipe."
+  ],
+  "small_room/run2/The TCP three-way handshake": [],
+  "small_room/run2/How HTTPS encryption works": [],
+  "small_room/run2/What is a deadlock": [],
+  "small_room/run2/How garbage collection works": []
+}

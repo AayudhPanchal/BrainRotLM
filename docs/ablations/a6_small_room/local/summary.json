@@ -1,0 +1,98 @@
+{
+  "writers_room": {
+    "scripts_written": 12,
+    "scripts_failed": 0,
+    "draft_issues": 5.67,
+    "draft_issues_per_run": [
+      6.17,
+      5.17
+    ],
+    "issues_left": 3.25,
+    "issues_left_per_run": [
+      2.83,
+      3.67
+    ],
+    "facts_unresolved": 0,
+    "facts_unresolved_per_run": [
+      0,
+      0
+    ],
+    "revisions": 2.08,
+    "revisions_per_run": [
+      2.17,
+      2
+    ],
+    "minutes": 27.29,
+    "minutes_per_run": [
+      26.18,
+      28.4
+    ],
+    "words_per_line": 15.45,
+    "words_per_line_per_run": [
+      15.71,
+      15.2
+    ],
+    "unsourced_facts": 0.13,
+    "unsourced_facts_per_run": [
+      0.17,
+      0.09
+    ],
+    "common_fact_findings": 0.33,
+    "common_fact_findings_per_run": [
+      0.5,
+      0.17
+    ],
+    "errors": [],
+    "rated_funny": 1.42,
+    "rated_makes_sense": 4.0,
+    "rated_scripts": 12
+  },
+  "small_room": {
+    "scripts_written": 12,
+    "scripts_failed": 0,
+    "draft_issues": 4,
+    "draft_issues_per_run": [
+      4.5,
+      3.5
+    ],
+    "issues_left": 1.42,
+    "issues_left_per_run": [
+      1.5,
+      1.33
+    ],
+    "facts_unresolved": 0,
+    "facts_unresolved_per_run": [
+      0,
+      0
+    ],
+    "revisions": 1,
+    "revisions_per_run": [
+      1,
+      1
+    ],
+    "minutes": 13.75,
+    "minutes_per_run": [
+      14.67,
+      12.84
+    ],
+    "words_per_line": 11.19,
+    "words_per_line_per_run": [
+      11.41,
+      10.97
+    ],
+    "unsourced_facts": 0.13,
+    "unsourced_facts_per_run": [
+      0.17,
+      0.1
+    ],
+    "common_fact_findings": 0.25,
+    "common_fact_findings_per_run": [
+      0.33,
+      0.17
+    ],
+    "errors": [],
+    "rated_funny": 1.0,
+    "rated_makes_sense": 2.5,
+    "rated_scripts": 12
+  }
+}
