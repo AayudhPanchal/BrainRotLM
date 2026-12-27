@@ -535,12 +535,23 @@ def title_pill(title: str, out_dir: str) -> str:
     path = _cache_path(out_dir, "title", title)
     if os.path.isfile(path):
         return path
-    font = load_font(48, "heavy")
-    text = _wrap(title.upper(), font, style.FRAME_W - 260)[0]
-    width = int(ImageDraw.Draw(Image.new("L", (1, 1))).textlength(text, font=font)) + 90
-    pill = Image.new("RGBA", (width, 92), (0, 0, 0, 0))
+    max_text = style.FRAME_W - 260
+    measure = ImageDraw.Draw(Image.new("L", (1, 1)))
+    for size in (48, 44, 40, 36):           # the whole title on one line, as large as fits
+        font = load_font(size, "heavy")
+        rows = _wrap(title.upper(), font, max_text)
+        if len(rows) == 1:
+            break
+    rows = rows[:2]                         # still too long at 36: two rows
+    row_height = font.size + 10
+    width = int(max(measure.textlength(row, font=font) for row in rows)) + 90
+    height = 92 + row_height * (len(rows) - 1)
+    pill = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     d = ImageDraw.Draw(pill)
-    d.rounded_rectangle([0, 0, width - 1, 91], radius=46, fill=(12, 12, 16, 215), outline=_hex(style.ACCENT), width=4)
-    d.text((width // 2, 46), text, font=font, fill=(255, 255, 255), anchor="mm")
+    d.rounded_rectangle([0, 0, width - 1, height - 1], radius=46, fill=(12, 12, 16, 215),
+                        outline=_hex(style.ACCENT), width=4)
+    top = height // 2 - row_height * (len(rows) - 1) // 2
+    for i, row in enumerate(rows):
+        d.text((width // 2, top + i * row_height), row, font=font, fill=(255, 255, 255), anchor="mm")
     pill.save(path)
     return path
