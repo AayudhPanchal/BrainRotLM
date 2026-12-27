@@ -10,6 +10,7 @@ Audio:
 Layouts, caption styles, colours and motion constants live in config/reel_style.py.
 """
 
+import json
 import logging
 import os
 import random
@@ -357,4 +358,23 @@ class DialogueVideoRenderer:
         log.info(f"Rendering {duration:.1f}s reel ({n_visuals} visuals, {n_lines} lines)...")
         # cwd=work_dir lets the ass filter use a relative path (avoids Windows drive-letter escaping).
         subprocess.run(cmd, check=True, cwd=self.work_dir)
+        normalise_loudness(out)
         return out
+
+
+def normalise_loudness(path: str) -> None:
+    """Bring the finished reel to LOUDNESS_LUFS with FFmpeg's two-pass loudnorm: measure, then apply the
+    measured correction to the audio only (the video is copied). The one pass in the mix fell short on
+    short reels (-15.2 and -15.6 LUFS against -14)."""
+    target = f"I={style.LOUDNESS_LUFS}:TP=-1.5:LRA=11"
+    probe = subprocess.run([ffmpeg_exe(), "-hide_banner", "-i", path, "-af", f"loudnorm={target}:print_format=json",
+                            "-f", "null", "-"], capture_output=True, text=True, check=True)
+    measured = json.loads(probe.stderr[probe.stderr.rindex("{"):probe.stderr.rindex("}") + 1])
+    second = (f"loudnorm={target}:measured_I={measured['input_i']}:measured_TP={measured['input_tp']}"
+              f":measured_LRA={measured['input_lra']}:measured_thresh={measured['input_thresh']}"
+              f":offset={measured['target_offset']}:linear=true,aresample=44100")
+    normalised = path + ".loudness.mp4"
+    subprocess.run([ffmpeg_exe(), "-y", "-hide_banner", "-loglevel", "error", "-i", path, "-c:v", "copy",
+                    "-af", second, "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", normalised], check=True)
+    os.replace(normalised, path)
+    log.info(f"Loudness: {measured['input_i']} LUFS, set to {style.LOUDNESS_LUFS}")
