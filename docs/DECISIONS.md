@@ -946,3 +946,18 @@ more than this project should carry.
 **Why Dwight fails the voice check so often:** his threshold, 0.79, is the 5th percentile of his own recording's
 segments, all from one 65-second story told in one tone; Michael's 8-minute recording gives 0.64. A longer, more varied
 recording of Dwight would give both a fairer check and more for the clone to copy.
+
+## D62. The split layout is the default (2026-12-28)
+
+**Decision:** `DEFAULT_LAYOUT = "split"`: a dark panel on top holds the title and the explainer card, the gameplay fills
+the bottom half with the characters standing in it, and the captions sit just under the seam (y 1060, moved from 960,
+where they straddled the seam's accent bar). `--layout classic` keeps gameplay behind the whole frame.
+
+**Why:** the gameplay files are 640x360 (D60). Full frame, the 9:16 crop is 202 px wide and scaled up about 5 times;
+in the split layout the 1080x960 crop is scaled up about 2.7 times, and in the preview frames the Minecraft blocks stay
+distinct where the full-frame reel smears them (`outputs/demo_split_preview2.mp4` against
+`outputs/demo_noise_cancelling.mp4`, same script). brainrot.mov's own API example uses `"layout": "split-screen"`
+(<https://brainrot.mov/api-docs>, read 2026-12-28); the site publishes no picture of its layouts, so this is the
+closest stated match, not a measured one.
+
+**Still:** the panel leaves dark space under short cards; better footage remains the real fix for sharpness.

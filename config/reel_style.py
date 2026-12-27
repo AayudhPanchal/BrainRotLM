@@ -42,14 +42,14 @@ class Layout:
 # classic: gameplay fills the frame and cards float over it.
 # tall:    short cards and captions up high, leaving the rest of the frame to tall characters.
 # split:   a dark explainer panel on top holds the title and the card; gameplay fills
-#          the bottom half, where the speaker stands; captions sit on the seam.
-#          Its 1080x960 gameplay crop is upscaled ~2.7x instead of ~5x, so it is sharper.
+#          the bottom half, where the speaker stands; captions sit just under the seam.
+#          Its 1080x960 gameplay crop is upscaled ~2.7x instead of ~5x, so it is sharper (the default, D62).
 LAYOUTS = {
     "classic": Layout(title_y=175, card_top=260, card_bottom=980, center_card=False, captions_y=1090),
-    "split":   Layout(title_y=160, card_top=226, card_bottom=952, center_card=True, captions_y=960, split_y=960),
+    "split":   Layout(title_y=160, card_top=226, card_bottom=952, center_card=True, captions_y=1060, split_y=960),
     "tall":    Layout(title_y=175, card_top=260, card_bottom=720, center_card=False, captions_y=770),
 }
-DEFAULT_LAYOUT = "classic"
+DEFAULT_LAYOUT = "split"
 SPLIT_PANEL_COLOR = "0x14161c"
 SPLIT_SEAM_PX = 8             # accent bar between the panel and the gameplay
 
