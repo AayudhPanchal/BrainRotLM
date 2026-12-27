@@ -1,0 +1,251 @@
+[
+  {
+    "topic": "Binary search",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 148,
+    "lines": 12,
+    "words": 115,
+    "visuals": 6,
+    "issues_per_stage": [
+      6,
+      5,
+      3,
+      4
+    ],
+    "structure_issues_left": [
+      "Michael (the asker) speaks 49% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 6 facts have no source"
+    ],
+    "script": [
+      "michael: How come searching a phone book feels so easy?",
+      "dwight: Because every entry is arranged alphabetically first, not random.",
+      "michael: I organize my desk by how much fun it is!",
+      "dwight: False. An unsorted list forces you to check every single page.",
+      "michael: So I look at the middle, right? That's my genius thing.",
+      "dwight: If it doesn't match, you immediately discard that entire half.",
+      "michael: That is ridiculously faster than reading one by one!",
+      "dwight: With one hundred items, you need only seven steps total.",
+      "michael: Wait, what if I mess up and forget to sort?",
+      "dwight: Then the algorithm fails completely because it requires strict order.",
+      "michael: Wait, I didn't know that! That's crazy!",
+      "dwight: Always sort your list before you ever start searching."
+    ]
+  },
+  {
+    "topic": "How hash tables work",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 158,
+    "lines": 12,
+    "words": 115,
+    "visuals": 6,
+    "issues_per_stage": [
+      1,
+      1,
+      1,
+      5
+    ],
+    "structure_issues_left": [
+      "Dwight says \"False.\" in 3 lines; keep it to one line at most."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "Edit 1 would break the rules; kept the previous version"
+    ],
+    "script": [
+      "michael: Why can't computers just read lists like I do?",
+      "dwight: A hash table lets you jump straight to data instead of counting.",
+      "michael: That's brilliant! It's like my Threat Level Midnight algorithm!",
+      "dwight: False. You must crunch it to find the exact spot.",
+      "michael: Two keys can hit the same number? That's crazy!",
+      "dwight: We call it a collision and we have a plan ready.",
+      "michael: Like parking in a linked line? I hate that!",
+      "dwight: False. We use chains or open rows to find the spot.",
+      "michael: So I get my file instantly even with millions of people!",
+      "dwight: Exactly. Constant time lookups regardless of the list size.",
+      "michael: But perfect mapping means no collisions right?",
+      "dwight: False. Collisions are a feature of imperfect design."
+    ]
+  },
+  {
+    "topic": "The TCP three-way handshake",
+    "cast": "dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 183,
+    "lines": 9,
+    "words": 142,
+    "visuals": 9,
+    "issues_per_stage": [
+      2,
+      1,
+      1,
+      1
+    ],
+    "structure_issues_left": [
+      "142 spoken words is too long; cut to at most 122."
+    ],
+    "facts_unresolved": [],
+    "warnings": [],
+    "script": [
+      "dwight: Why does my internet take a split second to load when I first open a website?",
+      "dwight: That delay isn't your computer being slow; it's the TCP three-way handshake to establish a reliable connection.",
+      "dwight: Without this handshake, there is no guarantee that both sides agree on the starting sequence numbers.",
+      "dwight: The first message, called SYN Synchronize, is sent by the client to request a connection.",
+      "dwight: The second message, SYN-ACK, comes from the server to acknowledge you and synchronize ITS OWN sequence number.",
+      "dwight: The third message, ACK Acknowledge, is sent by the client to confirm the connection is fully established.",
+      "dwight: This handshake solves the tricky problem of how two machines coordinate on a network that drops packets.",
+      "dwight: So, once that final click happens, can we start downloading? Yes.",
+      "dwight: With it, you have a reliable line where neither machine sends garbage data to the other."
+    ]
+  },
+  {
+    "topic": "How HTTPS encryption works",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 227,
+    "lines": 23,
+    "words": 293,
+    "visuals": 12,
+    "issues_per_stage": [
+      6,
+      6,
+      6,
+      7
+    ],
+    "structure_issues_left": [
+      "23 LINE tags is too long; cut to at most 13.",
+      "293 spoken words is too long; cut to at most 122.",
+      "dwight plays 9 of 11 lines \"neutral\"; give their lines more varied emotions (and words to match).",
+      "Michael (the asker) speaks 56% of the words; keep it under 48% and let the explainer carry the content.",
+      "Michael explains things in lines [11, 15, 19, 23]; the asker should ask, guess wrong or react. Give those explanations to the explainer.",
+      "Dwight says \"False.\" in 3 lines; keep it to one line at most."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "Edit 1 would break the rules; kept the previous version"
+    ],
+    "script": [
+      "michael: Dwight, I hear HTTPS makes my internet safe. Is it a secret code?",
+      "dwight: False. It is HTTP wrapped inside an encrypted TLS connection.",
+      "michael: Oh, so it's just the same letter in a shielded case made by TLS?",
+      "dwight: Exactly. They work together to secure your traffic.",
+      "michael: Okay, so it's a wrapper? How does the site prove it is really who it says?",
+      "dwight: The server sends its certificate with its public key to you.",
+      "michael: Ah, the handshake! It's like showing your ID at the door!",
+      "dwight: Correct. The certificate contains the public key to prove who you are.",
+      "michael: And then what? Does the site just trust me because I'm Michael Scott?",
+      "dwight: False. Your browser checks that certificate against a trusted list of authorities.",
+      "michael: No, no! I thought my own mug would make them trust me instantly!",
+      "dwight: If the authority says yes, the browser gives permission to proceed.",
+      "michael: Great, so now we're friends. How do I actually keep my passwords secret then?",
+      "dwight: False. They generate a session key and encrypt it with your public key.",
+      "michael: Oh, sweet summer child! It's like writing a letter only my special pen can read!",
+      "dwight: You lock it so only your matching private key can unlock it later.",
+      "michael: So after the handshake, everything is safe? Does data just get scrambled?",
+      "dwight: All data sent between your device and the site is encrypted after this.",
+      "michael: Exactly! It's like shouting into a hurricane; hackers see nothing but nonsense!",
+      "dwight: They cannot read the messages without your private key to decrypt them.",
+      "michael: Wow, that sounds amazing! But why should I care? Does this help me get promoted?",
+      "dwight: Fact. Google uses HTTPS as a ranking factor to decide which sites appear first.",
+      "michael: Oh, you have no idea! If I don't wear my mug, nobody knows who I am!"
+    ]
+  },
+  {
+    "topic": "What is a deadlock",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 140,
+    "lines": 11,
+    "words": 121,
+    "visuals": 6,
+    "issues_per_stage": [
+      2,
+      2,
+      3,
+      4
+    ],
+    "structure_issues_left": [
+      "Lines [6] repeat an earlier line; replace each with a new step, example or detail.",
+      "Michael (the asker) speaks 60% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 6 facts have no source",
+      "Edit 1 would break the rules; kept the previous version",
+      "Unresolved, review before publishing: does_not_follow - LINE 9: Michael asks if we need 'strict rules before running code,' which is a misunderstanding of the fact sheet. The OS does not know requirements beforehand; humans must define lock ordering to prevent deadlocks. His question implies a pre-run safety check rather than a coding convention. -> Change LINE 9 to: 'So do we have to write down the exact order for every lock before we even start?'"
+    ],
+    "script": [
+      "michael: Wait, my code isn't crashing but everything is just frozen.",
+      "dwight: That state is called a deadlock where resources wait forever.",
+      "michael: So it's like my screenplay where nobody escapes until the other?",
+      "dwight: Exactly, Thread A holds Lock X while needing Lock B.",
+      "michael: Like me holding the mug while needing the pen, and Dwight holding the pen while needing the mug?",
+      "dwight: Thread B holds Lock B while needing Lock A too.",
+      "michael: But why isn't the computer telling me there's an error?",
+      "dwight: The program hangs silently because both threads look perfect.",
+      "michael: So do we need strict rules before we even run the code?",
+      "dwight: Question: Define a single global order for all locks.",
+      "michael: I knew it all along, I just needed to follow the protocol."
+    ]
+  },
+  {
+    "topic": "How garbage collection works",
+    "cast": "dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 170,
+    "lines": 17,
+    "words": 187,
+    "visuals": 9,
+    "issues_per_stage": [
+      2,
+      2,
+      4,
+      3
+    ],
+    "structure_issues_left": [
+      "17 LINE tags is too long; cut to at most 13.",
+      "187 spoken words is too long; cut to at most 122."
+    ],
+    "facts_unresolved": [
+      "Unresolved, review before publishing: wrong_fact - LINE 6: Dwight says 'In Java and C'... but C does not have garbage collection. He should say 'C#'. This is a factual error that contradicts Fact 3. -> Change 'Java and C' to 'Java and C#'.",
+      "Unresolved, review before publishing: wrong_fact - LINE 14: Dwight states that by default on 32-bit computers, the virtual address space is only 2 GB. This contradicts Fact 7 which says this number is 'surprising true'. In reality, a 32-bit process typically has a 4 GB (or 3.2 GB usable) virtual address space; 2 GB is the limit for *user* memory in some configurations but not the total virtual address space. A knowledgeable viewer would know this is inaccurate. -> Correct the fact to reflect that the full virtual address space is typically 4 GB, or clarify that only a portion is available for user applications."
+    ],
+    "warnings": [
+      "1 of 8 facts have no source",
+      "Edit 1 would break the rules; kept the previous version",
+      "Edit 2 would break the rules; kept the previous version",
+      "Unresolved, review before publishing: wrong_fact - LINE 6: Dwight says 'In Java and C'... but C does not have garbage collection. He should say 'C#'. This is a factual error that contradicts Fact 3. -> Change 'Java and C' to 'Java and C#'.",
+      "Unresolved, review before publishing: wrong_fact - LINE 14: Dwight states that by default on 32-bit computers, the virtual address space is only 2 GB. This contradicts Fact 7 which says this number is 'surprising true'. In reality, a 32-bit process typically has a 4 GB (or 3.2 GB usable) virtual address space; 2 GB is the limit for *user* memory in some configurations but not the total virtual address space. A knowledgeable viewer would know this is inaccurate. -> Correct the fact to reflect that the full virtual address space is typically 4 GB, or clarify that only a portion is available for user applications.",
+      "Unresolved, review before publishing: does_not_follow - LINE 17: Dwight ends with 'Bears. Beets. Battlestar Galactica.' This is a non-sequitur that does not answer or follow from the previous line about memory leaks in other languages. It breaks the thread of explanation. -> Replace this line with a relevant closing statement, such as 'False. Developers must remember to free memory manually in those cases.'"
+    ],
+    "script": [
+      "dwight: Wait, does my computer actually clean up the junk I make?",
+      "dwight: Question: Does GC clean junk? Fact: Yes. It reclaims space for objects no longer referenced.",
+      "dwight: But what exactly counts as garbage that it gets rid of?",
+      "dwight: Fact: It targets memory the app used but nothing points to it.",
+      "dwight: Do I have to write special code to tell it when to clean?",
+      "dwight: Fact: In Java and C, the GC handles deallocation automatically.",
+      "dwight: Okay, so it cleans things up... but does it leave the computer empty?",
+      "dwight: Fact: The system reclaims memory and makes it available instantly.",
+      "dwight: That's convenient, but does it make my programs faster or safer?",
+      "dwight: Fact: Managed objects start clean; constructors don't need initialization.",
+      "dwight: Wait, does it run all the time in the background?",
+      "dwight: Fact: The GC runs continuously; devs rarely call a collect method.",
+      "dwight: And what about the memory limits? How much space does it control?",
+      "dwight: Fact: By default, each process has a 2 GB virtual address space.",
+      "dwight: So if I forget to clean up manually in other languages?",
+      "dwight: False. The most common mistake is forgetting to free memory, causing leaks.",
+      "dwight: Bears. Beets. Battlestar Galactica."
+    ]
+  }
+]

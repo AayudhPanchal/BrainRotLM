@@ -47,11 +47,10 @@ sys.path.insert(0, ROOT)
 TOPICS_FILE = os.path.join("docs", "ablations", "topics.txt")
 PROVIDERS = {"groq": {"LLM_PROVIDER": "groq"}, "local": {"LLM_PROVIDER": "ollama"}}
 
-SAMPLING_OF_THE_14B = {"OLLAMA_TOP_P": "0.8", "OLLAMA_TOP_K": "20", "OLLAMA_REPEAT_PENALTY": "1.05"}
 
 STUDIES: Dict[str, Dict[str, Dict[str, str]]] = {
     # A1 and A6 are settled (docs/ABLATIONS.md) and the writers they compared against the room are gone.
-    # A2-A5 run on the five-role writers' room; the first setting of each is today's.
+    # A2-A4 run on what A8 and A9 kept; the first setting of each is today's.
     "a2_words_per_line": {
         "13": {"WORDS_PER_LINE": "13"},
         "10": {"WORDS_PER_LINE": "10"},
@@ -71,24 +70,16 @@ STUDIES: Dict[str, Dict[str, Dict[str, str]]] = {
         "answers": {"WRITER_THINKING": "false"},
         "thinks": {"WRITER_THINKING": "true"},
     },
-    # Local only. Both models get the 14B's sampling (its Modelfile), so only the size differs: qwen3:8b from
-    # Ollama's library would otherwise use top_p 0.95 and no repeat penalty. The common fact judge stays on
-    # .env's model (qwen3:14b) for both, so both are judged alike.
-    # The writer's example: one invented exchange about microwaves, or real lines from each character's recording
-    # (services/voice_samples.py). Asked after a Reddit thread on natural scripts: a sample of the voice did more
-    # than a list of rules.
-    "a7_voice_examples": {
-        "microwave": {"WRITER_EXAMPLE": "microwave"},
-        "recordings": {"WRITER_EXAMPLE": "recordings"},
-    },
-    # The writing framework: today's room (written from commit "baseline", see D58) against the simpler one.
+    # The writing framework: the room as it was (written from commit ef830b2) against the simpler one (D58).
+    # Two earlier versions of the simpler one, simple and simple2, are in docs/ABLATIONS.md.
     "a8_framework": {
         "current": {},
-        "simple": {},
+        "simple3": {},
     },
-    "a5_model_size": {
-        "qwen3_14b": {"OLLAMA_MODEL_NAME": "qwen3:14b", **SAMPLING_OF_THE_14B},
-        "qwen3_8b": {"OLLAMA_MODEL_NAME": "qwen3:8b", **SAMPLING_OF_THE_14B},
+    # The model, on the simple framework (simple2): the two that fit the 6 GB card with room for the context.
+    "a9_small_models": {
+        "qwen3.5_4b": {"OLLAMA_MODEL_NAME": "qwen3.5:4b-q4_K_M"},
+        "phi4_mini": {"OLLAMA_MODEL_NAME": "phi4-mini"},
     },
 }
 
@@ -227,12 +218,13 @@ def written_rows(study: Study, setting: str) -> List[dict]:
     return rows
 
 
-def unsourced_share(row: dict) -> Optional[float]:
+def unsourced_share(row: dict) -> float:
+    """The share of the fact sheet without a source; the room warns only when some are."""
     for warning in row.get("warnings", []):
         found = _UNSOURCED.search(warning)
         if found:
             return int(found.group(1)) / int(found.group(2))
-    return 0.0 if row.get("writer") in ROOMS else None
+    return 0.0
 
 
 def measures(row: dict) -> Dict[str, Optional[float]]:

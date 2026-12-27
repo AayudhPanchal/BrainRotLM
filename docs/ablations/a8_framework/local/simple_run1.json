@@ -1,0 +1,241 @@
+[
+  {
+    "topic": "Binary search",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 135,
+    "lines": 13,
+    "words": 158,
+    "visuals": 7,
+    "issues_per_stage": [
+      5,
+      2,
+      3,
+      3
+    ],
+    "structure_issues_left": [
+      "158 spoken words is too long; cut to at most 122.",
+      "Michael (the asker) speaks 54% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 6 facts have no source",
+      "Edit 1 would break the rules; kept the previous version"
+    ],
+    "script": [
+      "michael: I have a giant list but how do I find my target fast?",
+      "dwight: Binary Search finds the target by dividing the search space in half.",
+      "michael: Wait if I don't sort first it just gives me garbage?",
+      "dwight: False. It requires data sorted in ascending or descending order.",
+      "michael: So you stand in the middle and ask am I bigger or smaller?",
+      "dwight: Exactly. It compares to the middle and discards the wrong half.",
+      "michael: Whoa one billion numbers and you find it in only thirty steps?",
+      "dwight: Even with a billion numbers, it finds the target in at most thirty steps.",
+      "michael: That is logarithmic which means possibilities shrink faster than my ratings!",
+      "dwight: The efficiency comes from halving indices each guess, resulting in O of log n.",
+      "michael: So I can find anything in thirty steps if my data is sorted?",
+      "dwight: Use it on large sorted data to halve options with every comparison.",
+      "michael: I knew that all along! Order is everything in Threat Level Midnight!"
+    ]
+  },
+  {
+    "topic": "How hash tables work",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 157,
+    "lines": 13,
+    "words": 157,
+    "visuals": 6,
+    "issues_per_stage": [
+      6,
+      6,
+      6,
+      4
+    ],
+    "structure_issues_left": [
+      "157 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 35 spoken words (~12 s); add another VISUAL inside that stretch.",
+      "Michael (the asker) speaks 53% of the words; keep it under 48% and let the explainer carry the content.",
+      "Line 11 copies 6+ words in a row from what michael says in their recording; talk like them about the topic, in new words."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 6 facts have no source"
+    ],
+    "script": [
+      "michael: I have a million files, but how do I find the Jan invoice instantly?",
+      "dwight: A hash table uses a unique code to jump straight to the file.",
+      "michael: So does it just sort of guess where it's put?",
+      "dwight: No guessing! A hash function turns your name into a specific number index.",
+      "michael: But what if two files accidentally land in that same numbered box?",
+      "dwight: That's a collision! We check if it exists or place it in a side-list.",
+      "michael: Why do I have to walk down every aisle instead of just jumping there?",
+      "dwight: Standard search is slow. A hash table lets you find items in constant time.",
+      "michael: Wait, so if everyone fights for the same spot, does everything stop?",
+      "dwight: Many collisions mean slow search. Assuming uniqueness is the common mistake.",
+      "michael: Unbelievable, I do the nicest thing by knowing that now!",
+      "michael: Wait, does that mean I could have crashed a whole office?",
+      "dwight: Fact: Speed degrades to linear time when collisions happen."
+    ]
+  },
+  {
+    "topic": "The TCP three-way handshake",
+    "cast": "dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 156,
+    "lines": 12,
+    "words": 121,
+    "visuals": 6,
+    "issues_per_stage": [
+      4,
+      1,
+      2,
+      3
+    ],
+    "structure_issues_left": [],
+    "facts_unresolved": [
+      "Unresolved, review before publishing: wrong_fact - LINE 6: Dwight says 'SYNC' but the fact sheet and standard terminology require 'SYN'. Dwight is always technically accurate; using the wrong acronym contradicts his character's need for precision. -> Change to: First step: sender sends a SYN to ask for connection.",
+      "Unresolved, review before publishing: wrong_fact - LINE 7: Dwight says 'SYN-ACK' but the fact sheet and standard terminology require 'SYN+ACK'. Dwight is always technically accurate; using a hyphen instead of a plus sign contradicts his need for precision. -> Change to: Second step: receiver replies SYN+ACK to say yes and connect."
+    ],
+    "warnings": [
+      "1 of 8 facts have no source",
+      "Edit 1 would break the rules; kept the previous version",
+      "Edit 2 would break the rules; kept the previous version",
+      "Unresolved, review before publishing: wrong_fact - LINE 6: Dwight says 'SYNC' but the fact sheet and standard terminology require 'SYN'. Dwight is always technically accurate; using the wrong acronym contradicts his character's need for precision. -> Change to: First step: sender sends a SYN to ask for connection.",
+      "Unresolved, review before publishing: wrong_fact - LINE 7: Dwight says 'SYN-ACK' but the fact sheet and standard terminology require 'SYN+ACK'. Dwight is always technically accurate; using a hyphen instead of a plus sign contradicts his need for precision. -> Change to: Second step: receiver replies SYN+ACK to say yes and connect.",
+      "Unresolved, review before publishing: does_not_follow - VISUAL 4: The visual shows 'Security starts here' at line 7. However, the script at line 7 explains the second step (SYN-ACK). The concept of security is actually addressed at line 11/12 when Dwight discusses the common mistake of thinking it's secure after one step. Placing the security icon at line 7 creates a disconnect from the actual content being discussed. -> Move the 'Security' visual to appear near line 11 or 12, or change the text to reflect the ongoing negotiation process rather than implying security has started."
+    ],
+    "script": [
+      "dwight: Why do computers shake hands? Isn't that just for people?",
+      "dwight: Question: What is the TCP three-way handshake really?",
+      "dwight: It isn't polite; it builds a link before sending any data.",
+      "dwight: So, what happens? Does one machine just say hello?",
+      "dwight: No, it is a rigorous exchange of signals between them.",
+      "dwight: First step: sender sends a SYNC to ask for connection.",
+      "dwight: Second step: receiver replies SYN-ACK to say yes and connect.",
+      "dwight: And that is it? Isn't it secure once the receiver says ready?",
+      "dwight: Not quite. Final step: sender sends ACK to confirm everything.",
+      "dwight: Why three steps? To negotiate fields and ensure data integrity.",
+      "dwight: Wait, some think it is secure after just one step. True?",
+      "dwight: False. Connection is not secure until the final ACK arrives."
+    ]
+  },
+  {
+    "topic": "How HTTPS encryption works",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 135,
+    "lines": 12,
+    "words": 130,
+    "visuals": 6,
+    "issues_per_stage": [
+      2,
+      2
+    ],
+    "structure_issues_left": [
+      "130 spoken words is too long; cut to at most 122."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "Edit 2 would break the rules; kept the previous version",
+      "Unresolved, review before publishing: does_not_follow - LINE 12: Dwight's final line about Toby stealing the mug is completely unrelated to the previous topic (Michael knowing he knew it all along). It breaks the flow of the conversation and leaves the viewer confused about why a random threat about Toby was introduced. -> Remove the reference to Toby or make it relevant to the script, e.g., 'Now go tell Toby to stop stealing your World's Best Boss mug' -> 'Now go tell Toby to stop stealing your secrets.'"
+    ],
+    "script": [
+      "michael: Why do I see that little padlock icon when I type my password?",
+      "dwight: False. Question: The padlock means encryption has started, not that it scrambles everything instantly.",
+      "michael: So it's like sending my secret letter in a locked box?",
+      "dwight: Without the key, anyone sees just gibberish to them.",
+      "michael: But how does that scrambling actually happen so fast?",
+      "dwight: It relies on encryption and digital certificates for verification.",
+      "michael: So why should I care if my data gets scrambled?",
+      "dwight: It prevents eavesdropping and protects sensitive information completely.",
+      "michael: Does this mean Google likes me more if I use it?",
+      "dwight: Fact: It signals search engines your connection is secure and trustworthy to everyone.",
+      "michael: Wait... didn't I know that all along?",
+      "dwight: You're right, you did! Now go tell Toby to stop stealing your World's Best Boss mug."
+    ]
+  },
+  {
+    "topic": "What is a deadlock",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 198,
+    "lines": 15,
+    "words": 174,
+    "visuals": 8,
+    "issues_per_stage": [
+      8,
+      6,
+      5,
+      4
+    ],
+    "structure_issues_left": [
+      "15 LINE tags is too long; cut to at most 13.",
+      "174 spoken words is too long; cut to at most 122.",
+      "Michael (the asker) speaks 59% of the words; keep it under 48% and let the explainer carry the content.",
+      "Dwight says \"False.\" in 2 lines; keep it to one line at most."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 9 facts have no source",
+      "Edit 1 left more to fix (2 against 0); kept the previous version"
+    ],
+    "script": [
+      "michael: Two computers, plenty of RAM, but they sit frozen. What's a deadlock?",
+      "dwight: False. A deadlock happens even with enough resources because everyone waits in a cycle.",
+      "michael: Oh! So it's like an endless loop where they wait for each other?",
+      "dwight: Fact: It is a circular wait creating an endless loop.",
+      "michael: Four rules? Sounds like a recipe for my screenplay!",
+      "dwight: Question: All four conditions must exist at once to deadlock.",
+      "michael: I knew that all along! It was in my script. Hold on to your hats!",
+      "dwight: Your script missed the point entirely.",
+      "michael: So I hold papers but need your pen? And you hold the pen too?",
+      "dwight: Fact: Hold and wait means keeping a resource while asking for another.",
+      "michael: How do we fix it? It's like being stuck with Jan!",
+      "dwight: The only guaranteed fix is to cancel and restart one process.",
+      "michael: And to prevent it? We just make sure one rule can never be true!",
+      "michael: Wait, so adding more computers won't help? I guess I'm not the best boss.",
+      "dwight: False. Adding hardware does not solve the cycle problem."
+    ]
+  },
+  {
+    "topic": "How garbage collection works",
+    "cast": "dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 214,
+    "lines": 12,
+    "words": 122,
+    "visuals": 12,
+    "issues_per_stage": [
+      3,
+      2,
+      2,
+      2
+    ],
+    "structure_issues_left": [
+      "Dwight says \"Question:\" in 3 lines; keep it to one line at most."
+    ],
+    "facts_unresolved": [],
+    "warnings": [],
+    "script": [
+      "dwight: Wait, why does my computer get so slow after a while?",
+      "dwight: Fact: The system acts like a janitor clearing rooms nobody uses.",
+      "dwight: Fact: It frees space automatically without my special code.",
+      "dwight: Question: Do I have to write special code just to clean?",
+      "dwight: In Java, the system handles freeing that space automatically.",
+      "dwight: The freed memory is immediately reused for new objects without waiting.",
+      "dwight: Question: Why should I care if the computer cleans up?",
+      "dwight: It stops you from accidentally throwing away your own tools.",
+      "dwight: Does the computer actually do this cleaning all by itself?",
+      "dwight: Fact: It runs in the background continuously while you type.",
+      "dwight: Question: So where exactly does it store all this stuff?",
+      "dwight: Fact: It uses a managed heap, a locked storage unit."
+    ]
+  }
+]

@@ -1,0 +1,228 @@
+[
+  {
+    "topic": "Binary search",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 161,
+    "lines": 12,
+    "words": 130,
+    "visuals": 6,
+    "issues_per_stage": [
+      4,
+      5,
+      4,
+      2
+    ],
+    "structure_issues_left": [
+      "130 spoken words is too long; cut to at most 122."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "Unresolved, review before publishing: does_not_follow - LINE 10: Dwight's response ('False! It works on any sorted data structure...') does not directly answer Michael's question about whether it only works for 'simple lists or files'. Dwight corrects the premise that it's limited to simple structures, but he doesn't explicitly confirm if it works for complex files, creating a slight disconnect in the Q&A flow. -> Change to: 'False! It works on ANY sorted data structure, including giant databases and networks!'"
+    ],
+    "script": [
+      "michael: Wait, why does my computer take forever to find a file?",
+      "dwight: If the list is sorted, you check the exact middle element!",
+      "michael: Wait, so you just check the middle first? That sounds like cheating!",
+      "dwight: Exactly! And then you eliminate half of the remaining options instantly!",
+      "michael: What happens after you check that middle item exactly?",
+      "dwight: You eliminate half of your options with every single comparison!",
+      "michael: So why is this faster than checking one by one?",
+      "dwight: Because it cuts your search time in half with every single step!",
+      "michael: Does this only work for simple lists or files really?",
+      "dwight: False! It works on any sorted data structure, like databases or networks!",
+      "michael: Can I use it on a giant database too?",
+      "dwight: Yes! Sort the data first, then binary search works on any giant database!"
+    ]
+  },
+  {
+    "topic": "How hash tables work",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 121,
+    "lines": 11,
+    "words": 112,
+    "visuals": 6,
+    "issues_per_stage": [
+      1,
+      1,
+      3,
+      6
+    ],
+    "structure_issues_left": [
+      "Michael (the asker) speaks 51% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 8 facts have no source"
+    ],
+    "script": [
+      "dwight: It calculates, not guesses.",
+      "dwight: A hash function turns your item into a direct address.",
+      "michael: Wait, I know exactly where everyone is? Crunch data! It's like my script in Threat Level Midnight. I knew that all along!",
+      "dwight: False. The math compresses inputs into small outputs.",
+      "michael: So everything crashes? That sounds terrible!",
+      "dwight: No crash. We use chaining or open addressing to handle it.",
+      "michael: I knew about beet-linking all along! Just forward it along.",
+      "dwight: The goal is constant time. You only scan one bucket regardless of size.",
+      "michael: So my script runs in O of 1? Strike one!",
+      "dwight: Textbook ideals are expensive. Real imperfections guarantee practical speed.",
+      "michael: Perfect! I just love that song about real life!"
+    ]
+  },
+  {
+    "topic": "The TCP three-way handshake",
+    "cast": "dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 149,
+    "lines": 12,
+    "words": 106,
+    "visuals": 5,
+    "issues_per_stage": [
+      2,
+      1,
+      0
+    ],
+    "structure_issues_left": [],
+    "facts_unresolved": [],
+    "warnings": [
+      "Edit 1 would break the rules; kept the previous version",
+      "Edit 2 would break the rules; kept the previous version",
+      "Unresolved, review before publishing: does_not_follow - LINE 12: The line claims data gets lost forever if the second handshake doesn't occur. This contradicts FACT 8 and general networking knowledge: while a connection close is required to stop sending data, failing to send the FIN packet does not cause data loss; it simply results in an incomplete or stuck connection state. -> Change to: 'Without this second handshake, the connection never officially closes.'"
+    ],
+    "script": [
+      "dwight: False! That's the biggest misconception out there.",
+      "dwight: Before any data, this three-step process must occur.",
+      "dwight: You can't just talk without saying hello first.",
+      "dwight: So what exactly does the computer say first?",
+      "dwight: The client shouts SYN to request a connection now.",
+      "dwight: Listen closely, this is how the real order works.",
+      "dwight: The server responds with SYN-ACK to confirm it's ready.",
+      "dwight: So why doesn't the client just say okay right away?",
+      "dwight: The final ACK ensures both machines agree on sequence numbers.",
+      "dwight: Is that it? Only when you start something new?",
+      "dwight: No, you also need to shake hands again to stop.",
+      "dwight: Without this second handshake, the data gets lost forever."
+    ]
+  },
+  {
+    "topic": "How HTTPS encryption works",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 169,
+    "lines": 10,
+    "words": 93,
+    "visuals": 5,
+    "issues_per_stage": [
+      5,
+      2,
+      4,
+      5
+    ],
+    "structure_issues_left": [
+      "Only 93 spoken words; the reel needs 104-122 (about 11 more), mostly in the explainer's lines."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "Edit 2 would break the rules; kept the previous version",
+      "Unresolved, review before publishing: does_not_follow - LINE 10: Dwight's response to Michael's claim about knowing everything since he started Dunder Mifflin does not logically follow. Dwight is correcting the technical inaccuracy of the previous line (about the session key), but here he seems to be agreeing with Michael's claim about knowing things all along, which contradicts his usual role of being technically accurate and correcting misconceptions. -> Change to: 'No, that doesn't mean anything. The data is scrambled so only you and the server can read it.'"
+    ],
+    "script": [
+      "michael: Why does my website look so safe?",
+      "dwight: It's HTTP running inside a secure TLS tunnel.",
+      "michael: I know everyone's secrets better than anyone else!",
+      "dwight: False. The server proves its identity first.",
+      "michael: I invented this secret session key myself yesterday!",
+      "dwight: No. Your browser encrypts the key with the public one.",
+      "michael: Wait, I generated this key myself with my special sauce!",
+      "dwight: The server's public key acts as the actual lock.",
+      "michael: I knew all this since the day I started Dunder Mifflin!",
+      "dwight: Yes, that means data is scrambled so only you and the server can read it."
+    ]
+  },
+  {
+    "topic": "What is a deadlock",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 142,
+    "lines": 12,
+    "words": 114,
+    "visuals": 6,
+    "issues_per_stage": [
+      4,
+      1,
+      1,
+      3
+    ],
+    "structure_issues_left": [
+      "Michael (the asker) speaks 52% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 6 facts have no source",
+      "Edit 1 would break the rules; kept the previous version"
+    ],
+    "script": [
+      "michael: Why did my computer freeze right in the middle?",
+      "dwight: That is a deadlock when both wait for each other.",
+      "michael: Does that mean I broke all four by accident?",
+      "dwight: No. You likely missed one or two to stay safe.",
+      "michael: Hold and wait? Does that mean I'm carrying a beet?",
+      "dwight: It means you hold one resource while waiting for another.",
+      "michael: So I'm stuck holding my mug and needing a beet?",
+      "dwight: Exactly. The loop proves exactly who is waiting on whom.",
+      "michael: Is it like a traffic jam where cars find an exit?",
+      "dwight: No. Deadlocks stop completely until manually cancelled.",
+      "michael: Wait, I knew it all along! I just needed that!",
+      "dwight: You were correct. The system requires manual intervention."
+    ]
+  },
+  {
+    "topic": "How garbage collection works",
+    "cast": "dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 165,
+    "lines": 12,
+    "words": 155,
+    "visuals": 6,
+    "issues_per_stage": [
+      4,
+      2,
+      2,
+      2
+    ],
+    "structure_issues_left": [
+      "155 spoken words is too long; cut to at most 122.",
+      "Dwight says \"False.\" in 4 lines; keep it to one line at most."
+    ],
+    "facts_unresolved": [
+      "Unresolved, review before publishing: wrong_fact - LINE 4: Dwight says 'False' to the question of how the system knows which files are used. However, Fact 2 states that roots are identified (like active variables), but it does not explicitly state that the system *guesses* or lacks knowledge; rather, it actively identifies them based on specific criteria. While Dwight's correction is technically pedantic about the word 'guess', the premise that the system operates without a defined method for identification contradicts the fact sheet which describes a structured process of identifying roots. -> Remove the 'False' and the claim that the system guesses; instead, have Dwight explain that it uses specific criteria to identify root objects."
+    ],
+    "warnings": [
+      "1 of 6 facts have no source",
+      "Edit 1 would break the rules; kept the previous version",
+      "Edit 2 left more to fix (5 against 1); kept the previous version",
+      "Unresolved, review before publishing: wrong_fact - LINE 4: Dwight says 'False' to the question of how the system knows which files are used. However, Fact 2 states that roots are identified (like active variables), but it does not explicitly state that the system *guesses* or lacks knowledge; rather, it actively identifies them based on specific criteria. While Dwight's correction is technically pedantic about the word 'guess', the premise that the system operates without a defined method for identification contradicts the fact sheet which describes a structured process of identifying roots. -> Remove the 'False' and the claim that the system guesses; instead, have Dwight explain that it uses specific criteria to identify root objects."
+    ],
+    "script": [
+      "dwight: So does my computer just magically clean up old files without me doing anything?",
+      "dwight: False. It is a dedicated system worker constantly watching for unused data.",
+      "dwight: Okay, but how does it know which files are used and which can be thrown away?",
+      "dwight: False. It doesn't guess; it starts by identifying root objects first.",
+      "dwight: And what happens next? Does it just delete everything that isn't the foundation?",
+      "dwight: From these roots, the collector traces outward marking every object still referenced.",
+      "dwight: So once it finds something not needed, does it just leave it there?",
+      "dwight: False. If a room is empty, they don't leave; they clear it out immediately.",
+      "dwight: That sounds efficient, but what method does it actually use to do all this?",
+      "dwight: The algorithm is mark-and-sweep. It marks reachable items then sweeps away the rest.",
+      "dwight: Wait, doesn't this mean my computer will freeze while it's cleaning up?",
+      "dwight: False. Modern collectors run in the background without freezing your application."
+    ]
+  }
+]

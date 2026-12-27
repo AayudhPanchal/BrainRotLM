@@ -32,9 +32,6 @@ class SettingValidator(BaseSettings):
     REVIEW_THINKING: bool = True           # whether the reviewers think before answering
     THINKING_REPLY_TOKENS: int = 8192      # room for a thinking call's reasoning plus its answer
     WORDS_PER_LINE: int = 13               # sets how many lines fill a reel of a given length
-    # The writer's example: "microwave" = one invented exchange; "recordings" = real lines from each character's
-    # own recording (services/voice_samples.py)
-    WRITER_EXAMPLE: Literal["microwave", "recordings"] = "microwave"
 
     # --- Pictures on cards ---
     # "generate": a local diffusion model draws each picture (fully offline)

@@ -25,12 +25,12 @@ the code also gets a decision in [DECISIONS.md](DECISIONS.md).
 |---|---|---|
 | A1 | Does the writers' room write better scripts than the classic writer? | `SCRIPT_WRITER=classic` vs `writers_room` |
 | A6 | Does the room need five roles? | `SCRIPT_WRITER=writers_room` vs `small_room` (Planner, Writer, Fact checker; D52) |
-| A7 | Does showing the writer how each character really talks beat the invented example? | `WRITER_EXAMPLE=microwave` vs `recordings` (D56) |
+| A8 | Does a simpler framework, voiced from each character's recording, write better scripts on a 4B model? | the room as it was vs the simpler one (D58) |
+| A9 | Which model that fits the 6 GB card writes best? | `qwen3.5:4b` vs `phi4-mini` (D57) |
 | A2 | How long should a line be? `WORDS_PER_LINE = 13` was never measured | `WORDS_PER_LINE` 13 / 10 / 16 |
 | A3a | Is the writer's temperature 0.8 too high? | `SCRIPT_TEMPERATURE` 0.8 / 0.7 (Qwen3's advice without thinking) |
 | A3b | Is the reviewers' 0.2 too low for thinking mode? | `REVIEW_TEMPERATURE` 0.2 / 0.6 (Qwen3's advice with thinking) |
 | A4 | Should the writer think before answering instead of answering directly? | `WRITER_THINKING` false / true |
-| A5 | Is the 14B model worth it, or does qwen3:8b (which fits the 6 GB GPU) write as well, faster? | every role on `qwen3:14b` vs every role on `qwen3:8b`, both with the 14B's sampling; local only |
 
 Each is registered in `scripts/ablate.py` (`STUDIES`) and changes one setting in `config/settings.py`; the defaults
 are today's values. A1 and A6 are no longer registered: the writers they compared the room with were deleted (D55).
@@ -47,7 +47,7 @@ returned broken JSON (2026-12-14, 17:41-18:19), which is what the card warns of.
 `OLLAMA_REPEAT_PENALTY` now pin them; unset, each model keeps its own. A5 pins both models to the 14B's values, so
 only the size differs.
 
-A1 ran first and kept the writers' room; A6 kept its five roles. A7 runs next, then A2-A5 on what it keeps. Groq's free tier allowed only about five scripts a day
+A1 ran first and kept the writers' room; A6 kept its five roles; A9 chose `qwen3.5:4b` and A8 the simpler framework. A5 (14B against 8B) is dropped: only models that fit the card are used now (D57). A2-A4 run on what A8 and A9 kept. Groq's free tier allowed only about five scripts a day
 (2026-12-14), so a Groq screen of many settings takes days; A1 is settled by its local run, which covers both settings.
 
 ## Results
@@ -135,3 +135,45 @@ and it takes twice as long (27 against 14 minutes).
 **Funny is no longer a goal.** After rating, the owner said a script need not be funny: it has to be very simple to
 understand and sound like its characters (D54). The funny column was rated 0 for 10 of the 24 scripts, so its scale is
 not the 1-5 of A1. How well each room keeps the characters' way of talking was not rated.
+
+### A8. The room as it was vs a simpler framework, on `qwen3.5:4b` (2026-12-27 to 2026-12-28)
+
+**Setup:** `qwen3.5:4b-q4_K_M` locally, reviewers not thinking (D57), 6 topics x 2 runs per setting. "current" is the room
+at commit `ef830b2`, written from a separate checkout; "simple" went through three versions, each 12 scripts (D58).
+Measured on the final scripts with the same counts for all. Raw data: `docs/ablations/a8_framework/local/`.
+
+| | current | simple 1 | simple 2 | simple 3 (kept) |
+|---|---|---|---|---|
+| words per script (limit 122) | 125 (91-187) | 153 (115-293) | 121 (79-159) | 124 (97-166) |
+| scripts over 122 words or 13 lines | 5 | 8 | 5 | 5 |
+| Dwight's lines opening "False", "Fact" or "Question" | 36% | 32% | 15% | **11%** |
+| Michael's lines in Dwight's world (beets, bears, Mose...) | 4 | 0 | 3 | **0** |
+| the asker's share of the words | 51% | 53% | 51% | 50% |
+| minutes per script | 3.3 | 2.8 | 2.5 | 3.2 |
+
+From `ablate.py`, current against simple 3:
+
+| | current | simple 3 |
+|---|---|---|
+| hard-rule issues in the first draft | 5.17 | **2.83** |
+| hard-rule issues left in the final script | 1.58 | 1.5 |
+| factual problems the room could not fix | 0.17 | 0.08 |
+| problems the common fact check found (a 4B judge, so noisy) | 3.5 | 2.75 |
+| share of the fact sheet with no source | 0.18 | 0.07 |
+| revisions | 2.92 | 2.58 |
+
+**Conclusion:** keep simple 3. It holds the length as well as the room did and says the catchphrases a third as often,
+Michael never strays into Dwight's world, and it starts from fewer rule problems.
+
+**How sure:** of the counts, fairly; of how the scripts read, not yet. The owner's blind ratings (`rating_sheet.md`, 24
+scripts, rated for making sense and sounding like the character) are still to come.
+
+**What the 4B model still gets wrong**, in both: lines out of order (an answer before its question), "False." before
+agreeing, the odd wrong detail, and monologues that read as Dwight talking to himself.
+
+### A9. Qwen3.5 4B vs Phi-4-mini (2026-12-28)
+
+Both fit the 6 GB card. Simple framework 2, 6 topics; Phi-4-mini's second run was stopped once its first made the
+answer plain. Raw data: `docs/ablations/a9_small_models/local/`. Phi-4-mini wrote broken scripts on 4 of 6 topics
+(binary search: 3 lines, 23 words, the first only "..."; "Dwight:" inside spoken lines; garbage collection about rubbish
+trucks and compost). **Kept: `qwen3.5:4b`** (D57).

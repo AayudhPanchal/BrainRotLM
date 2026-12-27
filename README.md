@@ -219,16 +219,19 @@ paints and is unloaded, the voice models load last.
 1. **Write: the writers' room** (`core/writers_room`, a fixed LangGraph workflow, the default). A
    Researcher searches the web and distils the results into a fact sheet, each fact naming its
    source (or logged as unsourced). An Outliner turns the sheet into a chain of beats, each a
-   question that follows from the answer before and the answer that teaches one fact; a reviewer
-   checks the outline against the sheet once. The Writer (`qwen3:14b`) writes speaker- and
-   emotion-tagged lines from the outline, with a visual at every beat; the hard rules
+   question that follows from the answer before and the answer that teaches one fact. The Writer
+   (`qwen3.5:4b`, which fits the 6 GB card) writes speaker- and emotion-tagged lines from the
+   outline, one question and one answer per beat, in each character's own way of talking: it sees
+   about 150 words of what they really say in their recording (`services/voice_samples.py`). Of
+   three drafts the one with the fewest rule problems goes on, and the hard rules
    (`core/script_review.py`) send the whole script back up to 3 times. Then a Critic checks the
-   facts against the sheet, whether each line follows from the last, and whether each line is in
-   character and funny; an Editor rewrites only the noted lines, kept unless the Critic then finds
-   more that must be fixed. The state is saved after every step, so an interrupted run continues.
+   facts against the sheet, whether each line follows from the last, whether it is plain enough
+   for anyone, and whether it is in character; an Editor rewrites only the noted lines, kept unless
+   the Critic then finds more that must be fixed. The state is saved after every step, so an interrupted run continues.
    Before the Critic, code too big for a phone is dropped and a card that stays up for more than
    3 lines gets a new VISUAL for that stretch (`core/script_finishing.py`). The room was kept over a
-   single writer by ablation A1, and its five roles over three by A6 ([docs/ABLATIONS.md](docs/ABLATIONS.md)).
+   single writer by ablation A1, its five roles over three by A6, and its simpler prompts by A8
+   ([docs/ABLATIONS.md](docs/ABLATIONS.md)).
 2. **Scene plan** (`core/scene_plan.py`): every line becomes a directed beat: the speaker's
    expression and gesture, the listener's reaction, framing (two-shot or punch-in), a sound
    effect, the card that appears, the key terms the captions colour, and an estimated length.
@@ -352,11 +355,13 @@ the same topics, twice each, with blind ratings by the owner. The method, the pl
 |---|---|---|
 | Script writer | the writers' room | A1: scripts make more sense than with one writer (3.5 against 2.67 out of 5, 12 scripts each); a narrow lead |
 | Roles in the room | five | A6: scripts make more sense than with three roles (4.0 against 2.5, ahead on all 6 topics), at twice the time (27 against 14 minutes) |
+| Script model | `qwen3.5:4b`, reviewers not thinking | fits the 6 GB card; A9: Phi-4-mini wrote broken scripts on 4 of 6 topics; with thinking on, the 4B model ran out of reply room and answered nothing (D57) |
+| Writer's prompt | plain words, each character's recorded lines, best of 3 drafts | A8: catchphrase openings 36% to 11% of Dwight's lines, no lines in the wrong character's world, first-draft rule problems 5.2 to 2.8 (D58) |
 
 Scripts are judged on being simple to follow and in character, not on being funny (D54).
 
-Still to run: words per line (A2), the writer's and reviewers' temperatures (A3), a writer that thinks before answering
-(A4) and the 8B model against the 14B (A5).
+Still to run: words per line (A2), the writer's and reviewers' temperatures (A3) and a writer that thinks before
+answering (A4).
 
 ## Limitations
 

@@ -1,0 +1,215 @@
+[
+  {
+    "topic": "Binary search",
+    "cast": "michael+dwight",
+    "llm": "phi4-mini",
+    "ok": true,
+    "seconds": 47,
+    "lines": 3,
+    "words": 23,
+    "visuals": 2,
+    "issues_per_stage": [
+      3,
+      5,
+      5,
+      5
+    ],
+    "structure_issues_left": [
+      "Only 3 LINE tags: ADD 5 NEW LINE tags (so 8 in total). Insert them before the punchline as a concrete example exchange (asker asks, explainer walks through a tiny real case) and a common-mistake exchange. Keep every existing line.",
+      "Only 23 spoken words; the reel needs 104-122 (about 81 more), mostly in the explainer's lines.",
+      "Only 2 VISUAL tags; add more so there are 4-8."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "2 of 8 facts have no source",
+      "Edit 1 would break the rules; kept the previous version"
+    ],
+    "script": [
+      "michael: ...",
+      "dwight: Binary search splits the list in half repeatedly to find a number.",
+      "michael: So it's like looking for a word in a dictionary!"
+    ]
+  },
+  {
+    "topic": "How hash tables work",
+    "cast": "michael+dwight",
+    "llm": "phi4-mini",
+    "ok": true,
+    "seconds": 78,
+    "lines": 14,
+    "words": 91,
+    "visuals": 5,
+    "issues_per_stage": [
+      6,
+      5,
+      7,
+      6
+    ],
+    "structure_issues_left": [
+      "14 LINE tags is too long; cut to at most 13.",
+      "Only 91 spoken words; the reel needs 104-122 (about 13 more), mostly in the explainer's lines.",
+      "One VISUAL stays on screen for 6 lines; add a new VISUAL at least every two lines, including near the end.",
+      "Emotion \"neutral\" is used 3 times in a row; vary the delivery.",
+      "Explainer lines [2, 4, 6, 10, 12, 14] are too thin to teach anything. Rewrite each as 9 to 22 words with one NEW specific fact: what happens, an example, or a number."
+    ],
+    "facts_unresolved": [],
+    "warnings": [],
+    "script": [
+      "michael: How do they get to data?",
+      "dwight: A key maps to a spot.",
+      "michael: Ah, it's a treasure map!",
+      "dwight: It links things directly, like a subway map.",
+      "michael: But what happens then?",
+      "dwight: Another method decides placement, like traffic routes.",
+      "michael: So there's a backup plan?",
+      "dwight: Yes, to handle duplicates, like a duplicate ID system.",
+      "michael: Wow, it's like a secret code!",
+      "dwight: It keeps everything organized, like a well-run library.",
+      "michael: And efficient too!",
+      "dwight: Yes, that's why they're so popular in databases.",
+      "michael: So it's all about organization and quick access!",
+      "dwight: Exactly, making sure everything finds its place efficiently."
+    ]
+  },
+  {
+    "topic": "The TCP three-way handshake",
+    "cast": "dwight",
+    "llm": "phi4-mini",
+    "ok": true,
+    "seconds": 77,
+    "lines": 12,
+    "words": 198,
+    "visuals": 6,
+    "issues_per_stage": [
+      3
+    ],
+    "structure_issues_left": [
+      "198 spoken words is too long; cut to at most 122.",
+      "Lines [5, 9] are over 30 words; split them into shorter exchanges.",
+      "One VISUAL stays on screen for about 57 spoken words (~20 s); add another VISUAL inside that stretch."
+    ],
+    "facts_unresolved": [],
+    "warnings": [],
+    "script": [
+      "dwight: ...",
+      "dwight: The TCP three-way handshake is a process used by the Transmission Control Protocol TCP to establish a reliable connection between a client and a server before data transmission begins.",
+      "dwight: It's like making sure both sides of a conversation are ready before you start talking.",
+      "dwight: ...",
+      "dwight: First, the client sends a message to the server saying 'Hey, I'm here, and I want to talk to you.' The server replies 'I'm here too, and I'm ready to talk.' Then, the client confirms that it received the server's message.",
+      "dwight: ...",
+      "dwight: This process ensures that both the client and server are ready and can communicate reliably without losing any data.",
+      "dwight: ...",
+      "dwight: Imagine you're calling your friend on the phone. First, you dial their number client sends a message to the server. They pick up the call server replies 'I'm here too, and I'm ready to talk.'. You hear their voice, confirming they're there client confirms it received the server's message. Then, you start talking data transmission begins.",
+      "dwight: ...",
+      "dwight: Yes, this process happens every time you connect to a website or any other online service.",
+      "dwight: Exactly! Without this process, there's a risk that data could get lost or arrive out of order."
+    ]
+  },
+  {
+    "topic": "How HTTPS encryption works",
+    "cast": "michael+dwight",
+    "llm": "phi4-mini",
+    "ok": true,
+    "seconds": 98,
+    "lines": 7,
+    "words": 26,
+    "visuals": 4,
+    "issues_per_stage": [
+      3,
+      5,
+      7,
+      7
+    ],
+    "structure_issues_left": [
+      "Only 26 spoken words; the reel needs 104-122 (about 78 more), mostly in the explainer's lines.",
+      "Emotion \"neutral\" is used 3 times in a row; vary the delivery.",
+      "Explainer lines [2, 4, 5, 6, 7] are too thin to teach anything. Rewrite each as 9 to 22 words with one NEW specific fact: what happens, an example, or a number."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 8 facts have no source"
+    ],
+    "script": [
+      "michael: Is HTTPS secure?",
+      "dwight: Dwight: HTTPS encodes transfer.",
+      "michael: You mean it secures?",
+      "dwight: data transfer encrypted",
+      "dwight: It verifies identity.",
+      "dwight: Dwight: Encrypts web transfer.",
+      "dwight: Like a fence around data."
+    ]
+  },
+  {
+    "topic": "What is a deadlock",
+    "cast": "michael+dwight",
+    "llm": "phi4-mini",
+    "ok": true,
+    "seconds": 94,
+    "lines": 5,
+    "words": 30,
+    "visuals": 3,
+    "issues_per_stage": [
+      6,
+      8,
+      7,
+      7
+    ],
+    "structure_issues_left": [
+      "Only 5 LINE tags: ADD 3 NEW LINE tags (so 8 in total). Insert them before the punchline as a concrete example exchange (asker asks, explainer walks through a tiny real case) and a common-mistake exchange. Keep every existing line.",
+      "Only 30 spoken words; the reel needs 104-122 (about 74 more), mostly in the explainer's lines.",
+      "Only 3 VISUAL tags; add more so there are 4-8.",
+      "Michael (the asker) speaks 67% of the words; keep it under 48% and let the explainer carry the content.",
+      "Explainer lines [2, 4] are too thin to teach anything. Rewrite each as 9 to 22 words with one NEW specific fact: what happens, an example, or a number."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "2 of 5 facts have no source"
+    ],
+    "script": [
+      "michael: What is a deadlock?",
+      "dwight: Dwight: Rely on mutual exclusion.",
+      "michael: Like stuck cars!",
+      "dwight: Each needs the other's resource",
+      "michael: Like a bunch of office chairs in a never-ending game of musical chairs."
+    ]
+  },
+  {
+    "topic": "How garbage collection works",
+    "cast": "dwight",
+    "llm": "phi4-mini",
+    "ok": true,
+    "seconds": 179,
+    "lines": 13,
+    "words": 89,
+    "visuals": 6,
+    "issues_per_stage": [
+      4,
+      4,
+      4,
+      4
+    ],
+    "structure_issues_left": [
+      "Only 89 spoken words; the reel needs 104-122 (about 15 more), mostly in the explainer's lines.",
+      "Emotion \"proud\" is used 3 times in a row; vary the delivery."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "The Critic is unavailable (Failed to parse Critique from completion {\"notes\": [{\"place\": \"LINE\", \"number\": 2, \"kind\": \"hard_to_follow\", \"problem\": \"Dwight compares garbage collection to city trucks picking up waste, which is not accurate and may confuse viewers about how garbage collection works in computer science versus waste management in the real world. Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming languages like Java or C# where Dwight's beet farm analogy is charming but doesn't accurately represent the technical process of garbage collection in programming\"}]}. Got: 1 validation error for Critique\nnotes.0.fix\n  Field required [type=missing, input_value={'place': 'LINE', 'number...lection in programming\"}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.13/v/missing\nFor troubleshooting, visit: https://docs.langchain.com/oss/python/langchain/errors/OUTPUT_PARSING_FAILURE ); this version goes out unreviewed"
+    ],
+    "script": [
+      "dwight: How does garbage collection work?",
+      "dwight: City trucks pick it up. Like Dwight's beet farm.",
+      "dwight: Then trucks take it to a place.",
+      "dwight: Then it's broken down!",
+      "dwight: Made into new stuff. Magic!",
+      "dwight: Is this how Dwight recycles?",
+      "dwight: Dwight collects his own waste.",
+      "dwight: He sorts it. Organic, inorganic.",
+      "dwight: Then he turns it into compost.",
+      "dwight: He feeds it to his beet plants. It's magic.",
+      "dwight: So, you see? It's simple. You do it. You watch it.",
+      "dwight: Like Michael's beet farm. Like Michael.",
+      "dwight: Every backyard can be a farm. Every home can be a farm."
+    ]
+  }
+]

@@ -1,0 +1,223 @@
+[
+  {
+    "topic": "Binary search",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 149,
+    "lines": 9,
+    "words": 112,
+    "visuals": 7,
+    "issues_per_stage": [
+      5,
+      5,
+      2,
+      1
+    ],
+    "structure_issues_left": [
+      "Michael (the asker) speaks 55% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "2 of 6 facts have no source",
+      "Edit 1 left more to fix (1 against 0); kept the previous version"
+    ],
+    "script": [
+      "michael: What is 'binary search'? Sounds like a fancy way to find a file!",
+      "dwight: It's an algorithm that cuts the search interval in half repeatedly.",
+      "michael: Oh, like chopping my beet harvest? Just throw away half!",
+      "dwight: False! You compare the middle to decide which half keeps the target.",
+      "michael: Wait, so I just look at the middle? Half of Dunder Mifflin is gone!",
+      "dwight: Every step halves the problem. For one million items, you need only twenty.",
+      "michael: Twenty steps? I knew that all along! That's why my beets grow fast!",
+      "dwight: No, you can't use it on an unsorted list. Sort first or get wrong.",
+      "michael: Wait, order is essential? I've been searching my own closet for years!"
+    ]
+  },
+  {
+    "topic": "How hash tables work",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 181,
+    "lines": 13,
+    "words": 151,
+    "visuals": 7,
+    "issues_per_stage": [
+      5,
+      2,
+      2,
+      2
+    ],
+    "structure_issues_left": [
+      "151 spoken words is too long; cut to at most 122.",
+      "Michael (the asker) speaks 50% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "2 of 7 facts have no source"
+    ],
+    "script": [
+      "michael: I just put everything in one giant list and search through it?",
+      "dwight: False. An array places keys directly, skipping the search.",
+      "michael: How does it know which square to put each item in?",
+      "dwight: A hash function translates any key into a specific array index.",
+      "michael: What if two keys get the same index? Does it crash?",
+      "dwight: False. It causes a conflict where multiple values must be stored at that index, requiring a specific resolution strategy.",
+      "michael: If they can't share, what does the computer do then?",
+      "dwight: It stores multiple values at that index instead of overwriting.",
+      "michael: How fast exactly? Is it instant?",
+      "dwight: Question: Does the time grow? Fact: No. The time remains constant regardless of whether you have ten items or ten million.",
+      "michael: Wait doesn't the hash guarantee every key has its own index?",
+      "dwight: False. Collisions are inevitable, not optional.",
+      "michael: I knew this all along, I was just too busy being the best boss!"
+    ]
+  },
+  {
+    "topic": "The TCP three-way handshake",
+    "cast": "dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 229,
+    "lines": 11,
+    "words": 98,
+    "visuals": 5,
+    "issues_per_stage": [
+      5,
+      1,
+      1,
+      1
+    ],
+    "structure_issues_left": [
+      "Only 98 spoken words; the reel needs 104-122 (about 6 more), mostly in the explainer's lines."
+    ],
+    "facts_unresolved": [
+      "Unresolved, review before publishing: wrong_fact - VISUAL 4: The on-screen text 'Negotiate numbers and open line' contradicts FACT 6. The handshake does not negotiate 'numbers' (which is vague and technically incorrect in this context); it negotiates sequence numbers, options, and verifies listening status. Furthermore, the phrase 'open line' is imprecise; the handshake establishes a connection state, not just 'opening a line'. A knowledgeable viewer would expect specific terminology like 'sequence numbers' or 'connection state negotiation'. -> Change the on-screen text to: 'Negotiate sequence numbers, options, and verify listening status.'"
+    ],
+    "warnings": [
+      "1 of 7 facts have no source",
+      "Edit 1 left more to fix (2 against 1); kept the previous version",
+      "Edit 2 left more to fix (2 against 1); kept the previous version",
+      "Unresolved, review before publishing: wrong_fact - VISUAL 4: The on-screen text 'Negotiate numbers and open line' contradicts FACT 6. The handshake does not negotiate 'numbers' (which is vague and technically incorrect in this context); it negotiates sequence numbers, options, and verifies listening status. Furthermore, the phrase 'open line' is imprecise; the handshake establishes a connection state, not just 'opening a line'. A knowledgeable viewer would expect specific terminology like 'sequence numbers' or 'connection state negotiation'. -> Change the on-screen text to: 'Negotiate sequence numbers, options, and verify listening status.'"
+    ],
+    "script": [
+      "dwight: What exactly IS this TCP three-way handshake doing?",
+      "dwight: It is a mandatory setup before any data flies anywhere!",
+      "dwight: Wait why do we need to talk before sending bytes?",
+      "dwight: Because TCP demands a handshake or your packets fail!",
+      "dwight: Step one the sender blasts a SYN segment out.",
+      "dwight: Step two receiver replies SYN-ACK to say yes fast!",
+      "dwight: And step three sender sends ACK to seal the deal!",
+      "dwight: Does this only happen once per entire long session?",
+      "dwight: No! You must restart handshake when you close connection!",
+      "dwight: Every time you open a new tab it repeats again.",
+      "dwight: False. Bears. Beets. Battlestar Galactica."
+    ]
+  },
+  {
+    "topic": "How HTTPS encryption works",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 224,
+    "lines": 9,
+    "words": 153,
+    "visuals": 7,
+    "issues_per_stage": [
+      9,
+      4,
+      5,
+      3
+    ],
+    "structure_issues_left": [
+      "153 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 32 spoken words (~11 s); add another VISUAL inside that stretch.",
+      "Michael (the asker) speaks 61% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "2 of 6 facts have no source"
+    ],
+    "script": [
+      "michael: So if I type my URL, how does it turn into a secret code before my boss sees it?",
+      "dwight: False. HTTPS scrambles your data with a secret key only the recipient can unscramble.",
+      "michael: Wait, does my browser get a gold-standard ID card from the World's Best Boss to check if the server's tower of power is real?",
+      "dwight: Yes. It verifies the entity responding is exactly who it claims to be via the certificate.",
+      "michael: Once I know it's real, what happens before I send my password or credit card number?",
+      "dwight: A handshake protocol negotiates unique keys so only we can talk, no one else listening in.",
+      "michael: So if Toby tries to read my secrets while we talk behind closed doors, does that padlock stop him?",
+      "dwight: The icon protects the connection to that specific site, not your entire online life.",
+      "michael: Then what have I been LEARNING all this time?! Just clicking links in plain sight?"
+    ]
+  },
+  {
+    "topic": "What is a deadlock",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 221,
+    "lines": 11,
+    "words": 116,
+    "visuals": 5,
+    "issues_per_stage": [
+      7,
+      3,
+      2,
+      1
+    ],
+    "structure_issues_left": [
+      "Michael (the asker) speaks 50% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [
+      "Unresolved, review before publishing: wrong_fact - LINE 7: Michael claims the OS fixes a deadlock by 'firing' (terminating) a process. Fact sheet FACT 6 states this is true, but in reality, terminating one process in a classic circular wait deadlock often does not resolve it if the other process still holds its resource and waits for the first one to release it. The standard solution requires breaking the cycle by preempting resources from *both* sides or killing both processes involved to ensure no circular dependency remains. Simply killing one process while the other is still waiting creates a 'livelock' scenario where the system never recovers unless the second process is also terminated. -> Change line 7 to: 'So we just kill BOTH of them? Like firing Toby AND me?'"
+    ],
+    "warnings": [
+      "1 of 6 facts have no source",
+      "Edit 2 left more to fix (3 against 1); kept the previous version",
+      "Unresolved, review before publishing: wrong_fact - LINE 7: Michael claims the OS fixes a deadlock by 'firing' (terminating) a process. Fact sheet FACT 6 states this is true, but in reality, terminating one process in a classic circular wait deadlock often does not resolve it if the other process still holds its resource and waits for the first one to release it. The standard solution requires breaking the cycle by preempting resources from *both* sides or killing both processes involved to ensure no circular dependency remains. Simply killing one process while the other is still waiting creates a 'livelock' scenario where the system never recovers unless the second process is also terminated. -> Change line 7 to: 'So we just kill BOTH of them? Like firing Toby AND me?'"
+    ],
+    "script": [
+      "michael: What exactly is this thing called a deadlock?",
+      "dwight: Question: Does Process A wait for B while holding X? Fact: Yes.",
+      "michael: So mutual exclusion means only one process can use a printer?",
+      "dwight: Question: Only one process can hold that printer handle at once.",
+      "michael: And hold and wait? That sounds like me needing coffee AND keys.",
+      "dwight: You use one thing while waiting for another resource too.",
+      "michael: So we just kill a process to fix it? Like firing Toby?",
+      "dwight: Yes. The OS must terminate one process to break the cycle.",
+      "michael: No, God, no, God please no!",
+      "dwight: Question: Why do some processes never finish if they just wait for each other?",
+      "michael: I knew it all along, I always knew this!"
+    ]
+  },
+  {
+    "topic": "How garbage collection works",
+    "cast": "dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 170,
+    "lines": 7,
+    "words": 106,
+    "visuals": 5,
+    "issues_per_stage": [
+      5,
+      1,
+      0
+    ],
+    "structure_issues_left": [],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 7 facts have no source",
+      "Edit 1 would break the rules; kept the previous version"
+    ],
+    "script": [
+      "dwight: So why doesn't my program crash if I just fill up the house forever?",
+      "dwight: False. It hunts things nobody can reach, not stuff you simply forgot about.",
+      "dwight: It only touches memory that is truly abandoned, like a car parked in the ditch forever.",
+      "dwight: In Java or dot net you just write your logic, no fancy delete commands needed at all.",
+      "dwight: It starts when the house gets too crowded or memory crosses that dangerous red line.",
+      "dwight: Once it sweeps, that space snaps back instantly for your next big project immediately.",
+      "dwight: So unlike C where forgetting free is a suicide note, here nothing ever stops you from living."
+    ]
+  }
+]

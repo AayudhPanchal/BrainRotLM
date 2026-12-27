@@ -46,16 +46,6 @@ class Outline(BaseModel):
         return "\n".join(rows)
 
 
-class BeatNote(BaseModel):
-    beat: int = Field(description="The BEAT number")
-    problem: str
-    fix: str
-
-
-class OutlineReview(BaseModel):
-    notes: List[BeatNote] = Field(default_factory=list)
-
-
 PLAN_REQUEST = """\
 Plan a short explainer reel for complete beginners as a chain of {beats} beats. Topic: {topic}
 
@@ -66,35 +56,13 @@ The characters:
 Fact sheet (teach only these facts):
 {facts}
 
-Each beat is one question and its answer. The first question is the literal-minded
-misunderstanding a beginner might have about "{topic}". Every later question follows from the
+Each beat is one question and its answer. The first question is one an ordinary person really
+has about "{topic}", or a common mistaken belief about it. Every later question follows from the
 answer before it: what a curious beginner would ask next, having just heard it. Each answer
-teaches one fact from the sheet in plain words and lists the FACT numbers it uses. In order, the
-beats go from what it is, to how it works step by step, to why it matters. For each beat, say what
-the viewer sees on screen meanwhile. Plan the teaching only: no jokes and no punchline, the writer
-adds those."""
-
-CHECK_REQUEST = """\
-Check this plan for a beginners' explainer against its fact sheet.
-
-Fact sheet:
-{facts}
-
-Plan:
-{outline}
-
-Note a beat only if its answer says something the facts it lists do not support, or its question
-does not follow from the answer before it. Give the beat number, the problem and the fix.
-Return no notes if the plan is sound."""
-
-REPLAN_NOTE = """
-
-Your first plan:
-{outline}
-
-A reviewer found these problems. Plan again, fixing them and keeping everything else:
-{notes}"""
-
+teaches one fact from the sheet in plain everyday words and lists the FACT numbers it uses. One
+answer uses an everyday comparison, and one beat follows a concrete example step by step. In
+order, the beats go from what it is, to how it works, to why it matters. For each beat, say what
+the viewer sees on screen meanwhile."""
 
 class Outliner:
 
@@ -102,23 +70,11 @@ class Outliner:
         self.llm = llm
 
     def outline(self, topic: str, cast: List[str], sheet: FactSheet, beats: int) -> Outline:
-        """A checked outline: planned once, and planned again if the check finds problems."""
         request = PLAN_REQUEST.format(beats=beats, topic=topic, cast=personas(cast), roles=roles(cast),
                                       facts=sheet.numbered())
-        outline = self._ask(Outline, request)
+        outline = invoke_with_retry(structured(self.llm, Outline), [HumanMessage(content=request)])
         log.info(f"Outline:\n{outline.as_text()}")
-        notes = self._ask(OutlineReview, CHECK_REQUEST.format(facts=sheet.numbered(), outline=outline.as_text())).notes
-        if not notes:
-            log.info("Outline check: no problems")
-            return outline
-        listed = "\n".join(f"- BEAT {note.beat}: {note.problem} -> {note.fix}" for note in notes)
-        log.info(f"Outline check: {len(notes)} problem(s), planning again\n{listed}")
-        outline = self._ask(Outline, request + REPLAN_NOTE.format(outline=outline.as_text(), notes=listed))
-        log.info(f"Outline, planned again:\n{outline.as_text()}")
         return outline
-
-    def _ask(self, schema, request: str):
-        return invoke_with_retry(structured(self.llm, schema), [HumanMessage(content=request)])
 
 
 def beats_for(req: ScriptRequirements) -> int:

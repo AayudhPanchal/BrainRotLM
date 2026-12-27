@@ -1,0 +1,230 @@
+[
+  {
+    "topic": "Binary search",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 157,
+    "lines": 9,
+    "words": 118,
+    "visuals": 5,
+    "issues_per_stage": [
+      2,
+      1,
+      1,
+      1
+    ],
+    "structure_issues_left": [
+      "Michael explains things in lines [4, 9]; the asker should ask, guess wrong or react. Give those explanations to the explainer."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "Edit 1 left more to fix (1 against 0); kept the previous version"
+    ],
+    "script": [
+      "dwight: False. Binary search requires data to be in strictly ascending or descending order.",
+      "michael: Wait, why do people say you can't use it on a random unsorted list?",
+      "dwight: Correct. It compares the middle element to find the target without checking everything.",
+      "michael: Every time you compare, you cut that whole search area in half instantly!",
+      "dwight: Yes. Each comparison eliminates exactly half of the remaining search space completely.",
+      "michael: Whoa, if I have a million items, that takes like only twenty steps?",
+      "dwight: This method is significantly faster than checking every item one by one.",
+      "dwight: Skipping the sort step will cause the algorithm to fail and return wrong results.",
+      "michael: Oh, I knew that all along before I wrote my screenplay Threat Level Midnight!"
+    ]
+  },
+  {
+    "topic": "How hash tables work",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 172,
+    "lines": 13,
+    "words": 119,
+    "visuals": 6,
+    "issues_per_stage": [
+      4,
+      2,
+      6,
+      4
+    ],
+    "structure_issues_left": [
+      "dwight plays 4 of 6 lines \"neutral\"; give their lines more varied emotions (and words to match).",
+      "Michael (the asker) speaks 57% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "Edit 1 would break the rules; kept the previous version",
+      "Edit 2 would break the rules; kept the previous version",
+      "Unresolved, review before publishing: does_not_follow - LINE 13: The transition from LINE 12 (Dwight explaining constant time operations) to LINE 13 is jarring. Michael's line about 'forwarding it along' does not logically follow Dwight's explanation of insert/lookup/remove times, breaking the flow of the explanation. -> Suggest removing or rewriting LINE 13 to maintain coherence with the topic.",
+      "Unresolved, review before publishing: does_not_follow - VISUAL 6: The icons ⚡ (speed) and 🎁 (World's Best Boss mug) are placed together. While the mug is a Michael reference, it doesn't logically follow or explain the concept of 'constant speed' in the context of hash tables. It feels like an unrelated Easter egg inserted without clear relevance to the technical explanation. -> Suggest removing the World's Best Boss mug icon unless there's a specific joke about Michael and speed that needs to be made, or replacing it with an icon that relates to data retrieval."
+    ],
+    "script": [
+      "michael: I have a million things to find really fast!",
+      "dwight: A hash table is just a giant organized array.",
+      "michael: But how does the map know where to put things?",
+      "dwight: We use a hash function to crunch it into a number.",
+      "michael: Wait, what if two things get that same number?",
+      "dwight: That creates a collision because the function isn't perfect.",
+      "michael: So if everyone fights for the chair, does it crash?",
+      "dwight: We use a strategy to handle the overlap and stay fast.",
+      "michael: I knew it all along, thanks for the clear explanation!",
+      "dwight: False.",
+      "michael: Because the primary goal is speed for everyone!",
+      "dwight: We can insert, look up, and remove in constant time.",
+      "michael: I just forward it along to ensure everyone gets their stuff fast."
+    ]
+  },
+  {
+    "topic": "The TCP three-way handshake",
+    "cast": "dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 188,
+    "lines": 12,
+    "words": 122,
+    "visuals": 6,
+    "issues_per_stage": [
+      1,
+      1,
+      1,
+      0
+    ],
+    "structure_issues_left": [],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 6 facts have no source"
+    ],
+    "script": [
+      "dwight: Why does my computer do this weird dance first?",
+      "dwight: TCP needs a handshake to agree before sending data.",
+      "dwight: The client sends a SYN packet to request that link.",
+      "dwight: It's like asking for a deal, but we start right here at step one.",
+      "dwight: The server replies with a SYN-ACK containing both answers.",
+      "dwight: It confirms your request while proposing its own sequence number.",
+      "dwight: You must send the final ACK packet to confirm receipt fully.",
+      "dwight: Three packets exchanged and now both machines know exactly where they are.",
+      "dwight: Without this dance, a computer sends data immediately blindly.",
+      "dwight: False. If they don't dance, computers send data blind.",
+      "dwight: Now you know why the handshake exists for reliable talk.",
+      "dwight: This ensures data arrives intact. No errors. Just perfect order."
+    ]
+  },
+  {
+    "topic": "How HTTPS encryption works",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 188,
+    "lines": 12,
+    "words": 106,
+    "visuals": 6,
+    "issues_per_stage": [
+      4,
+      3,
+      3,
+      3
+    ],
+    "structure_issues_left": [
+      "dwight plays 4 of 6 lines \"neutral\"; give their lines more varied emotions (and words to match).",
+      "Line 11 copies 6+ words in a row from what michael says in their recording; talk like them about the topic, in new words.",
+      "Picture \"An unsealed letter lying in snow\" contains writing (letter), which the image model cannot draw; describe objects, animals or people doing something instead."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "Edit 1 would break the rules; kept the previous version"
+    ],
+    "script": [
+      "michael: Why does that little lock mean safety?",
+      "dwight: That lock means you're using HTTPS, which scrambles data.",
+      "michael: I just had the best idea in Scranton history!",
+      "dwight: The certificate proves your identity to the browser.",
+      "michael: Wait, I didn't realize I needed a badge!",
+      "dwight: Once verified, both create a session key to lock chat.",
+      "michael: So I'm basically the world's greatest cryptographer!",
+      "dwight: False. We both generate a unique password for us.",
+      "michael: Wait, so without the lock I'm not safe?",
+      "dwight: Without HTTPS, data is intercepted by anyone on the network.",
+      "michael: Unbelievable, I do the nicest thing by keeping you safe!",
+      "dwight: Without a lock, anyone on the network can read your packets."
+    ]
+  },
+  {
+    "topic": "What is a deadlock",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 311,
+    "lines": 16,
+    "words": 155,
+    "visuals": 8,
+    "issues_per_stage": [
+      5,
+      6,
+      5,
+      5
+    ],
+    "structure_issues_left": [
+      "16 LINE tags is too long; cut to at most 13.",
+      "155 spoken words is too long; cut to at most 122.",
+      "Emotion \"neutral\" is used 3 times in a row; vary the delivery.",
+      "Michael (the asker) speaks 57% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "2 of 7 facts have no source",
+      "Unresolved, review before publishing: does_not_follow - LINE 15: Dwight says 'False. You have to kill and restart one process.' The word 'False' is abrupt and doesn't directly address Michael's question about 'winning'. It feels like a correction rather than a continuation of the conversation, breaking the flow slightly. -> Change Dwight's line to: 'No, you can't just win. You have to kill and restart one process.'"
+    ],
+    "script": [
+      "michael: Wait, what exactly is a 'deadlock'?",
+      "dwight: A deadlock occurs when processes wait for each other's resources.",
+      "michael: So like a traffic jam where nobody's moving but everyone keeps getting stuck?",
+      "michael: But computers don't have cars, so how does it happen?",
+      "dwight: It happens when tasks fight over CPU time or memory.",
+      "michael: So if two people need the same file?",
+      "dwight: That is accurate. If both need shared resources, you deadlock.",
+      "michael: Wait, so it needs four specific things to happen?",
+      "dwight: Yes. If even one condition isn't met, you won't get stuck.",
+      "michael: So it needs four things? Like mutual exclusion and hold and wait?",
+      "dwight: Correct. Process A waits while holding Resource 1.",
+      "michael: Wait, does that mean my entire workflow is permanently halted?",
+      "dwight: Yes. Unlike traffic, time does not resolve a deadlock.",
+      "michael: So the only way to win is to kill one process?",
+      "dwight: False. You have to kill and restart one process.",
+      "michael: Wait, so if I restart my process, everything moves?"
+    ]
+  },
+  {
+    "topic": "How garbage collection works",
+    "cast": "dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 171,
+    "lines": 13,
+    "words": 123,
+    "visuals": 7,
+    "issues_per_stage": [
+      1
+    ],
+    "structure_issues_left": [
+      "123 spoken words is too long; cut to at most 122."
+    ],
+    "facts_unresolved": [],
+    "warnings": [],
+    "script": [
+      "dwight: My computer slows down with no heavy task. Why?",
+      "dwight: Garbage Collection cleans unused objects automatically.",
+      "dwight: It works hard to make room for new stuff.",
+      "dwight: If nothing points to it, the GC assumes it's trash.",
+      "dwight: You do not need special code to tell the computer.",
+      "dwight: The runtime environment handles allocation and deallocation fully.",
+      "dwight: No, it runs continuously without you pressing any button.",
+      "dwight: It is always watching, ready to act the instant possible.",
+      "dwight: I am clearing the trash to make room for new inventory.",
+      "dwight: The system acts when heap usage hits that internal adjusted limit.",
+      "dwight: People say they must manually delete things to stop leaks.",
+      "dwight: False. The system handles it automatically if you forget.",
+      "dwight: The GC cleans up your mess while you are ignoring it."
+    ]
+  }
+]

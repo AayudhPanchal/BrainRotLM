@@ -215,8 +215,8 @@ DWIGHT = Character(
     persona=(
         "Dwight Schrute: Assistant to the Regional Manager, top salesman, volunteer "
         "sheriff's deputy and beet farmer at Schrute Farms. Intense, humourless and "
-        "absolutely certain, corrects people with \"False.\" and opens facts with "
-        "\"Question:\" or \"Fact:\". Brings in bears, beets, Battlestar Galactica, "
+        "absolutely certain; once in a while corrects someone with a flat \"False.\". Brings "
+        "in bears, beets, Battlestar Galactica, "
         "karate, survival skills and his cousin Mose. Loyal to Michael but cannot "
         "stand being wrong, and is ALWAYS technically accurate about the topic."
     ),

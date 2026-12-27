@@ -1,0 +1,230 @@
+[
+  {
+    "topic": "Binary search",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 141,
+    "lines": 15,
+    "words": 157,
+    "visuals": 8,
+    "issues_per_stage": [
+      5,
+      5,
+      6,
+      4
+    ],
+    "structure_issues_left": [
+      "15 LINE tags is too long; cut to at most 13.",
+      "157 spoken words is too long; cut to at most 122.",
+      "Michael (the asker) speaks 54% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [],
+    "warnings": [],
+    "script": [
+      "michael: Why does everyone say I can't use this trick unless sorted?",
+      "dwight: Binary Search requires order, otherwise the middle point is wrong.",
+      "michael: Wait, so it doesn't just walk down my office aisle slovely?",
+      "dwight: It jumps to the middle instead of checking every single item.",
+      "michael: No guessting? My World's Best Boss mug knows the center immediately!",
+      "dwight: It compares the target directly against that exact middle element.",
+      "michael: If it's not there, does it just give up searching?",
+      "dwight: No! It cuts the list in half and moves to the other side.",
+      "michael: So it chops until it finds the answer super fast?",
+      "dwight: It repeats this division until the target is finally located.",
+      "michael: This means it beats my old linear method by miles!",
+      "dwight: Linear checks everything; binary cuts the work in half.",
+      "michael: Wait, I remember someone saying unsorted lists will fail this?",
+      "dwight: Attempting it without order guarantees the algorithm fails completely.",
+      "michael: Un-beli-able, I do the nicest thing by finally knowing this all along!"
+    ]
+  },
+  {
+    "topic": "How hash tables work",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 179,
+    "lines": 12,
+    "words": 120,
+    "visuals": 6,
+    "issues_per_stage": [
+      4,
+      7,
+      5,
+      6
+    ],
+    "structure_issues_left": [
+      "Michael (the asker) speaks 52% of the words; keep it under 48% and let the explainer carry the content.",
+      "Dwight says \"False.\" in 2 lines; keep it to one line at most."
+    ],
+    "facts_unresolved": [
+      "Unresolved, review before publishing: wrong_fact - LINE 3: Michael's description of a hash table as a 'digital filing cabinet' where you pull out the exact box by name is factually incorrect. Hash tables do not store data in boxes or files that are physically located at specific addresses based on their names; they store data in arrays (buckets) determined by a mathematical function. While the analogy captures the concept of direct access, the 'filing cabinet' metaphor implies physical storage locations which contradicts FACT 1 and FACT 2. -> Change to: 'Like a digital dictionary where you look up an item instantly without counting through the pages.'"
+    ],
+    "warnings": [
+      "1 of 6 facts have no source",
+      "Unresolved, review before publishing: wrong_fact - LINE 3: Michael's description of a hash table as a 'digital filing cabinet' where you pull out the exact box by name is factually incorrect. Hash tables do not store data in boxes or files that are physically located at specific addresses based on their names; they store data in arrays (buckets) determined by a mathematical function. While the analogy captures the concept of direct access, the 'filing cabinet' metaphor implies physical storage locations which contradicts FACT 1 and FACT 2. -> Change to: 'Like a digital dictionary where you look up an item instantly without counting through the pages.'"
+    ],
+    "script": [
+      "michael: How do hash tables actually work?",
+      "dwight: You aren't searching; you're hopping directly to the page.",
+      "michael: Like a digital filing cabinet where I pull out the exact box?",
+      "dwight: You jump straight to the spot by its name.",
+      "michael: So you put the file right where the number says go?",
+      "dwight: The math turns your name into a specific address.",
+      "michael: But what happens if two people turn into the same spot?",
+      "dwight: False. They just use a different lane.",
+      "michael: So if we hit the same spot, do they link up?",
+      "dwight: It links items together like a chain or finds the next empty spot.",
+      "michael: Well, I did know all along that my script needed better hashing!",
+      "dwight: False. Hash tables always have collisions; that's how they work."
+    ]
+  },
+  {
+    "topic": "The TCP three-way handshake",
+    "cast": "dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 98,
+    "lines": 10,
+    "words": 121,
+    "visuals": 5,
+    "issues_per_stage": [
+      2,
+      0
+    ],
+    "structure_issues_left": [],
+    "facts_unresolved": [],
+    "warnings": [
+      "Edit 1 would break the rules; kept the previous version",
+      "Edit 2 would break the rules; kept the previous version",
+      "Unresolved, review before publishing: does_not_follow - LINE 4: The line says 'It sends a SYN segment like Dwight asking for a specific meeting time.' This is confusing because the analogy implies Dwight (the client) is sending the request, but the previous line established that the *phone* sends the first message. The phrasing makes it sound like Dwight himself is initiating the packet rather than the phone acting on his behalf. -> Change to: 'It sends a SYN segment, just like Dwight asking for a specific meeting time.'",
+      "Unresolved, review before publishing: does_not_follow - LINE 6: The line states the server replies with a 'SYN-ACK' to synchronize numbers. However, the previous line (Line 5) asked if the server just says 'okay'. The answer 'Not quite' is correct, but the explanation that they are synchronizing their own numbers doesn't directly address the 'just say okay' question as clearly as it could; it feels like a non-sequitur jump from the binary yes/no question to a technical detail about sequence numbers. -> Change to: 'Not quite; they reply with a SYN-ACK to acknowledge your request and synchronize their own numbers.'",
+      "Unresolved, review before publishing: does_not_follow - VISUAL 5: The visual states 'Order guaranteed. ✅ Reliable transfer.' However, the script (Line 10) only mentions that data arrives in 'chaos' without explicitly stating that the handshake guarantees order or reliability. The visual introduces a new concept ('reliable transfer') that isn't directly supported by the immediate spoken line. -> Change the text to: 'Ensures both sides agree on sequence numbers.'"
+    ],
+    "script": [
+      "dwight: Why does my phone wait so long just to load a webpage?",
+      "dwight: It's not slow; it's doing its job! That delay is the TCP three-way handshake.",
+      "dwight: Okay, so what exactly does the phone send first to say hello?",
+      "dwight: It sends a SYN segment like Dwight asking for a specific meeting time.",
+      "dwight: And what happens next? Does the server just say okay?",
+      "dwight: Not quite; they reply with a SYN-ACK to synchronize their own numbers too.",
+      "dwight: So I just need to say one more thing to finish it?",
+      "dwight: Exactly! You send an ACK to confirm the connection is fully established now.",
+      "dwight: Why go through all this trouble just to send a message?",
+      "dwight: Because TCP is connection oriented; without this, data arrives in chaos."
+    ]
+  },
+  {
+    "topic": "How HTTPS encryption works",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 105,
+    "lines": 8,
+    "words": 79,
+    "visuals": 4,
+    "issues_per_stage": [
+      2,
+      5,
+      5,
+      4
+    ],
+    "structure_issues_left": [
+      "Only 79 spoken words; the reel needs 104-122 (about 25 more), mostly in the explainer's lines.",
+      "Michael (the asker) speaks 54% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 7 facts have no source",
+      "Edit 1 would break the rules; kept the previous version"
+    ],
+    "script": [
+      "michael: It's not just a lock, it's my new security protocol!",
+      "dwight: False. HTTPS is just HTTP over a TLS connection.",
+      "michael: No, God, no, God please no! I thought I was right!",
+      "dwight: Exactly. It's the same road, just with armor.",
+      "michael: Wait, what? Did I forget everything about my screenplay?",
+      "dwight: No, you just remembered the wrong road map.",
+      "michael: I knew that, I just wanted everyone to believe in Threat Level Midnight!",
+      "dwight: And so does the browser. The data stays locked in transit."
+    ]
+  },
+  {
+    "topic": "What is a deadlock",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 161,
+    "lines": 12,
+    "words": 98,
+    "visuals": 5,
+    "issues_per_stage": [
+      2,
+      3,
+      1,
+      2
+    ],
+    "structure_issues_left": [
+      "Only 98 spoken words; the reel needs 104-122 (about 6 more), mostly in the explainer's lines."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "Edit 1 left more to fix (1 against 0); kept the previous version"
+    ],
+    "script": [
+      "michael: What exactly is a deadlock in code?",
+      "dwight: It's when processes wait for each other forever.",
+      "michael: I've been whispering about this secret state!",
+      "dwight: Thread A holds Lock X and waits for Lock B.",
+      "michael: Does my smart system auto-fix this freeze?",
+      "dwight: False. The program hangs until you restart it.",
+      "michael: First I use the mug then Jan unlocks!",
+      "dwight: Process one uses Resource R1 and waits for R2.",
+      "michael: So it's just physics, not my magic code?",
+      "dwight: Resources accessed simultaneously cause processes to block.",
+      "michael: Why do I care if this rare crash?",
+      "dwight: Beginners think the system catches it, but it requires manual intervention."
+    ]
+  },
+  {
+    "topic": "How garbage collection works",
+    "cast": "dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 179,
+    "lines": 12,
+    "words": 153,
+    "visuals": 7,
+    "issues_per_stage": [
+      4,
+      3,
+      2,
+      1
+    ],
+    "structure_issues_left": [
+      "153 spoken words is too long; cut to at most 122."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 6 facts have no source",
+      "Edit 1 left more to fix (3 against 1); kept the previous version",
+      "Edit 2 would break the rules; kept the previous version",
+      "Unresolved, review before publishing: does_not_follow - LINE 6: In LINE 5, Dwight states that the GC runs automatically in the background. In LINE 6, he asks when it decides to stop and clean up 'everything'. This is a non-sequitur because the GC does not typically clean up 'everything' at once; it cleans up unreachable objects incrementally. The question implies a total wipe which contradicts the continuous background operation mentioned in FACT 3. -> Dwight should ask when exactly the system decides to trigger a cleanup, rather than implying it wipes everything at once."
+    ],
+    "script": [
+      "dwight: Wait, why did my code stop? I didn't write anything new.",
+      "dwight: It's because your computer ran out of room to store data.",
+      "dwight: But how does it know which files to delete and which to keep?",
+      "dwight: It only frees memory for objects with absolutely no references pointing to them.",
+      "dwight: False. In Java, the garbage collector runs in the background automatically.",
+      "dwight: So when exactly does it decide to stop and clean up everything?",
+      "dwight: It triggers automatically when physical memory gets dangerously low or the heap surpasses a threshold.",
+      "dwight: Wait, doesn't a computer have infinite space? Why is this even necessary?",
+      "dwight: A thirty-two-bit process has only two gigabytes of virtual address space by default.",
+      "dwight: Okay, but what if I forget to delete something myself? Is that okay?",
+      "dwight: No, forgetting to let the garbage collector handle it risks potential memory leaks.",
+      "dwight: That's why you need a system that automatically cleans up old stuff so it doesn't crash."
+    ]
+  }
+]

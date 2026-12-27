@@ -62,6 +62,7 @@ def find_issues(script: DialogueScript, req: ScriptRequirements) -> List[str]:
     issues += borrowed_catchphrases(script)
     issues += _copied_recordings(script)
     issues += _filler_catchphrases(script)
+    issues += _repeated_catchphrases(script)
     issues += _worn_out_jokes(script)
     issues += _vague_explanations(script)
     if req.generated_images:
@@ -70,6 +71,20 @@ def find_issues(script: DialogueScript, req: ScriptRequirements) -> List[str]:
 
 
 MAX_BARE_CATCHPHRASES = 1
+
+
+def _repeated_catchphrases(script: DialogueScript) -> List[str]:
+    """A signature line said more than once ("False." in every answer) stops sounding like the character."""
+    out = []
+    for key in script.cast:
+        if key not in CHARACTERS:
+            continue
+        spoken = [_words(line.text) for line in script.lines if line.speaker == key]
+        for phrase in CHARACTERS[key].catchphrases:
+            times = sum(_contains(words, _words(phrase)) for words in spoken)
+            if times > 1:
+                out.append(f'{CHARACTERS[key].name} says "{phrase}" in {times} lines; keep it to one line at most.')
+    return out
 
 
 def _filler_catchphrases(script: DialogueScript) -> List[str]:

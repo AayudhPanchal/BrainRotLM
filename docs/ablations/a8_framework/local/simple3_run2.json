@@ -1,0 +1,223 @@
+[
+  {
+    "topic": "Binary search",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 208,
+    "lines": 12,
+    "words": 137,
+    "visuals": 7,
+    "issues_per_stage": [
+      3,
+      5,
+      2,
+      2
+    ],
+    "structure_issues_left": [
+      "137 spoken words is too long; cut to at most 122.",
+      "Michael (the asker) speaks 48% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 8 facts have no source"
+    ],
+    "script": [
+      "michael: Why can't I just use binary search on my messy contact list?",
+      "dwight: Binary search is a strict rulebook that only works if your data is already sorted in perfect order.",
+      "michael: Okay, so how does my cool screenplay Threat Level Midnight actually find people?",
+      "dwight: It checks the exact middle element of your current list segment.",
+      "michael: That sounds efficient, but how much faster is it than checking everyone?",
+      "dwight: Every single comparison instantly cuts your remaining search space in half.",
+      "michael: Wait, twenty steps? I knew that in my screenplay Threat Level Midnight!",
+      "dwight: Not at all. One million items? Just twenty steps.",
+      "michael: What does that twenty-step limit actually mean for my computer?",
+      "dwight: It means doubling your list only adds one or two extra steps.",
+      "dwight: The math grows slowly rather than doubling the work required.",
+      "michael: I knew this from Threat Level Midnight!"
+    ]
+  },
+  {
+    "topic": "How hash tables work",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 231,
+    "lines": 14,
+    "words": 165,
+    "visuals": 7,
+    "issues_per_stage": [
+      4,
+      3,
+      3
+    ],
+    "structure_issues_left": [
+      "14 LINE tags is too long; cut to at most 13.",
+      "165 spoken words is too long; cut to at most 122.",
+      "Michael (the asker) speaks 54% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [],
+    "warnings": [],
+    "script": [
+      "michael: I have so many files but finding anything takes forever.",
+      "dwight: A hash table acts like a digital dictionary with key-value pairs.",
+      "michael: Does it just guess or is there real math involved?",
+      "dwight: No guessing; a hash function uses a formula to find the index.",
+      "michael: Wait, wait! If I have the key, does my World's Best Boss mug finally get Toby to write it?",
+      "dwight: The hash calculates the exact spot to retrieve that stored value.",
+      "michael: Isn't searching through everything just fine why do we need this?",
+      "dwight: Linear search is slow but a hash makes finding data instant.",
+      "michael: What if two different keys accidentally point to the same spot?",
+      "dwight: Collisions happen sometimes but secondary strategies resolve the conflict.",
+      "michael: But what if my key is huge like a whole paragraph?",
+      "dwight: The input size varies but the resulting hash index is always small.",
+      "michael: Wait, wait! I knew that all along! My screenplay Threat Level Midnight always had the plot twist!",
+      "dwight: False. The hash value is fixed regardless of input length."
+    ]
+  },
+  {
+    "topic": "The TCP three-way handshake",
+    "cast": "dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 121,
+    "lines": 10,
+    "words": 122,
+    "visuals": 5,
+    "issues_per_stage": [
+      2,
+      1,
+      0
+    ],
+    "structure_issues_left": [],
+    "facts_unresolved": [
+      "Unresolved, review before publishing: wrong_fact - LINE 10: The script claims the handshake ensures information never gets lost or out of order. This is incorrect; TCP guarantees reliability through error checking and retransmission, but it does not guarantee that packets will arrive instantly or without delay. The handshake only establishes the *capacity* for reliable delivery, not the absence of latency or packet loss during transmission. -> Change to: That synchronized agreement ensures your information can be delivered reliably, even if packets are delayed or lost and retransmitted."
+    ],
+    "warnings": [
+      "Edit 1 would break the rules; kept the previous version",
+      "Edit 2 would break the rules; kept the previous version",
+      "Unresolved, review before publishing: wrong_fact - LINE 10: The script claims the handshake ensures information never gets lost or out of order. This is incorrect; TCP guarantees reliability through error checking and retransmission, but it does not guarantee that packets will arrive instantly or without delay. The handshake only establishes the *capacity* for reliable delivery, not the absence of latency or packet loss during transmission. -> Change to: That synchronized agreement ensures your information can be delivered reliably, even if packets are delayed or lost and retransmitted."
+    ],
+    "script": [
+      "dwight: Can you really just shout your data across the internet?",
+      "dwight: False. Before any byte is exchanged, these two entities must prove they can send and receive.",
+      "dwight: Step one is the client sending a signal asking to connect.",
+      "dwight: Then the server replies confirming it hears you and wants to talk too.",
+      "dwight: But how does this fix machines that have never talked before?",
+      "dwight: The handshake solves the tricky problem of syncing across an unreliable network.",
+      "dwight: Imagine two farmers who have never met, separated by a stormy field.",
+      "dwight: They must first agree on soil conditions and timing before planting.",
+      "dwight: Even if packets drop or delay arrives, both parties stay locked in readiness.",
+      "dwight: That synchronized agreement ensures your information never gets lost or out of order."
+    ]
+  },
+  {
+    "topic": "How HTTPS encryption works",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 181,
+    "lines": 9,
+    "words": 97,
+    "visuals": 6,
+    "issues_per_stage": [
+      4,
+      1,
+      1,
+      1
+    ],
+    "structure_issues_left": [
+      "Only 97 spoken words; the reel needs 104-122 (about 7 more), mostly in the explainer's lines."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "Edit 1 would break the rules; kept the previous version",
+      "Edit 2 would break the rules; kept the previous version",
+      "Unresolved, review before publishing: does_not_follow - LINE 3: Dwight says 'The scramble makes everything unreadable until Michael has the key.' This is a non-sequitur. The previous line (Michael asking why the lock means secrets are safe) sets up a question about security/privacy, not a premise about scrambling requiring Michael's possession of a key. Dwight's answer doesn't logically follow Michael's question. -> Rewrite to address the question: 'The scramble keeps your secrets unreadable until you type them in.'"
+    ],
+    "script": [
+      "dwight: That padlock proves your talk goes through a secure line.",
+      "michael: Why does that tiny lock mean my secrets are actually safe?",
+      "dwight: The scramble makes everything unreadable until Michael has the key.",
+      "michael: Wait, does that mean I have to give my password away?",
+      "dwight: False. That badge is just ID; it isn't a password you type.",
+      "michael: So the website already knows I am me before I say anything?",
+      "dwight: HTTPS uses a digital handshake to prove identity instantly.",
+      "dwight: Even if packets are stolen, the rest looks like random nonsense.",
+      "michael: I know this all along; I'm just saving the world today."
+    ]
+  },
+  {
+    "topic": "What is a deadlock",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 204,
+    "lines": 11,
+    "words": 111,
+    "visuals": 7,
+    "issues_per_stage": [
+      2,
+      2,
+      1,
+      2
+    ],
+    "structure_issues_left": [
+      "dwight plays 4 of 6 lines \"neutral\"; give their lines more varied emotions (and words to match)."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 9 facts have no source",
+      "Edit 1 would break the rules; kept the previous version",
+      "Edit 2 would break the rules; kept the previous version",
+      "Unresolved, review before publishing: does_not_follow - LINE 7: Michael's line 'That's the exact struggle I faced in my first deal!' is a non-sequitur. The previous line (Line 6) explained the technical mechanics of Process A holding Box 1 while waiting for Box 2. Michael's response jumps abruptly to a personal anecdote about a 'deal' without any connection to the computer deadlock explanation or the box analogy. -> Remove this line or replace it with a line that connects his personal life to the technical concept, e.g., 'That's like when I tried to get Toby to sign my screenplay but he wouldn't give me the pen!'"
+    ],
+    "script": [
+      "michael: Why aren't my two computers working at all?",
+      "dwight: They are waiting for each other, not running out of paper.",
+      "dwight: Mutual exclusion, hold and wait, no preemption, circular wait.",
+      "michael: It's like holding my briefcase while begging for cash!",
+      "dwight: Exactly, keeping resources while requesting new ones.",
+      "dwight: A keeps box one while waiting for box two to unlock it.",
+      "michael: That's the exact struggle I faced in my first deal!",
+      "dwight: A freezes waiting for B, and B freezes waiting for A forever.",
+      "michael: The entire network stops moving because no one has the key!",
+      "dwight: One process must terminate to free the locked boxes for use.",
+      "michael: Sometimes killing the offender is the only way to save us!"
+    ]
+  },
+  {
+    "topic": "How garbage collection works",
+    "cast": "dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 180,
+    "lines": 11,
+    "words": 105,
+    "visuals": 8,
+    "issues_per_stage": [
+      2,
+      1,
+      1,
+      1
+    ],
+    "structure_issues_left": [],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 7 facts have no source"
+    ],
+    "script": [
+      "dwight: Why does my computer slow down suddenly?",
+      "dwight: Hoarding unused data causes that specific slowdown you see.",
+      "dwight: Garbage Collection reclaims space automatically so it helps you.",
+      "dwight: Without it, you'd have to manually delete everything yourself.",
+      "dwight: He traces connections from those active roots very carefully.",
+      "dwight: Any unmarked item is considered abandoned and gone forever.",
+      "dwight: It clears the land so new data can plant efficiently.",
+      "dwight: No buttons to press for this automatic cleanup ever.",
+      "dwight: People make this mistake constantly. They think objects stay forever, and they are wrong.",
+      "dwight: A memory leak stops your program from working entirely eventually.",
+      "dwight: The system handles it all on its own without you."
+    ]
+  }
+]

@@ -21,13 +21,14 @@ from providers.llm.retry import invoke_with_retry
 log = logging.getLogger(__name__)
 
 DRAFT_ATTEMPTS = 3
+ASK_WORDS = 8           # the asker's question in each beat
+ANSWER_WORDS = 14       # the answer: 5 beats of 8 + 14 words and a closing line fill a 45 s reel (122 words)
 
 BRIEF = """\
 Topic: {topic}
 
-Write the script from this plan, beat by beat and in this order. In each beat, {asking} and
-{answering}. Start a new VISUAL at each beat, showing what the plan says is on screen. Add reactions
-and jokes where they fit, but never a fact the plan does not have, and end on a punchline.
+Write the script from this plan, beat by beat and in this order: {shape} Start a new VISUAL at each
+beat, showing what the plan says is on screen. Never add a fact the plan does not have.
 
 {outline}"""
 
@@ -35,13 +36,16 @@ and jokes where they fit, but never a fact the plan does not have, and end on a 
 def brief(topic: str, cast: List[str], outline: Outline) -> str:
     """What to write: the topic and its outline, with who asks and who answers."""
     asker = CHARACTERS[cast[0]].name
+    lines = 2 * len(outline.beats) + 1
     if len(cast) == 1:
-        asking = f"{asker} asks the question aloud, as the viewer would"
-        answering = "answers it in character, in plain words"
+        shape = (f"in each beat {asker} asks the question aloud, as the viewer would (one line, at most "
+                 f"{ASK_WORDS} words), then answers it in plain words (one line, at most {ANSWER_WORDS} words)")
     else:
-        asking = f"{asker} asks the question in their own words and character"
-        answering = f"{CHARACTERS[cast[1]].name} answers with the fact in plain words, in character"
-    return BRIEF.format(topic=topic, asking=asking, answering=answering, outline=outline.as_text())
+        shape = (f"in each beat {asker} asks the question in their own way (one line, at most {ASK_WORDS} words), "
+                 f"then {CHARACTERS[cast[1]].name} answers with the fact in plain words, in their own way (one "
+                 f"line, at most {ANSWER_WORDS} words)")
+    shape += (f"; then one closing line that pays off the first one. That is exactly {lines} lines.")
+    return BRIEF.format(topic=topic, shape=shape, outline=outline.as_text())
 
 
 class Writer:

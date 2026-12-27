@@ -30,10 +30,10 @@ MUST_FIX = ("wrong_fact", "does_not_follow", "garbled")
 class Note(BaseModel):
     place: Literal["LINE", "VISUAL"] = Field(description="LINE for a spoken line, VISUAL for on-screen text")
     number: int = Field(description="The LINE or VISUAL number as shown in the script")
-    kind: Literal["wrong_fact", "does_not_follow", "garbled", "out_of_character", "flat"]
+    kind: Literal["wrong_fact", "does_not_follow", "garbled", "hard_to_follow", "out_of_character"]
     problem: str = Field(description="What is wrong with it")
     fix: str = Field(description="How it should be instead: the correct fact, the missing step, "
-                                 "or a funnier line in the character's voice")
+                                 "plainer words, or the line in the character's own voice")
 
     @property
     def must_fix(self) -> bool:
@@ -53,8 +53,8 @@ class Critique(BaseModel):
 
 
 SYSTEM = """\
-You are the head writer and the technical editor of a comedy explainer reel, reviewing it before
-it is published. The cast:
+You are the editor of a short explainer reel for ordinary viewers, reviewing it before it is
+published. The cast:
 {cast}
 {asker_rule}
 
@@ -64,8 +64,9 @@ Note only real problems, the most important first, at most {max_notes}:
 - does_not_follow: a line that does not answer or follow from the line before it, so the viewer
   loses the thread.
 - garbled: a line that is unfinished, or not a sentence anyone would say aloud.
-- out_of_character: a line this character would never say.
-- flat: a generic line where a joke in the character's own voice would land.
+- hard_to_follow: a line an ordinary viewer would not understand: jargon left unexplained, or too
+  much in one line.
+- out_of_character: a line this character would never say, or would say differently.
 Never note a joke, a deliberate wrong guess that gets corrected, or anything only to say it is fine."""
 
 REQUEST = """\

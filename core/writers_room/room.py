@@ -2,12 +2,12 @@
 The writers' room: a script written by a small team of models, as a fixed LangGraph workflow.
 
     research      Researcher: a web search, distilled into a fact sheet; each fact names its source
-    outline       Outliner: the fact sheet as a chain of beats (question -> answer -> what is shown), checked once
-    write         Writer: the dialogue from the outline, in character
+    outline       Outliner: the fact sheet as a chain of beats (question -> answer -> what is shown)
+    write         Writer: the dialogue from the outline, in each character's own way of talking; best of DRAFTS
     check_rules   the hard rules (core/script_review.py): length, pacing, code, who speaks how much
     revise        Writer: the whole script again, with the rule problems as notes, while any remain
     tidy          unwanted code dropped; a long stretch under one card gets a card of its own
-    critique      Critic: facts against the fact sheet, does each line follow, in character, funny
+    critique      Critic: facts against the fact sheet, does each line follow, is it plain, is it in character
     edit          Editor: only the noted lines rewritten; kept unless the Critic then finds more to fix
     finish        an opening card, and no tag text left in the spoken lines
 
@@ -39,6 +39,7 @@ log = logging.getLogger(__name__)
 
 MAX_REVISIONS = 3       # whole-script rewrites for the hard rules
 MAX_EDITS = 2           # rounds of line rewrites for the Critic's notes
+DRAFTS = 3              # drafts written; the one with the fewest rule problems goes on (a 4B model's length varies)
 
 
 class RoomState(BaseModel):
@@ -143,8 +144,11 @@ class WritersRoom:
         return {"outline": outline}
 
     def write_draft(self, state: RoomState) -> dict:
-        script = self.writer.draft(self._system_prompt(state), self._brief(state), state.topic, state.cast)
-        return {"script": script}
+        drafts = [self.writer.draft(self._system_prompt(state), self._brief(state), state.topic, state.cast)
+                  for _ in range(DRAFTS)]
+        problems = [len(find_issues(draft, state.requirements)) for draft in drafts]
+        log.info(f"{DRAFTS} drafts with {problems} rule problems; keeping the one with the fewest")
+        return {"script": drafts[problems.index(min(problems))]}
 
     def check_rules(self, state: RoomState) -> dict:
         issues = find_issues(state.script, state.requirements)

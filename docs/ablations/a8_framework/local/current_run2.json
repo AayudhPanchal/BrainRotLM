@@ -1,0 +1,236 @@
+[
+  {
+    "topic": "Binary search",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 194,
+    "lines": 13,
+    "words": 187,
+    "visuals": 7,
+    "issues_per_stage": [
+      5,
+      3,
+      5,
+      6
+    ],
+    "structure_issues_left": [
+      "187 spoken words is too long; cut to at most 122.",
+      "One VISUAL stays on screen for about 32 spoken words (~11 s); add another VISUAL inside that stretch.",
+      "Michael explains things in lines [1, 8]; the asker should ask, guess wrong or react. Give those explanations to the explainer."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 6 facts have no source",
+      "Edit 1 would break the rules; kept the previous version"
+    ],
+    "script": [
+      "michael: Dwight, I heard Binary Search is like magic where you just guess instantly without looking!",
+      "dwight: False. It's an algorithm that compares the target to the middle element of the current range.",
+      "dwight: False! Fact: It relies on sorted data to eliminate half the range instantly.",
+      "michael: So it halves the search space by discarding half the options with every step?",
+      "dwight: False. It discards half the possibilities because if the target is smaller or larger than the middle element.",
+      "michael: One billion numbers take forever? Will it find the answer in thirty steps?",
+      "dwight: False. Even one billion items yield an answer in only about thirty steps due to that rate.",
+      "michael: Oh, I thought it was O of n squared like my spreadsheet!",
+      "dwight: False. Steps grow logarithmically, meaning time increases incredibly slowly compared to linear growth.",
+      "michael: Wait, so I can't use this on any list? What if my numbers aren't in order like a disaster?",
+      "dwight: False. Trying binary search on an unsorted list yields incorrect results immediately.",
+      "michael: Wait, sorted? My whole screenplay Threat Level Midnight is just a sorted list!",
+      "dwight: Question: That's a hash set, not an array. Neither fits the algorithm."
+    ]
+  },
+  {
+    "topic": "How hash tables work",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 279,
+    "lines": 14,
+    "words": 141,
+    "visuals": 7,
+    "issues_per_stage": [
+      4,
+      3,
+      3,
+      3
+    ],
+    "structure_issues_left": [
+      "14 LINE tags is too long; cut to at most 13.",
+      "141 spoken words is too long; cut to at most 122.",
+      "Michael (the asker) speaks 50% of the words; keep it under 48% and let the explainer carry the content."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "Edit 1 left more to fix (3 against 1); kept the previous version",
+      "Unresolved, review before publishing: does_not_follow - VISUAL 3: The visual shows 'Compression magic' transforming jagged data to a fixed number. While technically accurate that hash functions compress variable keys to fixed indices, the term 'Compression magic' is misleading and does not follow the technical explanation of hashing (which is about mapping, not necessarily compression in the traditional sense). It sounds like a generic tech-jingle rather than an explainer reel caption. -> Change to: 'Hashing: Variable Key -> Fixed Index'"
+    ],
+    "script": [
+      "michael: Why can't I just search this massive list one by one?",
+      "dwight: False! You'd have to count every single beet manually before picking it up.",
+      "michael: So what is that special formula you mentioned for finding beets?",
+      "dwight: It's a hash function. It turns your key into a direct address.",
+      "michael: Okay, so that small number points directly to the value?",
+      "dwight: That index acts like a house number. You don't walk streets.",
+      "michael: But what if two keys end up at the same address? Collision!",
+      "dwight: They share the bucket. That's how we maintain constant time.",
+      "michael: So real-world tables aren't perfect because collisions happen?",
+      "dwight: Question: Collisions are an unavoidable part of how these tables work.",
+      "michael: I think my hash function can turn input into a unique number!",
+      "dwight: False. Collisions are guaranteed to happen eventually.",
+      "michael: Wait, I knew it all along!",
+      "dwight: I studied hash maps since Mose's age!"
+    ]
+  },
+  {
+    "topic": "The TCP three-way handshake",
+    "cast": "dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 180,
+    "lines": 9,
+    "words": 101,
+    "visuals": 5,
+    "issues_per_stage": [
+      5,
+      2,
+      1,
+      1
+    ],
+    "structure_issues_left": [
+      "Only 101 spoken words; the reel needs 104-122 (about 3 more), mostly in the explainer's lines."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 8 facts have no source",
+      "Edit 1 left more to fix (2 against 1); kept the previous version",
+      "Edit 2 left more to fix (3 against 1); kept the previous version",
+      "Unresolved, review before publishing: does_not_follow - LINE 6: Dwight claims 'two shouts are agreement' and then says the third is 'silence,' which directly contradicts FACT 5 stating the final step requires an ACK packet. He also incorrectly describes the handshake as ending in silence rather than a third active packet. -> Change to: 'Wait, two shouts aren't enough. The third shout must be the ACK.'"
+    ],
+    "script": [
+      "dwight: So you think one packet is enough to start a conversation?",
+      "dwight: False. That's like waving at a stranger and expecting a hug.",
+      "dwight: You want to send data? We need three steps, not two.",
+      "dwight: Without it, your phone crashes trying to talk to Google Maps.",
+      "dwight: First shout: Client screams SYN. Second shout: Server screams SYN-ACK back.",
+      "dwight: Wait, two shouts are agreement. The third is the silence after.",
+      "dwight: Without that final ACK, your screen goes black instantly.",
+      "dwight: It's not about talking. It's agreeing exactly where we are standing in the stream.",
+      "dwight: False. You need three voices to be sure the song plays right."
+    ]
+  },
+  {
+    "topic": "How HTTPS encryption works",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 158,
+    "lines": 13,
+    "words": 132,
+    "visuals": 7,
+    "issues_per_stage": [
+      3,
+      2,
+      1,
+      2
+    ],
+    "structure_issues_left": [
+      "132 spoken words is too long; cut to at most 122."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 7 facts have no source",
+      "Edit 1 would break the rules; kept the previous version"
+    ],
+    "script": [
+      "michael: So does HTTPS mean the site is actually owned by me?",
+      "dwight: False. It's just HTTP wrapped in a secret tunnel.",
+      "michael: Okay so how does that locked box actually start?",
+      "dwight: The server shouts its public key at you to begin.",
+      "dwight: Yes. You verify the signature before trusting the host.",
+      "michael: You check a list? Like a giant digital ledger?",
+      "dwight: We verify the signature against a trusted list.",
+      "michael: So once we match, what makes sure no prying eyes read us?",
+      "dwight: We swap a secret password so only the two of us speak.",
+      "michael: Wait so the padlock proves I own it and not someone else?",
+      "dwight: No. It proves the pipe is sealed, not who sits in it.",
+      "michael: Oh my god so I am Beyoncé always!",
+      "dwight: False. You are just Michael Scott with a fear of hackers."
+    ]
+  },
+  {
+    "topic": "What is a deadlock",
+    "cast": "michael+dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 199,
+    "lines": 12,
+    "words": 91,
+    "visuals": 6,
+    "issues_per_stage": [
+      6,
+      3,
+      2,
+      3
+    ],
+    "structure_issues_left": [
+      "Only 91 spoken words; the reel needs 104-122 (about 13 more), mostly in the explainer's lines.",
+      "Explainer lines [2, 4, 8, 10] are too thin to teach anything. Rewrite each as 9 to 22 words with one NEW specific fact: what happens, an example, or a number."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 6 facts have no source",
+      "Edit 1 would break the rules; kept the previous version"
+    ],
+    "script": [
+      "michael: What exactly is a deadlock?",
+      "dwight: It's when two processes wait forever for resources.",
+      "michael: So just holding a coffee cup?",
+      "dwight: False. Each must hold something while waiting.",
+      "michael: Wait, I need Toby to let me out!",
+      "dwight: And he needs you to give him the key.",
+      "michael: So we can't just take the resource back?",
+      "dwight: The system will freeze until one gives up.",
+      "michael: Like cars stuck in beets on the farm!",
+      "dwight: No. A light that never turns green.",
+      "michael: I knew all along! Just needed to stop!",
+      "dwight: False. Your code will hang until you fix it."
+    ]
+  },
+  {
+    "topic": "How garbage collection works",
+    "cast": "dwight",
+    "llm": "qwen3.5:4b-q4_K_M",
+    "ok": true,
+    "seconds": 210,
+    "lines": 10,
+    "words": 112,
+    "visuals": 8,
+    "issues_per_stage": [
+      3,
+      3,
+      3,
+      2
+    ],
+    "structure_issues_left": [
+      "A highlight VISUAL appears before any code VISUAL; put the code first."
+    ],
+    "facts_unresolved": [],
+    "warnings": [
+      "1 of 7 facts have no source",
+      "Edit 1 left more to fix (1 against 0); kept the previous version"
+    ],
+    "script": [
+      "dwight: How does garbage collection actually work without me doing anything?",
+      "dwight: Garbage is just memory with nothing pointing to it anymore.",
+      "dwight: Wait, so if I forget something, does the system know?",
+      "dwight: False. The system scans every object, checks its links, and discards the dead ones.",
+      "dwight: It watches the heap, finds the trash, and throws it out automatically.",
+      "dwight: So instead of manually deleting objects, I just stop creating them.",
+      "dwight: What if a beginner tries to delete too much by hand?",
+      "dwight: Imagine typing 'delete this' on every variable in C plus plus.",
+      "dwight: You might break the program, but my garbage collector never forgets.",
+      "dwight: I could accidentally use deleted space and cause a memory leak crash."
+    ]
+  }
+]

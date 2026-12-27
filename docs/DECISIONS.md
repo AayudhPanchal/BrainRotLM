@@ -815,3 +815,71 @@ like the one saying it?), not `funny`.
 
 **Not changed:** the rest of the prompt still asks for jokes (its COMEDY section), and so does the Critic. A7 changes
 the example only, so its result is about the example.
+
+## D57. The script model is Qwen3.5 4B, and the reviewers answer without thinking (2026-12-28)
+
+**Decision:** `OLLAMA_MODEL_NAME=qwen3.5:4b-q4_K_M` writes and reviews every script, and `REVIEW_THINKING=false`.
+Qwen3 14B is no longer used.
+
+**Why only models that fit the card:** the owner's call (2026-12-27): "I wanna use LLMs that can fit on my graphics
+card" (6 GB). Qwen3 14B ran about 45% on the CPU and took 27 minutes a script in A6.
+
+**Which fit, with room for a 12k-token context:** `qwen3.5:4b-q4_K_M` (3.3 GB) and `phi4-mini` (2.5 GB). Not
+`qwen3:8b` (5.2 GB before the context) or `gemma4:e4b` (about 6.6 GB in Ollama). Llama 3.2 3B was left out: every
+source ranked it below these two, and this project dropped it before as too weak (D3). Qwen3.5 needed Ollama 0.40
+(0.20.5 refused it, "requires a newer version of Ollama"); Ollama was updated to 0.40.26.
+
+**Thinking off for the reviewers:** with thinking on, both trial scripts failed with an empty answer ("Invalid json
+output"), after 5 to 7 minutes in one call. A test of the same research request alone thought for 15,800 characters and
+answered in 4,509 tokens (133 s, done_reason "stop"); the calls that failed ran long enough to pass the 8,192-token
+reply limit at the measured 34 tokens/s, so the model ran out of room while still thinking. With thinking off, the same
+two topics were written in 179 and 138 s, and every study script since has been written (0 failures in 36).
+
+**Qwen3.5 4B against Phi-4-mini** (ablation A9, the simple framework of D58, the six study topics; Phi-4-mini's second
+run was stopped once the first made the answer plain). Raw data: `docs/ablations/a9_small_models/local/`.
+
+| | `qwen3.5:4b` | `phi4-mini` |
+|---|---|---|
+| words per script (limit 122) | 79 to 157 | 23 to 198 |
+| scripts with broken lines | 0 of 12 | 4 of 6 |
+
+Phi-4-mini's scripts were not usable: binary search was 3 lines and 23 words, the first line only "..."; HTTPS and
+deadlock had "Dwight:" inside the spoken text and lines like "data transfer encrypted"; garbage collection was about
+rubbish trucks and compost ("He feeds it to his beet plants. It's magic."). Qwen3.5's were whole scripts on the topic,
+with the problems D58 describes.
+
+## D58. A simpler writing framework, voiced from each character's recording (2026-12-28; supersedes D56's setting)
+
+**Decision:** the room keeps its roles (Researcher, Outliner, Writer, Critic, Editor), with these changes:
+- **The Writer's prompt** is about 1,100 words instead of about 2,000: no COMEDY section, no invented microwave example,
+  one rule for pictures (painted or searched, never both). It asks for plain words, one idea per line, an opening
+  question, one everyday comparison, one example followed step by step and a closing line that pays off the opening.
+- **Each character's voice** comes from about 150 words of what they really say in their own recording, always
+  (`services/voice_samples.py`; D56's `WRITER_EXAMPLE` setting is gone), with signature lines allowed once each.
+- **The brief** fixes the shape: one asker line (at most 8 words) and one answer (at most 14) per beat, then one closing
+  line: 2 x beats + 1 lines.
+- **Three drafts**, and the one with the fewest rule problems goes on to the revisions.
+- **No outline check:** in A1 it found nothing in 13 of 13 checks (D52), and on the 4B model it was the call that
+  failed first.
+- **The Critic** notes wrong facts, lines that do not follow, garbled lines, lines too hard for an ordinary viewer and
+  lines out of character; it no longer notes "flat" lines or calls the reel a comedy.
+- **Two new hard rules:** a signature line said in more than one line, and a line that repeats 6 or more words of its
+  speaker's recording.
+- **Dwight's persona** says he corrects people "once in a while" with "False."; it used to say he corrects with "False."
+  and opens facts with "Question:" or "Fact:", which the 4B model did in about a third of his lines.
+
+**Evidence:** ablation A8 ([ABLATIONS.md](ABLATIONS.md)), 12 scripts per version on `qwen3.5:4b`. Against the room as
+it was: Dwight's lines opening "False", "Fact" or "Question" 36% to 11%; Michael's lines about Dwight's beets, bears or
+Mose 4 to 0; rule problems in the first draft 5.17 to 2.83; unfixed factual problems 0.17 to 0.08; the same length
+(124 against 125 words a script; 5 of 12 over the limit in both) and speed (3.2 against 3.3 minutes).
+
+**How it got there:** the first simple version (no comedy, recorded lines) ran long (153 words, 8 of 12 over), because
+it left the number of lines open; fixing the shape and toning down the persona brought it to 121 words and 15%
+catchphrase openings; three drafts then removed the last strays into Dwight's world. Tried and dropped: capping each
+line's length in the answer's format. Ollama does enforce it, but cuts the text off mid-word ("...a "); the number of
+beats is enforced exactly.
+
+**Why not a different framework:** the user asked for no more than the job needs. Each change above is a prompt, a
+number or one rule; the roles and code paths are the ones A1 and A6 kept.
+
+**Open:** the owner's blind ratings of A8 (24 scripts) are still to come; the counts above are not ratings.
