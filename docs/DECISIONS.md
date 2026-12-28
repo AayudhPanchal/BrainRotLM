@@ -1071,3 +1071,14 @@ Asked after D60-D67 showed what each would change, the owner chose to:
   audio;
 - **rate A8's 24 scripts blind** (`docs/ablations/a8_framework/local/ratings.csv`). The framework choice of D58 stands
   on its counts until then; the ratings will confirm or revise it.
+
+## D69. No brainrot.mov output could be compared (2026-12-28)
+
+brainrot.mov's homepage (read 2026-12-28) links three example videos on `cdn.brainrot.mov`
+(`vids/explainer_video_example_compressed.mp4` and two motion-control demos). The host has no DNS record, from this
+machine's resolver and from 8.8.8.8 ("Could not resolve host"), so none could be fetched. Its pages and API docs give
+no picture or spec of its layout, captions or pacing beyond: about 45-second scripts, "bold-pop, karaoke, TikTok-blast"
+caption styles, Minecraft / Subway Surfers / GTA backgrounds, and a "split-screen" layout in its API example
+([COMPARISON.md](COMPARISON.md), D62). Every one of those is matched here: 35-40 s reels from a 45 s target, karaoke and
+four other caption styles, Minecraft and Subway Surfers footage, split screen by default. How close the result looks or
+sounds to theirs cannot be shown without one of their videos.
