@@ -1060,3 +1060,14 @@ sentence-bounded windows of 18-28 s in his 65-second recording that do not overl
 **Decision:** the owner's span stays; it clones him most closely and most expressively. With D63 (the whole recording
 breaks the model) this exhausts what his recording can give: no span reaches his threshold on these lines. More of
 his voice, in more moods, is what would raise both.
+
+## D68. The owner keeps the current footage and Dwight's current voice, and will rate A8 (2026-12-28)
+
+Asked after D60-D67 showed what each would change, the owner chose to:
+- **keep the 640x360 gameplay footage** (the split layout of D62 scales it up 2.7x instead of 5x; sharper footage was
+  the remaining fix);
+- **keep Dwight's voice as it is**: his owner-chosen span is the best his 65-second recording gives (D63, D67), so his
+  lines will keep being flagged as fallbacks at 0.70-0.78 against his 0.79 threshold, a flag that does not change the
+  audio;
+- **rate A8's 24 scripts blind** (`docs/ablations/a8_framework/local/ratings.csv`). The framework choice of D58 stands
+  on its counts until then; the ratings will confirm or revise it.
