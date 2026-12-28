@@ -1045,3 +1045,18 @@ finishes every line turns pauses down to -22 dB, so it ships at about -23 dB, be
 
 **Still:** 8 of the reel's 10 lines are flagged as fallbacks, 5 of them Dwight's at 0.71 to 0.78 against his 0.79: his
 threshold comes from a 65-second one-story recording (D61). The flag does not change the audio.
+
+## D67. Dwight's owner-chosen span is the best his recording offers (2026-12-28)
+
+**Test:** Dwight's 5 lines of the sky script, 3 takes each, cloned from the owner's span and from the two other
+sentence-bounded windows of 18-28 s in his 65-second recording that do not overlap its start.
+
+| reference | length | voice match (threshold 0.79) | pitch spread of the takes |
+|---|---|---|---|
+| owner's span (16.6-43.5 s) | 26 s | **0.71**, 0 of 15 above | **4.03** |
+| 0-19 s | 19 s | 0.70, 0 of 15 | 3.24 |
+| 9-27 s | 19 s | 0.62, 0 of 15 | 3.40 |
+
+**Decision:** the owner's span stays; it clones him most closely and most expressively. With D63 (the whole recording
+breaks the model) this exhausts what his recording can give: no span reaches his threshold on these lines. More of
+his voice, in more moods, is what would raise both.
