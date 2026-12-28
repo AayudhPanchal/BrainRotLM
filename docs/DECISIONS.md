@@ -984,3 +984,16 @@ references out.
 
 **What is left for the voices:** a longer and more varied recording of Dwight, cut into references of under 30 s and
 chosen by ear (D48).
+
+## D64. Painted pictures show the script's own comparison, as a real scene (2026-12-28)
+
+**Decision:** the Writer's rule for painted pictures asks for the comparison the script itself uses, drawn as one real
+scene with everyday objects, animals or people (as a children's book would), with no names, no abstract shapes and no
+writing.
+
+**Evidence:** the demo reel's picture was "Two jagged lines crashing and turning flat", painted as abstract shards; the
+old sample's was a phone book and an array, painted as pages of garbled pseudo-text. A first rewrite gave one example
+scene ("a librarian handing a boy the right book"), and the 4B model copied it word for word into "Why is the sky blue",
+so the rule carries no example. Without one, four test topics asked for: "Shining flashlight through milky water" (sky),
+"Fridge door slightly open, warm air leaves, cool air stays inside" (fridge), Dwight in a howling wind with headphones
+(noise cancelling), and one narrative that named Michael and Jan (credit score), hence "no names".

@@ -98,9 +98,11 @@ NO_CODE_RULE = """\
 - No code: this topic is not about writing code, so never use type="code" or type="highlight"."""
 
 PAINTED_IMAGE_RULE = """\
-- type="image" caption="the lesson in 2-5 words": a painted picture, for the everyday comparison.
-  The body describes ONE scene in 8 to 20 words: objects, animals or people doing something. Never
-  anything with writing on it (no words, signs, labels, charts or diagrams). One or two per reel."""
+- type="image" caption="the lesson in 2-5 words": a painted picture of the everyday comparison.
+  The body paints the comparison THIS script uses, as ONE real scene in 8 to 20 words: the actual
+  everyday objects, animals or people in that comparison, doing what the line says, the way a children's
+  book would draw it. No names (the painter cannot draw the cast), no abstract shapes, lines or waves,
+  and nothing with writing on it (no words, signs, labels, charts or diagrams). One or two per reel."""
 
 SEARCHED_IMAGE_RULE = """\
 - type="image" caption="the lesson in 2-5 words": a picture found by web search. The body is a 3 to 5
