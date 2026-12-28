@@ -95,6 +95,7 @@ CATASTROPHIC_HEARD = 0.5     # a take this unintelligible switches its line to r
 MIN_SHIPPABLE_HEARD = 0.5    # below this after every attempt, the reel is not rendered
 TAKES_PER_CLIP = 4          # takes from one recording reference before the next one is tried
 ORIGINAL_CLIPS_TRIED = 2    # the best reference, then the next; then the closest take is kept
+NEAR_VOICE = 0.10           # a fallback take this close to the voice threshold still sounds like the character
 REFERENCE_SECONDS = 30.0    # clone references are trimmed to ~this length (faster, same voice)
 NATURAL_PACE = 2.7          # words/s the reference excerpt should have (clones copy its tempo)
 
@@ -206,7 +207,7 @@ class _LineProgress:
         """Accepted only if Whisper heard the script and the voice is the character's; a take that
         only misses the pace is kept after MAX_PACE_ONLY_TAKES, as with designed voices. When every
         reference has had its takes, the closest take is kept (see `closest`)."""
-        self._remember(take, speaker_similarity)
+        self._remember(take, speaker_similarity, threshold)
         sounds_right = speaker_similarity >= threshold
         if sounds_right and (self.best is None or take.score > self.best.score):
             self.best, self.best_similarity, self.best_reference = take, speaker_similarity, self.reference
@@ -215,21 +216,28 @@ class _LineProgress:
         if (sounds_right and take.ok) or pace_is_all_that_is_left:
             self.done = True
         elif self.stage_takes >= self.reference.takes:
+            drifted = self.closest[1] < threshold - NEAR_VOICE
             if self.stage + 1 < len(self.references):
                 self.stage += 1
                 self.best, self.best_similarity, self.stage_takes = None, None, 0
+            elif drifted and not self.rescue:
+                # Every take drifted into another voice (lines opening on "Wait, ...?" or "Oh ...?" do this);
+                # cloning from the voiceprint alone holds the voice there (D66).
+                self.rescue, self.best, self.best_similarity, self.stage_takes = True, None, None, 0
             else:
                 self.best, self.best_similarity, self.best_reference = self.closest
                 self.fallback_reason = (f"no take passed both Whisper and the voice check (threshold {threshold:.2f}); "
                                         f"kept the closest: {self.best.describe()}, voice {self.best_similarity:.2f}")
                 self.done = True
 
-    def _remember(self, take: Take, speaker_similarity: float) -> None:
-        """The closest take so far: heard by Whisper first, then free of junk sounds in its pauses, then most
-        like the recordings. A junk sound is heard by every viewer; a slightly weaker voice match is not."""
-        rank = (take.heard_enough, take.pauses_clean, speaker_similarity, take.score)
-        best = self.closest
-        if best is None or rank > (best[0].heard_enough, best[0].pauses_clean, best[1], best[0].score):
+    def _remember(self, take: Take, speaker_similarity: float, threshold: float) -> None:
+        """The closest take so far: heard by Whisper first; then near the character's voice (within
+        NEAR_VOICE of the threshold); then free of junk sounds in its pauses; then most like the recordings.
+        A junk sound is heard by every viewer, but a clean take in someone else's voice is worse (D65)."""
+        def rank(candidate: Take, voice_match: float):
+            near = voice_match >= threshold - NEAR_VOICE
+            return candidate.heard_enough, near, candidate.pauses_clean, voice_match, candidate.score
+        if self.closest is None or rank(take, speaker_similarity) > rank(self.closest[0], self.closest[1]):
             self.closest = (take, speaker_similarity, self.reference)
 
     def _add_designed(self, take: Take) -> None:
@@ -382,8 +390,9 @@ class VoiceGenerator:
         Default ("in-context") cloning continues from the reference audio + its
         transcript: the most character-faithful delivery, but when the transcript
         doesn't match a mumbled reference well it can fall into loops that
-        repeat reference words. Rescue mode clones from the speaker embedding only:
-        slightly less character-specific prosody, but it can't loop on the reference.
+        repeat reference words, and some lines pull it into another voice. Rescue mode
+        clones from the speaker embedding only: slightly less character-specific prosody,
+        but it can't loop on the reference and holds the voice on those lines.
         """
         key = (voice, reference.source, reference.clip, rescue)
         if key not in self._prompt_cache:

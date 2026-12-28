@@ -997,3 +997,51 @@ scene ("a librarian handing a boy the right book"), and the 4B model copied it w
 so the rule carries no example. Without one, four test topics asked for: "Shining flashlight through milky water" (sky),
 "Fridge door slightly open, warm air leaves, cool air stays inside" (fridge), Dwight in a howling wind with headphones
 (noise cancelling), and one narrative that named Michael and Jan (credit score), hence "no names".
+
+## D65. A fallback take must sound like the character before a clean one wins; the asker opens (2026-12-28; corrects D61)
+
+**Decision:** when no take passes, the take kept is ranked: heard by Whisper, then within 0.10 of the character's voice
+threshold (`NEAR_VOICE`), then free of junk in its pauses, then most like the recordings. A new hard rule flags a
+dialogue whose first line is not the asker's.
+
+**Why:** D61 put "clean pauses" straight after "heard", and the next reel (`outputs/demo_sky_blue.mp4`) kept Michael
+takes at voice match 0.27, 0.37 and 0.50 against his threshold of 0.64: clean, but hardly his voice. On D61's 72 takes:
+
+| fallback rule | lines without a passing take | kept with junk | kept far from the voice (more than 0.10 under) |
+|---|---|---|---|
+| before D61: most like the recordings | 8 | 5 | 0 |
+| D61: clean first | 8 | 2 | 1 |
+| D65: near the voice, then clean | 8 | 3 | 0 |
+
+The same reel's script opened with Dwight answering a question nobody had asked ("You see, that's false, because
+Rayleigh scattering does it all!").
+
+## D66. A recorded voice that drifts gets voiceprint-only takes before falling back; words spelled normally (2026-12-28)
+
+**Finding:** in the sky reel (`outputs/demo_sky_blue.mp4`) Michael's kept takes scored 0.24 to 0.50 against his
+threshold of 0.64 on three lines, at every sampling level. Those takes were in another voice: their median pitch was
+176 to 302 Hz against his recording's 146 Hz. The trigger is the line: "Wait, so the air is actually changing colors?
+Like magic?" scored 0.21 / 0.53 / 0.32, while the same words as a statement ("So the air is actually changing colors,
+like magic.") scored 0.74 / 0.69 / 0.67 at 136-147 Hz; "Oh Ray-lee? Is that a thing where colors change?" scored 0.04,
+-0.10 and -0.06.
+
+**Voiceprint-only cloning** (Qwen3-TTS's x-vector mode: the speaker embedding, without the reference's audio and text)
+on the same lines, 3 takes each:
+
+| line | in-context (today) | voiceprint only |
+|---|---|---|
+| Michael, "Wait, so the air ... Like magic?" | 0.16 / 0.33 / 0.47 | 0.72 / 0.61 / 0.55 |
+| Michael, "Oh Ray-lee? ..." | 0.16 / 0.13 / 0.51 | 0.55 / 0.65 / 0.64 |
+| Michael, a plain question (hash function) | 0.53 / 0.68 / 0.50 | 0.58 / 0.57 / 0.63 |
+| Dwight, two plain lines | 0.64 to 0.72 | 0.60 to 0.69 |
+
+**Decision:** in-context cloning stays first (as good or better on ordinary lines). When every in-context take of a
+line is more than 0.10 under the voice threshold, the line gets 4 voiceprint-only takes before the closest take is
+kept. Re-voicing the sky reel this way (`outputs/demo_sky_blue_v3.mp4`) raised Michael's three lines to 0.59, 0.75 and
+0.56. One of them kept junk measured at -1 dB in a pause, because it was the only take in his voice; the pause gate that
+finishes every line turns pauses down to -22 dB, so it ships at about -23 dB, below a breath.
+
+**Also:** the Writer is told to spell every word the normal way ("Ray-lee" was a sounded-out spelling of Rayleigh).
+
+**Still:** 8 of the reel's 10 lines are flagged as fallbacks, 5 of them Dwight's at 0.71 to 0.78 against his 0.79: his
+threshold comes from a 65-second one-story recording (D61). The flag does not change the audio.

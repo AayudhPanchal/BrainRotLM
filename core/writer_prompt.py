@@ -42,8 +42,9 @@ LENGTH: {min_lines} to {max_lines} lines, {min_words} to {max_words} words in al
 25 words. {turn_taking}
 
 SPOKEN TEXT (a voice model reads every LINE aloud exactly as written):
-- Contractions. Numbers as words ("three", "twenty"). No symbols, code, markdown, emojis,
-  brackets, stage directions or name labels inside a line.
+- Contractions. Numbers as words ("three", "twenty"). Every word spelled the normal way, never
+  sounded out with hyphens. No symbols, code, markdown, emojis, brackets, stage directions or name
+  labels inside a line.
 - Put the feeling into the words ("Wait, what?!", "Hold on...", "Obviously."). Every line has one
   emotion from: {emotions}. Vary them.
 

@@ -389,6 +389,9 @@ def _role_issues(script: DialogueScript) -> List[str]:
     statements = [i + 1 for i, l in asker_lines
                   if len(l.text.split()) >= ASKER_STATEMENT_WORDS and "?" not in l.text]
     out = []
+    if script.lines[0].speaker != asker:
+        out.append(f"Line 1 is {script.lines[0].speaker.title()}'s, answering a question nobody asked; "
+                   f"open with {asker.title()}'s question.")
     if share > MAX_ASKER_SHARE:
         out.append(f"{asker.title()} (the asker) speaks {share:.0%} of the words; keep it under "
                    f"{MAX_ASKER_SHARE:.0%} and let the explainer carry the content.")
