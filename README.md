@@ -108,13 +108,14 @@ python main.py --script-file outputs/binary_search_script.json --preview # check
 python main.py --script-file outputs/binary_search_script.json          # full render of an edited script
 python main.py --topic "Garbage collection" --cast stone               # one narrator (monologue)
 python main.py --topic "Virtual memory" --drawn-visuals-only             # no pictures: every card is drawn
-python main.py --topic "How DNS works" --layout split --captions tiktok_blast   # split-screen look
+python main.py --topic "How DNS works" --layout classic --captions tiktok_blast # gameplay behind the whole frame
 python main.py --list                                                   # characters, themes, layouts, captions
 ```
 
-**Look.** `--layout classic` (default) runs gameplay across the whole frame with the cards floating
-over it. `--layout split` is a split screen: a dark explainer panel on top with the title and
-card, gameplay below with the characters, and captions on the seam. `--captions` picks the subtitle style:
+**Look.** `--layout split` (default) is a split screen: a dark explainer panel on top with the title and
+card, gameplay below with the characters, and captions just under the seam; the gameplay is scaled up less,
+so it stays sharper (D62). `--layout classic` runs gameplay across the whole frame with the cards floating
+over it. `--captions` picks the subtitle style:
 
 | style | what the viewer sees |
 |---|---|
@@ -356,6 +357,9 @@ the same topics, twice each, with blind ratings by the owner. The method, the pl
 | Script writer | the writers' room | A1: scripts make more sense than with one writer (3.5 against 2.67 out of 5, 12 scripts each); a narrow lead |
 | Roles in the room | five | A6: scripts make more sense than with three roles (4.0 against 2.5, ahead on all 6 topics), at twice the time (27 against 14 minutes) |
 | Script model | `qwen3.5:4b`, reviewers not thinking | fits the 6 GB card; A9: Phi-4-mini wrote broken scripts on 4 of 6 topics; with thinking on, the 4B model ran out of reply room and answered nothing (D57) |
+| Writer's sampling | temperature 0.8 | A3: the model card's 0.7 / top_p 0.8 held the length worse (5 against 2 of 12 scripts over) and was no better otherwise |
+| Layout | split screen | D62: the 640x360 gameplay is scaled up 2.7x instead of 5x; brainrot.mov's API example uses a split screen |
+| Voice takes | the first that passes; else the closest clean one | D61, D63: livelier sampling and best-of-three added no measurable expression; a fallback with junk was kept on 3 of 8 lines before |
 | Writer's prompt | plain words, each character's recorded lines, best of 3 drafts | A8: catchphrase openings 36% to 11% of Dwight's lines, no lines in the wrong character's world, first-draft rule problems 5.2 to 2.8 (D58) |
 
 Scripts are judged on being simple to follow and in character, not on being funny (D54).
