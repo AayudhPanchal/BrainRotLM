@@ -961,3 +961,26 @@ distinct where the full-frame reel smears them (`outputs/demo_split_preview2.mp4
 closest stated match, not a measured one.
 
 **Still:** the panel leaves dark space under short cards; better footage remains the real fix for sharpness.
+
+## D63. Voices: what else was tried, and kept as it was (2026-12-28)
+
+**Best of three takes instead of the first that passes** (simulated on D61's 72 takes): the voice match of the kept takes
+rose by under 0.01 (Michael 0.706 to 0.715, Dwight 0.771 to 0.774), with the same lines passing. Weighing the pitch
+spread as well brought Dwight's closer to his recording (4.37 to 5.00 semitones, his recording 5.98) but lost two
+passing lines (5 to 3 of 12). Not worth three times the takes: a line's takes are much alike, and what they copy comes
+from the reference.
+
+**Dwight cloned from his whole recording (65 s) instead of the owner's span (26 s)**, his 5 lines of the demo script, 3
+takes each:
+
+| | owner's span | whole recording |
+|---|---|---|
+| voice match (threshold 0.79) | 0.75, 3 of 15 above | 0.50, 0 of 15 |
+| words Whisper heard | 99% | 7% |
+| takes with junk in the pauses | 1 | 13 |
+
+The model breaks down on a reference that long. The owner's span stays, and `REFERENCE_SECONDS` (30 s) keeps longer
+references out.
+
+**What is left for the voices:** a longer and more varied recording of Dwight, cut into references of under 30 s and
+chosen by ear (D48).
