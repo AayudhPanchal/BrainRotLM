@@ -1082,3 +1082,37 @@ caption styles, Minecraft / Subway Surfers / GTA backgrounds, and a "split-scree
 ([COMPARISON.md](COMPARISON.md), D62). Every one of those is matched here: 35-40 s reels from a 45 s target, karaoke and
 four other caption styles, Minecraft and Subway Surfers footage, split screen by default. How close the result looks or
 sounds to theirs cannot be shown without one of their videos.
+
+## D70. Explain first, then converse, then add the characters' tone (2026-12-28; replaces D58)
+
+**Why:** the owner read A8's scripts and called them "absolute garbage" that "do not even make sense" (first five rated
+for making sense: 2, 1, 2, 3, 2 out of 5). In them Dwight answers "False." to true statements and Michael reacts to numbers
+nobody has said yet. One prompt asked a 4B model for facts, logic, two characters, emotions and card tags at once.
+
+**Decision:** the topic is the only input, and each step does one job: research -> explain -> converse (dialogue, or
+monologue for one speaker) -> tone -> cards. The temperature is 0.3 instead of 0.8 (the owner: a high one "will mess
+up coherence and meaning"). What is taught is settled before anyone is in character.
+
+**What was tried on the way** (`qwen3.5:4b`; read by Claude, not blind-rated):
+
+| step | tried | result |
+|---|---|---|
+| explain | the model invents an everyday comparison | poor ones: an API as a cake recipe |
+| explain | a real situation where the topic is at work | kept |
+| explain | JSON fields | empty answers ("using a phone app", "slow loading"); free-text notes kept |
+| check | the 4B model reviews the plain lines against the facts | 5 notes on 2 scripts, all nitpicks, and its fixes were worse; dropped |
+| tone | one line per call, JSON, a list of rules | lines unchanged, or the rules repeated back |
+| tone | the whole script at once, personas with quoted phrases | the phrases glued to the ends of lines |
+| tone | examples as earlier chat turns | the model answers the line instead of rewording it |
+| tone | a list of "Plain: ... / Michael: ..." examples on unrelated subjects | kept |
+| feelings | free text | "curious", "worried", which the animator does not know; limited to the known list by a schema |
+
+**The tone cannot break the explanation:** code keeps a reworded line only if it has at least half of the plain line's
+longer words, all its numbers, its question, its "no" and its "if", and otherwise keeps the plain line.
+
+**Personas** now say how a character talks, not what they own or whom they know: the old ones asked for Toby, the mug and
+Threat Level Midnight in every idea, and the scripts had them.
+
+**Known limits:** no step checks the finished script's facts, so a wrong detail can get through (one recursion script
+"multiplies" the items of a bill). The last scripts ran 104 to 155 words against a target of 104 to 122 for 45 s, so a reel can be about 10 s over. Code cards are
+no longer written; edited script files can still have them.

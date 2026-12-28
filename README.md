@@ -20,8 +20,8 @@ Generative models are unreliable, so each step that generates something is follo
 
 | Step | Made by | Checked by | If it fails |
 |---|---|---|---|
-| Script | Qwen3-14B, from a sourced fact sheet and a checked outline (the writers' room) | rules for length, pacing, code and repetition | sent back with the faults listed, up to 3 times |
-| Facts, flow, humour | Qwen3-14B | a Critic that reasons before answering and checks the facts against the fact sheet; its notes are structured output (a pydantic schema) | only the noted lines are rewritten, kept unless more is left to fix |
+| Plain conversation | Qwen3.5-4B, from a plain explanation built on a sourced fact sheet | length and turn-taking, in code | the closest of 5 drafts is kept |
+| Characters' tone | Qwen3.5-4B, one line at a time, from examples of how each character talks | each line against its plain version, in code: meaning words, numbers, questions, length, repeated expressions | asked again up to 3 times, then the plain line is kept |
 | Voice | Qwen3-TTS, cloned from the character's recordings | Whisper compares it with the script; ECAPA checks it sounds like the recordings; no junk sounds in the pauses | 4 takes per clip, then the next clip; if none passes, the closest clean take (logged) |
 | Pictures | SDXL-Turbo | CLIP scores four candidates against the description | the closest one is kept |
 
@@ -58,8 +58,8 @@ character keeps one consistent voice, not that it resembles anyone.
 | Claim | Where it happens |
 |---|---|
 | any CS topic -> narrated explainer video | `main.py`, `core/dialogue_pipeline.py: DialogueReelPipeline.generate_reel` |
-| LLM writers' room (LangGraph) | `core/writers_room/room.py: WritersRoom` (research, outline, write, rules, critique, edit), `core/script_review.py: find_issues` |
-| fact checking | `core/fact_check.py: FactChecker` (structured `FactCheckVerdict`), `core/targeted_fixes.py`; measured by `benchmark.py facts` |
+| LLM writers' room (LangGraph) | `core/writers_room/room.py: WritersRoom` (research, explain, converse, tone, cards), `core/script_review.py: find_issues` |
+| fact checking | `core/fact_check.py: FactChecker` (structured `FactCheckVerdict`), used by the ablations and benchmark, not while writing; measured by `benchmark.py facts` |
 | Qwen3-TTS speech | `services/qwen_tts_generator.py: VoiceGenerator` (Base, cloning from `references()`), `services/voice_prep.py` (recordings -> clips), `services/voice_design.py` (VoiceDesign fallback) |
 | verified by Whisper | `services/word_aligner.py` (faster-whisper), `qwen_tts_generator.Take.ok`, plus the ECAPA speaker check (`services/speaker_check.py`); fallbacks in `core/reel_report.py: voice_fallback`; measured by `benchmark.py speech` |
 | CLIP-ranked visuals | `services/image_generator.py: _most_relevant` (best of 4 SDXL-Turbo candidates), `services/image_vision.py`; measured by `benchmark.py clip` |
@@ -211,28 +211,25 @@ such as your own voice or a voice actor who agreed to it.
 ## How it works
 
 ```text
-topic ─▶ research ─▶ outline ─▶ write ─▶ rules ⟲ revise ─▶ critique ⟲ edit ─▶ scene plan ─▶ cards ─▶ (unload LLM) ─▶ voice ─▶ animate ─▶ render ─▶ reel + QA report
+topic ─▶ research ─▶ explain ─▶ converse ─▶ tone ─▶ cards ─▶ scene plan ─▶ draw cards ─▶ (unload LLM) ─▶ voice ─▶ animate ─▶ render ─▶ reel + QA report
 ```
 
 The GPU has 6 GB, so models take turns: the LLM writes and is unloaded, the diffusion model
 paints and is unloaded, the voice models load last.
 
-1. **Write: the writers' room** (`core/writers_room`, a fixed LangGraph workflow, the default). A
-   Researcher searches the web and distils the results into a fact sheet, each fact naming its
-   source (or logged as unsourced). An Outliner turns the sheet into a chain of beats, each a
-   question that follows from the answer before and the answer that teaches one fact. The Writer
-   (`qwen3.5:4b`, which fits the 6 GB card) writes speaker- and emotion-tagged lines from the
-   outline, one question and one answer per beat, in each character's own way of talking: it sees
-   about 150 words of what they really say in their recording (`services/voice_samples.py`). Of
-   three drafts the one with the fewest rule problems goes on, and the hard rules
-   (`core/script_review.py`) send the whole script back up to 3 times. Then a Critic checks the
-   facts against the sheet, whether each line follows from the last, whether it is plain enough
-   for anyone, and whether it is in character; an Editor rewrites only the noted lines, kept unless
-   the Critic then finds more that must be fixed. The state is saved after every step, so an interrupted run continues.
-   Before the Critic, code too big for a phone is dropped and a card that stays up for more than
-   3 lines gets a new VISUAL for that stretch (`core/script_finishing.py`). The room was kept over a
-   single writer by ablation A1, its five roles over three by A6, and its simpler prompts by A8
-   ([docs/ABLATIONS.md](docs/ABLATIONS.md)).
+1. **Write: the writers' room** (`core/writers_room`, a fixed LangGraph workflow). The only input is the topic. Each
+   step is one small job, because a 4B model cannot get the facts, the logic and the character right in one go (D70):
+   - **research** searches the web and distils the results into a fact sheet; each fact names its source;
+   - **explain** says the topic in plain words, through one everyday situation: what it is, the problem, the steps,
+     the limit;
+   - **converse** turns that into a plain conversation, or a monologue for a cast of one, with nobody in character;
+   - **tone** rewords one line at a time the way its character talks, from a few examples (`ways_of_saying` in
+     `config/characters.py`). Code compares each line with the plain one and keeps the plain one if the meaning
+     is not clearly there, so tone cannot break the explanation;
+   - **cards** writes the title and one on-screen card for every two lines, from the plain lines.
+
+   The state is saved after every step, so an interrupted run continues. The remaining rule problems
+   (`core/script_review.py`) are logged, not sent back.
 2. **Scene plan** (`core/scene_plan.py`): every line becomes a directed beat: the speaker's
    expression and gesture, the listener's reaction, framing (two-shot or punch-in), a sound
    effect, the card that appears, the key terms the captions colour, and an estimated length.
@@ -279,21 +276,19 @@ Visual types the LLM can use:
 ```text
 main.py                     CLI (+ generate_video for Python)
 config/
-  characters.py             the cast: persona, voice, look, colour
+  characters.py             the cast: how they talk, voice, look, colour
   avatars.py                characters shown as a picture: where the mouth and eyes are
   settings.py               local model settings (.env overrides)
   reel_style.py             look & feel: layouts, caption styles, colours, volumes
   ollama/qwen3.Modelfile    chat template for importing a Qwen3 GGUF into Ollama
 core/
   dialogue_pipeline.py      orchestrates write → plan → cards → voice → animate → render; generate_video()
-  writers_room/             room.py: Researcher, Outliner, Writer, Critic/Editor as a LangGraph workflow
-  writer_prompt.py          the writer's brief and tag format, shared by the room's roles
-  script_finishing.py       last touches every script gets: code trimmed, card gaps filled, opening card
-  script_model.py           DialogueScript data model (JSON + markup round-trip)
-  script_parser.py          LLM output → DialogueScript (TTS-safe text cleaning)
-  script_review.py          quality checks that drive revisions
+  writers_room/             room.py: research, explain, converse, tone, cards as a LangGraph workflow
+  script_finishing.py       last checks every script gets: opening card, no tag text in spoken lines
+  script_model.py           DialogueScript data model (JSON round-trip)
+  script_parser.py          card tags → visuals, and TTS-safe text cleaning
+  script_review.py          quality checks, logged for every script
   fact_check.py             independent technical review
-  targeted_fixes.py         corrects only the lines and cards a reviewer flagged
   cast_picker.py            choosing the characters: from --cast or from the menu
   scene_plan.py             each line as a directed beat: gesture, reaction, framing, sound, emphasis
   reel_report.py            QA report + stage timer
@@ -354,18 +349,15 @@ the same topics, twice each, with blind ratings by the owner. The method, the pl
 
 | Setting | Chosen | Why |
 |---|---|---|
-| Script writer | the writers' room | A1: scripts make more sense than with one writer (3.5 against 2.67 out of 5, 12 scripts each); a narrow lead |
-| Roles in the room | five | A6: scripts make more sense than with three roles (4.0 against 2.5, ahead on all 6 topics), at twice the time (27 against 14 minutes) |
+| Script writer | explain, then converse, then add the tone | D70: the owner found the one-pass scripts made no sense (2, 1, 2, 3 and 2 out of 5 on the first five rated) |
 | Script model | `qwen3.5:4b`, reviewers not thinking | fits the 6 GB card; A9: Phi-4-mini wrote broken scripts on 4 of 6 topics; with thinking on, the 4B model ran out of reply room and answered nothing (D57) |
-| Writer's sampling | temperature 0.8 | A3: the model card's 0.7 / top_p 0.8 held the length worse (5 against 2 of 12 scripts over) and was no better otherwise |
+| Writer's sampling | temperature 0.3 | D70: the owner's choice; more costs a small model its logic and its facts |
 | Layout | split screen | D62: the 640x360 gameplay is scaled up 2.7x instead of 5x; brainrot.mov's API example uses a split screen |
 | Voice takes | the first that passes; else the closest clean one | D61, D63: livelier sampling and best-of-three added no measurable expression; a fallback with junk was kept on 3 of 8 lines before |
-| Writer's prompt | plain words, each character's recorded lines, best of 3 drafts | A8: catchphrase openings 36% to 11% of Dwight's lines, no lines in the wrong character's world, first-draft rule problems 5.2 to 2.8 (D58) |
 
 Scripts are judged on being simple to follow and in character, not on being funny (D54).
 
-Still to run: words per line (A2), the writer's and reviewers' temperatures (A3) and a writer that thinks before
-answering (A4).
+A2-A4 were planned on the one-pass writer and are dropped with it (D70).
 
 ## Limitations
 

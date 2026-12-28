@@ -49,34 +49,13 @@ PROVIDERS = {"groq": {"LLM_PROVIDER": "groq"}, "local": {"LLM_PROVIDER": "ollama
 
 
 STUDIES: Dict[str, Dict[str, Dict[str, str]]] = {
-    # A1 and A6 are settled (docs/ABLATIONS.md) and the writers they compared against the room are gone.
-    # A2-A4 run on what A8 and A9 kept; the first setting of each is today's.
-    "a2_words_per_line": {
-        "13": {"WORDS_PER_LINE": "13"},
-        "10": {"WORDS_PER_LINE": "10"},
-        "16": {"WORDS_PER_LINE": "16"},
+    # A1, A6 and A8 compared writers that are gone (D55, D70); their results are in docs/ABLATIONS.md. A2-A4 went
+    # with the one-pass writer they were planned for.
+    "writer_temperature": {
+        "0.3": {"SCRIPT_TEMPERATURE": "0.3"},
+        "0.6": {"SCRIPT_TEMPERATURE": "0.6"},
     },
-    # Qwen3.5's model card, non-thinking general tasks: temperature 0.7, top_p 0.8, top_k 20. Ollama's
-    # qwen3.5:4b ships the thinking-mode values (temperature 1, top_p 0.95); the writer runs at 0.8 on top_p 0.95.
-    "a3_writer_temperature": {
-        "now": {"SCRIPT_TEMPERATURE": "0.8"},
-        "card": {"SCRIPT_TEMPERATURE": "0.7", "OLLAMA_TOP_P": "0.8", "OLLAMA_TOP_K": "20"},
-    },
-    "a3_review_temperature": {
-        "0.2": {"REVIEW_TEMPERATURE": "0.2"},
-        "0.6": {"REVIEW_TEMPERATURE": "0.6"},
-    },
-    "a4_writer_thinking": {
-        "answers": {"WRITER_THINKING": "false"},
-        "thinks": {"WRITER_THINKING": "true"},
-    },
-    # The writing framework: the room as it was (written from commit ef830b2) against the simpler one (D58).
-    # Two earlier versions of the simpler one, simple and simple2, are in docs/ABLATIONS.md.
-    "a8_framework": {
-        "current": {},
-        "simple3": {},
-    },
-    # The model, on the simple framework (simple2): the two that fit the 6 GB card with room for the context.
+    # The model: the two that fit the 6 GB card with room for the context.
     "a9_small_models": {
         "qwen3.5_4b": {"OLLAMA_MODEL_NAME": "qwen3.5:4b-q4_K_M"},
         "phi4_mini": {"OLLAMA_MODEL_NAME": "phi4-mini"},

@@ -42,7 +42,6 @@ class Fact(BaseModel):
 
 class FactSheet(BaseModel):
     """What the reel may teach."""
-    code_on_screen: bool = Field(description="True if a viewer would expect to see real code, a query or a command")
     facts: List[Fact]
 
     def numbered(self) -> str:
@@ -57,18 +56,13 @@ why, one surprising true number, and one mistake people make. Give each claim th
 search result that supports it, or 0 if none does. Never invent a number: a number that no result
 gives must be one you are certain of."""
 
-CODE_ON_SCREEN_RULE = """\
-Also say whether a viewer would expect to SEE real source code, a query or a terminal command: yes
-for programming, algorithms, coding interviews, SQL or command-line tools; no for how a product,
-technology, AI model, natural process or everyday thing works."""
-
 REQUEST = """\
 You are researching a short explainer reel for complete beginners. Topic: {topic}
 
 Search results:
 {results}
 
-""" + FACT_SHEET_RULES + "\n\n" + CODE_ON_SCREEN_RULE
+""" + FACT_SHEET_RULES
 
 NO_RESULTS = "(none: the search was unavailable, so use your own knowledge and give every claim source 0)"
 
@@ -137,7 +131,7 @@ def numbered_sources(sources: List[Source]) -> str:
 
 
 def log_sheet(sheet: FactSheet, sources: List[Source]) -> None:
-    log.info(f"Fact sheet: {len(sheet.facts)} facts; code on screen: {'yes' if sheet.code_on_screen else 'no'}")
+    log.info(f"Fact sheet: {len(sheet.facts)} facts")
     unsourced = 0
     for number, fact in enumerate(sheet.facts, 1):
         if OWN_KNOWLEDGE < fact.source <= len(sources):

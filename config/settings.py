@@ -26,8 +26,8 @@ class SettingValidator(BaseSettings):
     OLLAMA_REPEAT_PENALTY: Optional[float] = None
 
     # --- Script writing (each value is an ablation's subject: docs/ABLATIONS.md) ---
-    SCRIPT_TEMPERATURE: float = 0.8        # the writer
-    REVIEW_TEMPERATURE: float = 0.2        # the reviewers, which think before answering
+    SCRIPT_TEMPERATURE: float = 0.3        # the writer; higher costs a small model its logic and its facts (D70)
+    REVIEW_TEMPERATURE: float = 0.2        # the researcher, which distils the fact sheet
     WRITER_THINKING: bool = False          # whether the writer thinks before answering too
     REVIEW_THINKING: bool = True           # whether the reviewers think before answering
     THINKING_REPLY_TOKENS: int = 8192      # room for a thinking call's reasoning plus its answer

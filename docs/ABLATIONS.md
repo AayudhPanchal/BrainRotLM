@@ -50,6 +50,9 @@ only the size differs.
 A1 ran first and kept the writers' room; A6 kept its five roles; A9 chose `qwen3.5:4b` and A8 the simpler framework. A5 (14B against 8B) is dropped: only models that fit the card are used now (D57). A2-A4 run on what A8 and A9 kept. Groq's free tier allowed only about five scripts a day
 (2026-12-14), so a Groq screen of many settings takes days; A1 is settled by its local run, which covers both settings.
 
+**2026-12-28 (D70):** the writer all of these studies measured is replaced. A2-A4 are dropped, and A8's ratings stop at
+the first five of 24 (makes sense 2, 1, 2, 3, 2): they were enough to reject both of its settings.
+
 ## Results
 
 ### A1. Classic writer vs writers' room (2026-12-14 to 2026-12-15)

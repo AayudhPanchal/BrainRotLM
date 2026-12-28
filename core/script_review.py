@@ -24,12 +24,10 @@ MIN_LINES_FOR_VARIETY = 4      # a speaker with this many lines should vary thei
 MAX_SHARE_OF_ONE_EMOTION = 0.5
 MAX_WORDS_PER_VISUAL = 30     # ~11 s at a natural ~2.8 words/s (34 still let a 13 s card through)
 MAX_SAME_EMOTION_RUN = 2
-MAX_ASKER_SHARE = 0.48        # the asker reacts and questions; explainers carry the content
+MAX_ASKER_SHARE = 0.6         # the asker reacts, guesses and has the last line; the explainer still teaches
 MIN_LINES_IN_A_GROUP = 2      # with three or more characters, each says at least this much
 THIN_EXPLANATION_WORDS = 9
 MAX_SHARE_OF_THIN_EXPLANATIONS = 0.5
-MAX_ASKER_STATEMENTS = 1      # long non-question asker lines allowed (e.g. the final recap)
-ASKER_STATEMENT_WORDS = 12
 REPEAT_OVERLAP = 0.7           # share of words two lines have in common to count as a repeat
 MIN_WORDS_TO_COMPARE = 4       # "Wait, what?!" twice is a reaction, not a repeat
 MIN_CATCHPHRASE_WORDS = 3      # shorter signature lines ("False.") are ordinary words in anyone's mouth
@@ -45,7 +43,6 @@ class ScriptRequirements:
     min_visuals: int = 7
     max_visuals: int = 11
     allow_images: bool = True     # False = drawn visuals only (flow/layers/code/keypoint)
-    allow_code: bool = True       # False = the topic has no real code worth showing
     max_diagram_steps: int = MAX_DIAGRAM_STEPS   # fewer when the layout keeps cards short
     generated_images: bool = False  # True = image bodies describe an illustration, not a search query
 
@@ -222,9 +219,6 @@ def _visual_issues(script: DialogueScript, req: ScriptRequirements) -> List[str]
     if images and not req.allow_images:
         out.append(f"{len(images)} image VISUAL(s) used, but this reel allows only drawn visuals: replace each "
                    f"with a flow, layers or keypoint VISUAL that shows the same idea.")
-    if not req.allow_code and any(v.kind in ("code", "highlight") for v in script.visuals):
-        out.append("This topic has no code worth showing: replace every code and highlight VISUAL with a "
-                   "flow, layers or keypoint VISUAL.")
     if len(script.visuals) < req.min_visuals:
         out.append(f"Only {len(script.visuals)} VISUAL tags; add more so there are {req.min_visuals}-{req.max_visuals}.")
     if script.longest_visual_gap > MAX_LINES_PER_VISUAL:
@@ -386,8 +380,6 @@ def _role_issues(script: DialogueScript) -> List[str]:
     asker = script.cast[0]
     asker_lines = [(i, l) for i, l in enumerate(script.lines) if l.speaker == asker]
     share = sum(len(l.text.split()) for _, l in asker_lines) / max(1, script.word_count)
-    statements = [i + 1 for i, l in asker_lines
-                  if len(l.text.split()) >= ASKER_STATEMENT_WORDS and "?" not in l.text]
     out = []
     if script.lines[0].speaker != asker:
         out.append(f"Line 1 is {script.lines[0].speaker.title()}'s, answering a question nobody asked; "
@@ -400,8 +392,5 @@ def _role_issues(script: DialogueScript) -> List[str]:
     if len(thin) > len(explained) * MAX_SHARE_OF_THIN_EXPLANATIONS:
         out.append(f"Explainer lines {thin} are too thin to teach anything. Rewrite each as {THIN_EXPLANATION_WORDS} to 22 "
                    f"words with one NEW specific fact: what happens, an example, or a number.")
-    if len(statements) > MAX_ASKER_STATEMENTS:
-        out.append(f"{asker.title()} explains things in lines {statements}; the asker should ask, guess "
-                   f"wrong or react. Give those explanations to the explainer.")
     return out
 

@@ -3,7 +3,8 @@ The cast: every character the reels can use, in one place.
 
 A character is everything the pipeline needs to put them on screen:
 
-    persona   how the script writer plays them
+    persona   how they talk, for the script's tone step (never props or stories: a small model puts those in
+              every line), with ways_of_saying: plain sentences and how this character says them
     voice     how they sound (a designed voice, or an authorised recording)
     look      how the animated rig draws them, unless they have a picture (config/avatars.py)
     color     their caption / accent colour
@@ -19,8 +20,7 @@ so the voice stays the same across reels. To use a real recording instead, set
 use, such as your own voice or a voice actor who agreed to it. Never point it at
 clips of actors from films or TV shows.
 
-Characters from a show (The Office) are played through their personalities and
-writing, with designed voices: no actor's voice is copied.
+Characters from a show (The Office) are played through their way of talking, with designed voices: no actor's voice is copied.
 """
 
 from dataclasses import dataclass, field
@@ -73,6 +73,7 @@ class Character:
     persona: str
     color: str                      # RRGGBB, used for captions and accents
     voice: VoiceSpec
+    ways_of_saying: List[Tuple[str, str]] = field(default_factory=list)   # (a plain sentence, how they say it)
     look: Optional[Look] = None     # None: shown as a speaker plate (services/speaker_plates.py)
     catchphrases: List[str] = field(default_factory=list)
     figure: bool = False            # drawn by services/figures.py instead of from a Look
@@ -101,12 +102,21 @@ REX = Character(
     name="Rex",
     tagline="sunny hype-man, wrong about everything",
     persona=(
-        "Rex Bramley: a sunny serial entrepreneur who runs a doomed smoothie truck "
-        "called Blended Learning. Confidently wrong about everything, he hears any "
-        "topic as a smoothie flavour, a startup pitch or a get-rich scheme, brags about "
-        "his only investor (his grandmother, who wants her money back), gets hyped way "
-        "too fast, and tries to sell the idea the second he finally understands it."
+        "a sunny salesman who thinks everything is about to make him rich. He talks like an advert, "
+        "rounds every guess up to a triumph, and is cheerful even when he is told he is wrong."
     ),
+    ways_of_saying=[
+        ('I waited an hour for the bus this morning.',
+         'One full hour at the bus stop, my friend, and I loved every minute!'),
+        ('Does the soup stay hot because of the lid?',
+         'Hang on, hang on, is it the lid? Does the lid keep the soup hot?'),
+        ('So the plant is dying because nobody gives it water.',
+         'No water, dying plant! Easy fix, big win!'),
+        ('What happens if both players press the button at once?',
+         'Ooh, big question! What if both players press it at once?'),
+        ('So the referee decides, and that is called a penalty.',
+         "The referee decides, and bam, that's a penalty! I'm sold!"),
+    ],
     color="FF8A65",
     voice=VoiceSpec(
         design=(
@@ -136,12 +146,22 @@ OTTO = Character(
     name="Otto",
     tagline="tired night-shift technician",
     persona=(
-        "Otto Kranz: a night-shift data-centre technician, thirty years on the job and "
-        "permanently tired. Dry, unhurried and quietly kind, he explains things through "
-        "his ferret Packet, the broken vending machine on floor two, or disasters he "
-        "has cleaned up at four in the morning. Nothing surprises him any more. His "
-        "put-downs are gentle and devastating, and he is ALWAYS technically accurate."
+        "a night-shift technician, thirty years on the job and permanently tired. Dry, unhurried and "
+        "quietly kind. He has seen everything go wrong before, and nothing surprises him any more. He "
+        "is always accurate."
     ),
+    ways_of_saying=[
+        ('Bread rises because the yeast makes gas.',
+         'Yeast makes gas. Gas lifts the bread. Been doing it longer than I have.'),
+        ('No, you should not wash a wool sweater in hot water.',
+         "No. Not wool, not in hot water. I've seen how that ends."),
+        ('Yes, the bridge opens when a ship needs to pass.',
+         'Yeah. Ship needs to pass, bridge opens. Then we all wait.'),
+        ('If the rope is too old, it can break.',
+         'Old rope breaks. Usually around four in the morning.'),
+        ('Exactly, and then the goalkeeper throws the ball to a teammate.',
+         'There you go. Then the goalkeeper throws it to a teammate and gets a rest.'),
+    ],
     color="4DD0B5",
     voice=VoiceSpec(
         design=(
@@ -176,13 +196,24 @@ MICHAEL = Character(
     name="Michael",
     tagline="the boss, confidently wrong",
     persona=(
-        "Michael Scott: Regional Manager of Dunder Mifflin Scranton, who thinks he "
-        "is the world's best boss and the funniest man alive. Desperate to be liked, "
-        "confidently wrong, mispronounces and misuses big words, turns every idea "
-        "into a story about himself, Jan, Toby (whom he hates), his World's Best Boss "
-        "mug or his screenplay Threat Level Midnight. Gets hyped way too fast, then "
-        "sincerely moved when he finally gets it, and claims he knew it all along."
+        "a needy boss who wants to be loved and gets carried away. He takes everything personally, is "
+        "thrilled or hurt within one sentence, and corrects himself in the middle of a thought. Simple "
+        "words, lots of feeling."
     ),
+    ways_of_saying=[
+        ('I waited an hour for the bus this morning.',
+         'One hour. I waited one whole hour for that bus. Like an animal.'),
+        ('Does the soup stay hot because of the lid?',
+         'Wait, wait. The lid? The lid is what keeps the soup hot?'),
+        ('So the plant is dying because nobody gives it water.',
+         "So it's dying, and nobody gave it water? Nobody? That is so sad."),
+        ('What happens if both players press the button at once?',
+         'Okay, but what if both players press it at once? Then what?'),
+        ('I think a bigger tent is always heavier.',
+         'Bigger tent, heavier tent. Always. That is just science.'),
+        ('So the referee decides, and that is called a penalty.',
+         'So the referee decides, and boom, penalty! I love that. I totally get it.'),
+    ],
     color="4FC3F7",
     voice=VoiceSpec(
         pitch_hz=(105, 150),
@@ -213,13 +244,24 @@ DWIGHT = Character(
     name="Dwight",
     tagline="intense know-it-all",
     persona=(
-        "Dwight Schrute: Assistant to the Regional Manager, top salesman, volunteer "
-        "sheriff's deputy and beet farmer at Schrute Farms. Intense, humourless and "
-        "absolutely certain; once in a while corrects someone with a flat \"False.\". Brings "
-        "in bears, beets, Battlestar Galactica, "
-        "karate, survival skills and his cousin Mose. Loyal to Michael but cannot "
-        "stand being wrong, and is ALWAYS technically accurate about the topic."
+        "an intense, humourless know-it-all. Short, clipped, absolute sentences, like orders from a survival "
+        "manual. No small talk and no doubt. He judges people for not knowing things and treats every small "
+        "risk as a deadly threat. He is always accurate."
     ),
+    ways_of_saying=[
+        ('Bread rises because the yeast makes gas.',
+         'Yeast makes gas. Gas lifts the bread. That is all.'),
+        ('No, you should not wash a wool sweater in hot water.',
+         'No. Never wash wool in hot water. The sweater will not survive.'),
+        ('Yes, the bridge opens when a ship needs to pass.',
+         'Correct. A ship comes, the bridge opens. The ship always wins.'),
+        ('That line on the map is called a border.',
+         'That line is called a border. Learn it.'),
+        ('If the rope is too old, it can break.',
+         'If the rope is too old, it breaks. And it breaks when you need it most.'),
+        ('Exactly, and then the goalkeeper throws the ball to a teammate.',
+         'Finally, you understand. Then the goalkeeper throws the ball to a teammate.'),
+    ],
     color="FFD54F",
     voice=VoiceSpec(
         pitch_hz=(95, 130),
@@ -249,10 +291,21 @@ JIM = Character(
     name="Jim",
     tagline="dry prankster",
     persona=(
-        "Jim Halpert: a paper salesman coasting through the day, dry and quick. Understands more "
-        "than he lets on, explains things as if setting up a prank, and answers absurd claims "
-        "by calmly agreeing and making them worse. Underplays everything; never shouts."
+        "a dry, relaxed guy who finds everyone else slightly ridiculous. Casual, understated, a "
+        "little sarcastic, with short pauses. He never gets excited and makes hard things sound easy."
     ),
+    ways_of_saying=[
+        ('I waited an hour for the bus this morning.',
+         'So, I waited an hour for the bus. Which was great.'),
+        ('Does the soup stay hot because of the lid?',
+         'Okay, so is it... the lid? The lid keeps the soup hot?'),
+        ('No, you should not wash a wool sweater in hot water.',
+         'Yeah, no. Wool and hot water, not friends.'),
+        ('If the rope is too old, it can break.',
+         'Turns out old rope breaks. Who knew.'),
+        ('Exactly, and then the goalkeeper throws the ball to a teammate.',
+         "Right, and then the goalkeeper just throws it to a teammate. That's pretty much it."),
+    ],
     color="81C784",
     voice=VoiceSpec(
         pitch_hz=(95, 140),
@@ -278,10 +331,21 @@ PAM = Character(
     name="Pam",
     tagline="kind and quietly funny",
     persona=(
-        "Pam Beesly: the receptionist and an artist. Warm, observant and quietly funny, she turns "
-        "any idea into a simple picture or an office errand. Kind to the confused, but lands the "
-        "sharpest line in the room almost under her breath."
+        "warm, gentle and quietly funny. She is encouraging, softens things, talks as if to a friend "
+        "at the next desk, and is honest when something is confusing."
     ),
+    ways_of_saying=[
+        ('I waited an hour for the bus this morning.',
+         'So I waited a whole hour for the bus today. It was kind of a long hour.'),
+        ('Does the soup stay hot because of the lid?',
+         'Oh, wait, is it the lid? Is that why the soup stays hot?'),
+        ('No, you should not wash a wool sweater in hot water.',
+         'Oh, no, not hot water. Not with wool. I learned that one the sad way.'),
+        ('If the rope is too old, it can break.',
+         'The thing is, if the rope gets too old, it can just break.'),
+        ('Exactly, and then the goalkeeper throws the ball to a teammate.',
+         'Yes, you got it! And then the goalkeeper throws the ball to a teammate.'),
+    ],
     color="F48FB1",
     voice=VoiceSpec(
         pitch_hz=(170, 230),
@@ -307,10 +371,22 @@ OSCAR = Character(
     name="Oscar",
     tagline="smug accountant",
     persona=(
-        "Oscar Martinez: a senior accountant, precise, well-read and a touch smug. Gives the "
-        "correct explanation with numbers and budgets, starts sentences with a patient sigh, and "
-        "cannot resist a small correction. ALWAYS technically accurate."
+        "a precise accountant who is the smartest person in the room and knows it. Calm, exact and a "
+        "little condescending, he sighs at sloppy thinking and enjoys being right. He is always "
+        "accurate."
     ),
+    ways_of_saying=[
+        ('Bread rises because the yeast makes gas.',
+         "Technically, it's the yeast. It makes gas, and the gas lifts the bread."),
+        ('No, you should not wash a wool sweater in hot water.',
+         "No. Obviously not. You don't wash wool in hot water."),
+        ('Yes, the bridge opens when a ship needs to pass.',
+         "Yes, that's right. A ship needs to pass, so the bridge opens. It's quite simple."),
+        ('If the rope is too old, it can break.',
+         'An old rope can break. I would have thought that was clear.'),
+        ('Does the soup stay hot because of the lid?',
+         'So, to be precise, is it the lid that keeps the soup hot?'),
+    ],
     color="B39DDB",
     voice=VoiceSpec(
         pitch_hz=(110, 155),
@@ -337,10 +413,21 @@ CREED = Character(
     name="Creed",
     tagline="unsettling, no one knows his job",
     persona=(
-        "Creed Bratton: quality assurance, though even he is not sure. Calm and cheerful, he "
-        "explains things through a past nobody should ask about: aliases, missing evidence, "
-        "his time on the run. His facts about the topic are accurate; how he learned them never is fine."
+        "an unsettling old man who says alarming things in a flat, calm voice. He is vague about "
+        "himself, oddly specific about details, and never notices that he worries people."
     ),
+    ways_of_saying=[
+        ('I waited an hour for the bus this morning.',
+         'I waited an hour for the bus. The bus knows why.'),
+        ('Does the soup stay hot because of the lid?',
+         "The lid. Is that what's keeping the soup hot? Interesting."),
+        ('No, you should not wash a wool sweater in hot water.',
+         'No. Hot water ruins wool. Cold water gets everything out.'),
+        ('If the rope is too old, it can break.',
+         'Old rope breaks. Always check the rope.'),
+        ('Exactly, and then the goalkeeper throws the ball to a teammate.',
+         "That's right. Then the goalkeeper throws the ball to a teammate. Nobody gets hurt."),
+    ],
     color="BCAAA4",
     voice=VoiceSpec(
         pitch_hz=(85, 130),
@@ -366,10 +453,21 @@ STONE = Character(
     name="Stone Head",
     tagline="deadpan statue, always right",
     persona=(
-        "The Stone Head: an ancient statue on a hill who has watched people for centuries and is "
-        "surprised by nothing. Flat, dry and patient: speaks in short plain sentences, and every "
-        "answer teaches one concrete thing, accurately, before quietly insulting the question."
+        "an ancient stone statue. Flat, slow, short but whole sentences, no emotion at all, and no patience. "
+        "It has been right for a thousand years."
     ),
+    ways_of_saying=[
+        ('Bread rises because the yeast makes gas.',
+         'The yeast makes gas, and the bread rises. It always has.'),
+        ('No, you should not wash a wool sweater in hot water.',
+         'No. You do not wash wool in hot water. It ends badly.'),
+        ('Yes, the bridge opens when a ship needs to pass.',
+         'Yes. The ship needs to pass, so the bridge opens.'),
+        ('If the rope is too old, it can break.',
+         'If the rope is old, it will break. Everything does.'),
+        ('That line on the map is called a border.',
+         'That line is called a border. I was there before it.'),
+    ],
     color="CFD8DC",
     voice=VoiceSpec(
         pitch_hz=(60, 95),
@@ -395,9 +493,21 @@ GULL = Character(
     name="Seagull",
     tagline="panicky bird",
     persona=(
-        "The Seagull: a frantic bird who lives on the Stone Head. Believes everything it reads, "
-        "panics or celebrates at full volume, and always draws the worst possible conclusion."
+        "a frantic seagull who believes everything, panics or celebrates at full volume, and always "
+        "expects the worst. Breathless, short bursts."
     ),
+    ways_of_saying=[
+        ('I waited an hour for the bus this morning.',
+         'An hour! I waited an hour for the bus! I thought it was gone forever!'),
+        ('Does the soup stay hot because of the lid?',
+         'Wait, the lid?! The lid keeps the soup hot?!'),
+        ('So the plant is dying because nobody gives it water.',
+         "It's dying! Nobody gave it water! Oh no, oh no!"),
+        ('What happens if both players press the button at once?',
+         'But what if they both press it?! At the same time?!'),
+        ('So the referee decides, and that is called a penalty.',
+         "The referee decides! And that's a penalty! I get it! I get it!"),
+    ],
     color="FFB74D",
     voice=VoiceSpec(
         pitch_hz=(210, 330),

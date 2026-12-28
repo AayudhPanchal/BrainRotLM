@@ -62,7 +62,7 @@ class FactFinding(BaseModel):
     correct: str = Field(description="The correct version")
 
     def as_note(self) -> str:
-        """The editor's note the writer revises from (core/targeted_fixes.py reads its place and number)."""
+        """The finding as one line of text."""
         return f"Fact check — {self.place} {self.number}: {self.wrong} -> {self.correct}"
 
 
