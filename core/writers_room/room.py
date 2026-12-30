@@ -2,7 +2,7 @@
 The writers' room: from a topic to a finished script, one small job per step, as a fixed LangGraph workflow.
 
     research   Researcher: a web search, distilled into a fact sheet; each fact names its source
-    explain    Explainer: the topic in plain words, through one everyday situation
+    explain    Explainer: the topic as seven short notes that follow one small example
     converse   ConversationWriter: the explanation as a conversation, or as a monologue for a cast of one
     tone       ToneCoach: every line the way its character says it, meaning unchanged
     cards      CardMaker: the title and the on-screen cards, from the plain lines

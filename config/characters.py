@@ -206,7 +206,7 @@ MICHAEL = Character(
         ('Does the soup stay hot because of the lid?',
          'Wait, wait. The lid? The lid is what keeps the soup hot?'),
         ('So the plant is dying because nobody gives it water.',
-         "So it's dying, and nobody gave it water? Nobody? That is so sad."),
+         "So it's dying, because nobody gave it water. Nobody! That is so sad."),
         ('What happens if both players press the button at once?',
          'Okay, but what if both players press it at once? Then what?'),
         ('I think a bigger tent is always heavier.',

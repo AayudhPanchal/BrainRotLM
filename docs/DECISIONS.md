@@ -1116,3 +1116,30 @@ Threat Level Midnight in every idea, and the scripts had them.
 **Known limits:** no step checks the finished script's facts, so a wrong detail can get through (one recursion script
 "multiplies" the items of a bill). The last scripts ran 104 to 155 words against a target of 104 to 122 for 45 s, so a reel can be about 10 s over. Code cards are
 no longer written; edited script files can still have them.
+
+## D71. One worked example, and a tone step that cannot change the meaning (2026-12-30; refines D70)
+
+**Why:** the owner read the D70 binary search script: "script doesn't make sense properly". The tone step had dropped the
+words "binary search" and added "It fails."; the plain draft was chosen by its length only; and the explanation was too
+general to follow (a "messy" list, then a method that needs a sorted one).
+
+**Decision:**
+- explain: seven short notes (example, problem, three steps, name, catch) that follow one small example with real values.
+  The request shows finished notes on another topic. Code rejects anything but the seven short notes, and an example that
+  looks for a number missing from its own list. Lists are asked for only when the topic is about searching or sorting.
+- converse: the notes in a fixed order, with one finished conversation or monologue on another topic to imitate.
+- tone: a reworded line must keep 70% of the longer words (was 50%), the topic's name, its negation, and "if", "but",
+  "only", "first", "then", "unless", "without"; a statement gets no question mark; no sentence of its own is added.
+
+**Evidence** (`qwen3.5:4b`, saved fact sheets, read by Claude, not blind-rated):
+
+| tried | result |
+|---|---|
+| thinking on for explain | 200 to 265 s a topic, one of five empty, still a wrong direction in binary search; dropped |
+| thinking off, finished example shown | 5 to 8 s a topic, mostly right on five topics; kept |
+| the list rule for every topic | recursion became a one-by-one search; limited to search and sort topics |
+| whole script | 45 to 88 s; 102 to 145 words in the last runs (target 104 to 122) |
+
+**Known limits:** nothing checks the facts, so small slips remain: in one run the middle of 50, 60, 70 is called 50, and a load
+balancer example opens with a low phone battery that has nothing to do with it. The
+strict tone check keeps many plain lines, so the characters are milder than in D70.

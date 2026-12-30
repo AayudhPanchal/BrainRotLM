@@ -22,19 +22,21 @@ from providers.llm.retry import invoke_with_retry
 
 log = logging.getLogger(__name__)
 
-ATTEMPTS = 3
+ATTEMPTS = 2
 EXTRA_WORDS = 5         # how much longer than the plain line the character may be
 SHORTEST = 0.7          # the share of the plain line's length the character must keep
-SHARED_WORDS = 0.5      # the share of the plain line's telling words the character must keep
+SHARED_WORDS = 0.7      # the share of the plain line's telling words the character must keep
 COPIED_WORDS = 4        # this many words in a row from an example count as copied
 REPEATED_WORDS = 3      # this many of the character's own words in a row, said before, make a line sound canned
+LOGIC_WORDS = {"if", "but", "unless", "only", "first", "then", "without"}   # what ties a line to the others
+_QUESTION_WORDS = {"what", "how", "why", "does", "the"}   # in a topic, but not its name
 _REFUSALS = {"no", "not", "never", "wrong", "false", "incorrect"}
 
 REQUEST = """\
 Reword sentences so that they sound like {name}. {name} is {persona}
 
 Reword only: do not answer the sentence, do not comment on it, and add no new fact, person, object or story. Keep its
-information, its numbers and its technical words. A question stays a question, and no stays no. At most {longest} words, and
+information, its numbers (as digits), its technical words, and words like "first", "then", "but" and "because". A question stays a question, and no stays no. At most {longest} words, and
 someone who hears it once understands it.
 
 {examples}
@@ -80,7 +82,7 @@ class ToneCoach:
             request = _request(line, spoken, topic, [_opening(text) for text in [*(s.text for s in said), *rejected]])
             answer = (invoke_with_retry(self.llm, [HumanMessage(content=request)]).content or "").strip()
             text = clean_spoken(answer.splitlines()[0] if answer else "")
-            problem = _problem(text, line, said)
+            problem = _problem(text, line, said, topic)
             if problem is None:
                 return DialogueLine(line.speaker, "neutral", text)
             log.info(f"  not used ({problem}): {text}")
@@ -105,7 +107,7 @@ def _request(line: DialogueLine, spoken: List[DialogueLine], topic: str, opening
                           avoid=f"Do not start with: {'; '.join(openings)}.\n" if openings else "")
 
 
-def _problem(text: str, plain: DialogueLine, said: List[DialogueLine]) -> Optional[str]:
+def _problem(text: str, plain: DialogueLine, said: List[DialogueLine], topic: str) -> Optional[str]:
     """Why a rewritten line cannot be used, or None if it can."""
     from services.voice_samples import copied_from_recording
 
@@ -117,12 +119,17 @@ def _problem(text: str, plain: DialogueLine, said: List[DialogueLine]) -> Option
         return "the numbers changed"
     if plain.text.endswith("?") and ("?" not in text or _words(text)[:1] in (["yes"], ["no"])):
         return "it must stay a question"
-    if "?" not in plain.text and text.endswith("?"):
+    if "?" not in plain.text and "?" in text:
         return "it must stay a statement"
     if _words(plain.text)[:1] == ["no"] and not _REFUSALS & set(_words(text)):
         return "it no longer says no"
-    if "if" in _words(plain.text) and "if" not in _words(text):
-        return "it must keep the word if"
+    if _is_negative(plain.text) and not _is_negative(text):
+        return "it lost its not or never"
+    lost = (LOGIC_WORDS | _names_in(topic)) & set(_words(plain.text)) - set(_words(text))
+    if lost:
+        return f"it must keep: {', '.join(sorted(lost))}"
+    if _added_claims(text, plain):
+        return "it adds a sentence that the plain line does not say"
     telling = _telling_words(plain.text)
     if telling and len(telling & _telling_words(text)) / len(telling) < SHARED_WORDS:
         return "it says something else"
@@ -135,6 +142,23 @@ def _problem(text: str, plain: DialogueLine, said: List[DialogueLine]) -> Option
     if any(_opening(text) == _opening(line.text) for line in said):
         return f'an earlier line already starts with "{_opening(text)}"'
     return None
+
+
+def _is_negative(text: str) -> bool:
+    return any(word in ("no", "not", "never", "nothing", "cannot") or word.endswith("n't") for word in _words(text))
+
+
+def _names_in(topic: str) -> set:
+    """The words of a topic that name it: "binary" and "search", not "what" or "is"."""
+    return {word for word in _words(topic) if len(word) > 2} - _QUESTION_WORDS
+
+
+def _added_claims(text: str, plain: DialogueLine) -> List[str]:
+    """The sentences that share no telling word with the plain line, except the character's own tags ("That is all.")."""
+    known = _telling_words(plain.text)
+    tags = _examples(plain.speaker)
+    return [sentence for sentence in re.findall(r"[^.!?]+[.!?]", text)
+            if _telling_words(sentence) and not _telling_words(sentence) & known and sentence.strip() not in tags]
 
 
 def _telling_words(text: str) -> set:

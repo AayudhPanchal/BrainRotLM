@@ -24,47 +24,73 @@ DRAFTS = 5
 SPEAKER_LABELS = "AB"       # A is the first of the cast
 ROOM_FOR_TONE = 0.9         # the plain lines use this share of the word budget; the characters' tone adds words
 WORDS_PER_LINE = 11
-LONGEST_LINE = 14
+LONGEST_LINE = 12
 _LINE = re.compile(r"^\W*([AB])\W*:\W*(.+)$")
 
 DIALOGUE = """\
-Turn this explanation of "{topic}" into a conversation.
+Turn these notes about "{topic}" into a conversation between two friends, A and B.
 
 {explanation}
 
-Write exactly {lines} short lines between A and B that go through the situation, the problem, the steps and the limit, in
-that order. A is an ordinary person who has never heard of {topic}. B knows it well and talks like a friend, not
-a textbook.
-- It opens with A talking about the situation, as if it just happened to them. A does not ask for a definition.
-- Every line responds to the line just before it. A reacts, guesses, doubts or asks. A never explains a step
-  before B has said it.
-- B gives one new piece of information in every line, and stays with the same situation from start to finish.
-- When A guesses wrong, B says so and gives the right answer. When A is right, B agrees and adds the next piece.
-- Once A has understood the steps, B says that this is called {topic}.
-- B explains the limit when A wonders what could go wrong.
-- A and B always take turns. In the last line, A says the whole idea back correctly in one sentence.
-- Everyday words. If a technical word is needed, B says what it means in the same line.
-- Every line is one whole sentence of 8 to {longest} words. No names and no jokes.
+A is the "you" in the notes and has never heard of {topic}. B understands it and helps. Write exactly {lines}
+short lines, A and B taking turns, in this order:
+1. A tells B what they want to do in the example, with its names and numbers. Then the problem comes up.
+2. B explains step 1, step 2 and step 3, one at a time. Between them A asks the question that the next step answers, or
+says what that step means for the example.
+3. B says what this is called.
+4. A asks when it would not work, and B answers with the catch.
+5. A says the whole idea back correctly in one sentence.
 
-Write only the lines, each starting with "A:" or "B:"."""
+- Every line answers or follows from the line just before it. Someone who hears only these lines understands everything.
+- Say what "it" is: use the name of the thing whenever it could be unclear.
+- Use only what the notes say, with the same names and numbers.
+- Everyday words. Every line is one whole sentence of 6 to {longest} words. No jokes. Never say "step".
+
+This is what a good conversation looks like, for "How a pressure cooker works":
+A: I want beans for dinner, but they need two hours in a pot.
+B: That's because boiling water never gets hotter than 100 degrees.
+A: So how do I get the water hotter than that?
+B: You lock the lid, so the steam from the water can't get out.
+A: And what does the trapped steam do to my beans?
+B: It presses on the water, and that lets the water reach 120 degrees.
+A: So hotter water means the beans cook a lot faster?
+B: Yes, they're soft in thirty minutes, and that pot is called a pressure cooker.
+A: Is there any way I could still ruin my beans?
+B: Yes, if you forget the water, there's no steam and the beans burn.
+A: So a pressure cooker traps steam, and that makes the water hotter and faster.
+
+Write only the lines about "{topic}", each starting with "A:" or "B:"."""
 
 MONOLOGUE = """\
-Turn this explanation of "{topic}" into what one person says to a friend, out loud.
+Turn these notes about "{topic}" into what one person says to a friend, out loud.
 
 {explanation}
 
-Write exactly {lines} short lines, all said by the same person, A, that go through the situation, the problem, the steps and
-the limit, in that order.
-- It opens with the situation, as something that happens to the listener ("You know when you..."), not a definition.
-- Every line follows from the line just before it. Two or three lines are the question the listener has at that
-  moment, and the next line answers it.
-- One new piece of information at a time, and the same situation from start to finish.
-- After the steps, say that this is called {topic}.
-- The last line says the whole idea in one sentence.
-- Everyday words. If a technical word is needed, say what it means in the same line.
-- Every line is one whole sentence of 8 to {longest} words. No names and no jokes.
+Write exactly {lines} short lines, in this order:
+1. The example, as something the listener does ("Say you want to..."), with its names and numbers.
+2. The problem.
+3. Step 1, step 2 and step 3, one at a time, and what each one does to the example.
+4. What this is called.
+5. The catch.
+6. The whole idea in one sentence.
 
-Write only the lines, each starting with "A:"."""
+- Every line follows from the line just before it. Someone who hears only these lines understands everything.
+- Say what "it" is: use the name of the thing whenever it could be unclear.
+- Use only what the notes say, with the same names and numbers.
+- Everyday words. Every line is one whole sentence of 6 to {longest} words. No jokes. Never say "step".
+
+This is what a good one looks like, for "How a pressure cooker works":
+A: Say you want beans for dinner, and it's already six o'clock.
+A: In a normal pot, dry beans need about two hours.
+A: That's because boiling water never gets hotter than 100 degrees.
+A: So you use a pot with a lid that locks the steam in.
+A: The trapped steam presses on the water, and the water reaches 120 degrees.
+A: In that hotter water, your beans are soft in thirty minutes.
+A: That pot is called a pressure cooker.
+A: But never forget the water, because without steam the beans just burn.
+A: So a pressure cooker traps steam to make water hotter, and food cooks faster.
+
+Write only the lines about "{topic}", each starting with "A:"."""
 
 
 class ConversationWriter:
@@ -101,10 +127,10 @@ def _wanted_lines(cast: List[str], words: int) -> int:
 
 
 def _misses(draft: DialogueScript, lines: int, words: int) -> float:
-    """How far a draft is from what was asked: lines too many or too few, tens of words over or under, turns not taken."""
+    """How far a draft is from what was asked: lines too many or too few, every five words over or under, turns not taken."""
     if not draft.lines:
         return float("inf")
     speakers = [line.speaker for line in draft.lines]
     turns_missed = sum(a == b for a, b in zip(speakers, speakers[1:])) if len(draft.cast) > 1 else 0
     wrong_ends = sum(speaker != draft.cast[0] for speaker in (speakers[0], speakers[-1]))
-    return abs(len(draft.lines) - lines) + abs(draft.word_count - words) / 10 + turns_missed + wrong_ends
+    return abs(len(draft.lines) - lines) + abs(draft.word_count - words) / 5 + turns_missed + wrong_ends
